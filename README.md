@@ -134,3 +134,9 @@ A curb brush now keeps the along-road component of velocity, redirects outward m
 - The former subtle bump is now a full-width 7.76 m asphalt stunt ramp, 1.32 m high, with structural supports, colored curbs, a white direction arrow and yellow lip. Real momentum-driven launch and marked landing zone.
 - Missed jumps reset at a clear landing-area location at exactly 0 km/h, without incrementing the lap; the car flickers for 0.5 seconds. Successful landings retain speed. [Actual ramp and QA](docs/stunt-ramp-v15/README.md).
 - 136 integrated tests passed; actual WebGL captured the elevated-road fix and verified a missed landing and car flicker. Physical-device FPS is not claimed.
+
+## V16: Cascade Cove over-road gap jump
+- The upper route is now physically disconnected across the lower racing road. A 2.10 m raised takeoff and 1.55 m raised receiving ramp flank an 8.2 m air gap; the lower road and its original racing line remain intact.
+- Both asphalt decks use the same banked height profiles as the fixed-step simulation, with eased entry/exit, visible kerbs, arrows, hazard stripes and solid end faces. Start/finish and the gantry move to the next solid section.
+- Valid landings preserve speed and apply suspension response; a short/off-line jump respawns in a clear receiving-ramp lane at 0 km/h, with a 0.5 second flicker. Camera occlusion uses the real remaining deck footprint, not a virtual bridge across the gap.
+- [In-game screenshot and verification](docs/gap-jump-v16/README.md).

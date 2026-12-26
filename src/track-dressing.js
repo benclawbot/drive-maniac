@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {routePose} from './race-engine.js';
+import {routePose,START_LINE,inJumpGap,rampElevation} from './race-engine.js';
 const seeded=(seed)=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 function geometry(positions,colors,indices){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();g.computeBoundingSphere();return g;
@@ -158,12 +158,12 @@ export function createTrackDressing(scene,track){
   const group=Math.floor(rnd()*sampleCount),side=rnd()>.5?1:-1;for(let q=0;q<19&&j<leafCount;q++){
    const i=(group+Math.floor((rnd()-.5)*18)+sampleCount)%sampleCount;
    const d=side*(track.width*(.33+.155*Math.sqrt(rnd()))),p=routePose(track,i,d);
-   o.position.set(p.x,p.y+.014,p.z);roadT.set(Math.sin(p.yaw),Math.tan(p.grade),Math.cos(p.yaw));roadAcross.set(p.nx,p.bank,p.nz);roadN.crossVectors(roadT,roadAcross).normalize();if(roadN.y<0)roadN.negate();o.quaternion.setFromUnitVectors(up,roadN);o.rotateY(rnd()*Math.PI*2);const ss=.064+rnd()*.11;o.scale.set(ss*(.72+.34*rnd()),ss,ss);o.updateMatrix();leaf.setMatrixAt(j,o.matrix);leaf.setColorAt(j,new T.Color(colors[Math.floor(rnd()*colors.length)]));j++;
+   if(inJumpGap(i))continue;o.position.set(p.x,p.y+rampElevation(i)+.014,p.z);roadT.set(Math.sin(p.yaw),Math.tan(p.grade),Math.cos(p.yaw));roadAcross.set(p.nx,p.bank,p.nz);roadN.crossVectors(roadT,roadAcross).normalize();if(roadN.y<0)roadN.negate();o.quaternion.setFromUnitVectors(up,roadN);o.rotateY(rnd()*Math.PI*2);const ss=.064+rnd()*.11;o.scale.set(ss*(.72+.34*rnd()),ss,ss);o.updateMatrix();leaf.setMatrixAt(j,o.matrix);leaf.setColorAt(j,new T.Color(colors[Math.floor(rnd()*colors.length)]));j++;
   }
  }
  leaf.count=j;leaf.computeBoundingSphere();scene.add(leaf);
  // The start gantry is outside the driving envelope; no collision object crosses the road.
- const idx=4,center=routePose(track,idx,0),left=routePose(track,idx,-track.width*.5-.65),right=routePose(track,idx,track.width*.5+.65);
+ const idx=START_LINE,center=routePose(track,idx,0),left=routePose(track,idx,-track.width*.5-.65),right=routePose(track,idx,track.width*.5+.65);
  const a=track.samples[idx],b=track.samples[(idx+1)%sampleCount],theta=Math.atan2(b.x-a.x,b.z-a.z);
  const group=new T.Group();group.position.set(center.x,center.y,center.z);group.rotation.y=theta;group.name='Cascade Cove start gantry';
  const steel=new T.MeshStandardMaterial({color:0x243b42,roughness:.46,metalness:.45}),white=new T.MeshStandardMaterial({color:0xe8e3d4,roughness:.7});
@@ -172,6 +172,9 @@ export function createTrackDressing(scene,track){
  for(const sign of [-1,1]){box(sign*span/2,2.25,0,.25,4.5,.35,steel);box(sign*span/2,.14,0,.64,.28,.70,white);}
  box(0,4.65,0,span+.5,.40,.45,steel);
  const c=document.createElement('canvas');c.width=1024;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#183740';ctx.fillRect(0,0,1024,128);ctx.fillStyle='#ffd42d';ctx.fillRect(0,0,1024,10);ctx.fillRect(0,118,1024,10);ctx.fillStyle='white';ctx.font='900 italic 74px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('CASCADE  COVE',512,64);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;const signMat=new T.MeshStandardMaterial({map:t,roughness:.6,side:T.DoubleSide});box(0,4.34,.29,span-.18,.67,.028,signMat);
+ // Reposition the finish stripe to the new safe starting straight.
+ const dark=new T.MeshStandardMaterial({color:0x202428,roughness:.89}),cream=new T.MeshStandardMaterial({color:0xf2efe5,roughness:.89});
+ for(let row=0;row<2;row++)for(let col=0;col<14;col++){const q=routePose(track,idx+(row-.5)*.85,(col-6.5)*track.width/14*.92);const cell=new T.Mesh(new T.PlaneGeometry(track.width/14*.92,.37),((row+col)%2)?dark:cream);cell.position.set(q.x,q.y+.026,q.z);cell.rotation.order='YXZ';cell.rotation.y=q.yaw;cell.rotation.x=-Math.PI/2+q.surfaceGrade;scene.add(cell);}
  const lamps=new T.InstancedMesh(new T.CylinderGeometry(.115,.115,.14,16),new T.MeshStandardMaterial({color:0x232326,roughness:.6}),5);
  for(let i=0;i<5;i++){o.position.set((i-2)*.44,3.92,.30);o.rotation.set(Math.PI/2,0,0);o.scale.setScalar(1);o.updateMatrix();lamps.setMatrixAt(i,o.matrix);lamps.setColorAt(i,new T.Color(0xe21b12));}group.add(lamps);scene.add(group);
  // Keep start-grid scenery independently nameable so the underpass sightline can clear

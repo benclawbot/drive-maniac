@@ -2,6 +2,7 @@
 // collision, LOD, or course geometry is moved. A point is removed only if it
 // lies on a sight line BETWEEN the camera and the player's actual branch.
 import * as T from 'three';
+import {inJumpGap,rampElevation} from './race-engine.js';
 const sat=x=>Math.max(0,Math.min(1,x)),mod=(x,n)=>((x%n)+n)%n;
 const sm=(a,b,x)=>{const t=sat((x-a)/(b-a));return t*t*(3-2*t);};
 export function fadeStep(x,target,dt){return target+(x-target)*Math.exp(-Math.max(0,dt)/(target>x?.105:.19));}
@@ -33,7 +34,7 @@ export function createBridgeFootprint(track){
   return a.y+u*(b.y-a.y)+v*(c.y-a.y);
  }
  for(let i=0;i<n;i++){
-  const a=track.samples[i],b=track.samples[(i+1)%n],q=[point(a,-half),point(a,half),point(b,half),point(b,-half)];
+  if(track.stuntGap&&inJumpGap(i+.5))continue;const rawA=track.samples[i],rawB=track.samples[(i+1)%n],a=track.stuntGap?{...rawA,y:rawA.y+rampElevation(i)}:rawA,b=track.stuntGap?{...rawB,y:rawB.y+rampElevation(i+1)}:rawB,q=[point(a,-half),point(a,half),point(b,half),point(b,-half)];
   const xmin=Math.min(...q.map(p=>p.x)),xmax=Math.max(...q.map(p=>p.x)),zmin=Math.min(...q.map(p=>p.z)),zmax=Math.max(...q.map(p=>p.z));
   const seg={i,a,b,q,xmin,xmax,zmin,zmax,vertices:q.map(p=>new T.Vector3(p.x,p.y,p.z))};
   for(let x=Math.floor(xmin/cell);x<=Math.floor(xmax/cell);x++)for(let z=Math.floor(zmin/cell);z<=Math.floor(zmax/cell);z++){
@@ -115,7 +116,7 @@ function survey(root,track){
  function stamp(dst,x0,z0,x1,z1,top,id=-1){const ax=Math.max(0,Math.floor((x0-xmin)/gran)),bx=Math.min(w-1,Math.floor((x1-xmin)/gran)),az=Math.max(0,Math.floor((z0-zmin)/gran)),bz=Math.min(h-1,Math.floor((z1-zmin)/gran));
  for(let z=az;z<=bz;z++)for(let x=ax;x<=bx;x++){const k=z*w+x;if(top>dst[k]){dst[k]=top;if(id!==-1)idx[k]=id;}}}
  const samples=track.samples;
- for(let i=0;i<track.n;i+=2){const a=samples[i];for(let off=-track.width*.55;off<=track.width*.55+1;off+=gran*.73){
+ for(let i=0;i<track.n;i+=2){if(track.stuntGap&&inJumpGap(i))continue;const a=track.stuntGap?{...samples[i],y:samples[i].y+rampElevation(i)}:samples[i];for(let off=-track.width*.55;off<=track.width*.55+1;off+=gran*.73){
  const x=a.x+(a.nx||0)*off,z=a.z+(a.nz||0)*off;stamp(deck,x-.47,z-.47,x+.47,z+.47,a.y+1.18+(a.bank||0)*off,i);}}
  const v=new T.Vector3(),bb=new T.Box3(),mx=new T.Matrix4(),mm=new T.Matrix4();
  root.updateMatrixWorld(true);root.traverseVisible(o=>{
