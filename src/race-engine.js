@@ -11,7 +11,10 @@ export function routePose(track,progress,lateral=0){
  const i=Math.floor(progress),u=progress-i,a=sample(track,i),b=sample(track,i+1),dx=b.x-a.x,dz=b.z-a.z,ny=b.y-a.y;
  let nx=a.nx+(b.nx-a.nx)*u,nz=a.nz+(b.nz-a.nz)*u;const nl=Math.hypot(nx,nz)||1;nx/=nl;nz/=nl;
  const bank=a.bank+(b.bank-a.bank)*u;
- return {x:a.x+dx*u+nx*lateral,z:a.z+dz*u+nz*lateral,y:a.y+ny*u+lateral*bank,yaw:Math.atan2(dx,dz),grade:Math.atan2(ny,Math.hypot(dx,dz)),bank,nx,nz};
+ const yaw=Math.atan2(dx,dz),grade=Math.atan2(ny,Math.hypot(dx,dz)),rp=mod(progress,track.n);
+ const rampSlope=rp>=RAMP.start&&rp<=RAMP.end?RAMP.rise/((RAMP.end-RAMP.start)*track.length/track.n):0;
+ const surfaceGrade=Math.atan((ny+(b.bank-a.bank)*lateral)/Math.max(1e-6,Math.hypot(dx,dz))+rampSlope);
+ return {x:a.x+dx*u+nx*lateral,z:a.z+dz*u+nz*lateral,y:a.y+ny*u+lateral*bank,yaw,grade,surfaceGrade,roadYaw:yaw,bank,nx,nz};
 }
 export const AI_DIFFICULTIES=Object.freeze({
  easy:{pace:.78,top:17.2,look:.27,turn:2.25},
@@ -23,7 +26,7 @@ export function createRace(track,{count=5,laps=5,player=0,difficulty='normal'}={
  const cars=[];const spacing=track.n/track.length*4.6;
  for(let i=0;i<count;i++){
   const before=track.n/track.length*3+Math.floor(i/2)*spacing,p=track.n-before,side=i%2?1.65:-1.65,q=routePose(track,p,side);
-  const c=carState(q.x,q.z,q.yaw,p);Object.assign(c,{id:i,progress:p,distance:-before,lap:0,y:q.y,grade:q.grade,bank:q.bank,lateral:side,lane:side*(.75+(i%3)*.08),finished:false,finishTime:null,rank:0,collisionCount:0,checkpointMask:0,maxForward:-before,respawns:0,stuckTime:0,verticalV:0,jumps:0,landings:0,aiSkill:.92+(i%5)*.025});
+  const c=carState(q.x,q.z,q.yaw,p);Object.assign(c,{id:i,progress:p,distance:-before,lap:0,y:q.y,grade:q.grade,surfaceGrade:q.surfaceGrade,roadYaw:q.roadYaw,bank:q.bank,lateral:side,lane:side*(.75+(i%3)*.08),finished:false,finishTime:null,rank:0,collisionCount:0,checkpointMask:0,maxForward:-before,respawns:0,stuckTime:0,verticalV:0,jumps:0,landings:0,aiSkill:.92+(i%5)*.025});
   cars.push(c);
  }
  return {track,cars,time:0,lapGoal:laps,playerIndex:player,difficulty:AI_DIFFICULTIES[difficulty]?difficulty:'normal',done:false,grip:1,events:[]};
@@ -110,13 +113,13 @@ function constrain(race,c,dt){
   if(c.distance>=race.lapGoal*r.n&&!c.finished){c.finished=true;c.finishTime=race.time;race.events.push({kind:'finish',id:c.id,time:race.time});}
  }
  const prev=c.progress,delta2=signedDelta(q.progress,prev,r.n);
- const base=q.height+rampElevation(q.progress),speed2=Math.hypot(c.vx,c.vz),grade=routePose(r,q.progress).grade;
+ const base=q.height+rampElevation(q.progress),speed2=Math.hypot(c.vx,c.vz),surface=routePose(r,q.progress,q.lateral),grade=surface.grade;
  if(!c.air&&prev<RAMP.end&&q.progress>RAMP.end&&prev>=RAMP.start&&delta2>0&&speed2>8){
   c.air=true;c.verticalV=Math.max(1.2,(Math.tan(grade)+RAMP.rise/((RAMP.end-RAMP.start)*r.length/r.n))*speed2);c.y=q.height+RAMP.rise;c.jumps++;race.events.push({kind:'jump',id:c.id});
  }
  if(c.air){c.verticalV-=9.81*dt;c.y+=c.verticalV*dt;if(c.y<=base&&c.verticalV<0){race.events.push({kind:'landing',id:c.id,speed:Math.abs(c.verticalV)});suspensionLanding(c,c.verticalV);c.y=base;c.air=false;c.verticalV=0;c.landings++;}}
  else c.y=base;
- c.progress=q.progress;c.lateral=q.lateral;c.grade=c.air?Math.atan2(c.verticalV,Math.max(2,speed2)):grade;c.bank=q.bank;
+ c.progress=q.progress;c.lateral=q.lateral;c.grade=c.air?Math.atan2(c.verticalV,Math.max(2,speed2)):grade;c.surfaceGrade=surface.surfaceGrade;c.roadYaw=surface.roadYaw;c.bank=q.bank;
 }
 export function stepRace(race,input={},dt=DT,{autopilot=false}={}){
  if(race.done)return race;
@@ -133,7 +136,7 @@ export function stepRace(race,input={},dt=DT,{autopilot=false}={}){
   if(autopilot||c.id!==race.playerIndex){
    const speed=Math.hypot(c.vx,c.vz),err=Math.abs(wrap(routePose(race.track,c.progress).yaw-c.yaw));
    c.stuckTime=(speed<1.1&&race.time>2&&(err>.8||Math.abs(c.lateral)>race.track.width*.5-1.2))?c.stuckTime+dt:Math.max(0,c.stuckTime-dt*2);
-   if(c.stuckTime>2.0){const p=routePose(race.track,c.progress,c.lane*.60);if(!race.cars.some(o=>o!==c&&!o.finished&&Math.abs(o.y-p.y)<1.65&&Math.hypot(o.x-p.x,o.z-p.z)<2.2)){Object.assign(c,{x:p.x,z:p.z,y:p.y,yaw:p.yaw,vx:0,vz:0,w:0,roll:0,pitch:0,stuckTime:0,lateral:c.lane*.60});resetSuspension(c);c.respawns++;race.events.push({kind:'recovery',id:c.id});}}
+   if(c.stuckTime>2.0){const p=routePose(race.track,c.progress,c.lane*.60);if(!race.cars.some(o=>o!==c&&!o.finished&&Math.abs(o.y-p.y)<1.65&&Math.hypot(o.x-p.x,o.z-p.z)<2.2)){Object.assign(c,{x:p.x,z:p.z,y:p.y,yaw:p.yaw,roadYaw:p.roadYaw,surfaceGrade:p.surfaceGrade,bank:p.bank,vx:0,vz:0,w:0,roll:0,pitch:0,stuckTime:0,lateral:c.lane*.60});resetSuspension(c);c.respawns++;race.events.push({kind:'recovery',id:c.id});}}
   }
  }
  // Orient the collider to the actual GT3 heading. Several passes handle
@@ -150,7 +153,7 @@ export function stepRace(race,input={},dt=DT,{autopilot=false}={}){
   if(!any)break;
   // A side impact may push a car into the road edge. Resolve that boundary
   // immediately, but do not award progress or lap distance from separation.
-  for(const c of touched){let q=projectHeroRoute(race.track,c.x,c.z,{previousIndex:c.progress,window:22});if(resolveCurbContact(race.track,c,q,dt))q=projectHeroRoute(race.track,c.x,c.z,{previousIndex:c.progress,window:22});if(!c.air){c.y=q.height+rampElevation(q.progress);c.grade=routePose(race.track,q.progress).grade;c.bank=q.bank;}c.lateral=q.lateral;}
+  for(const c of touched){let q=projectHeroRoute(race.track,c.x,c.z,{previousIndex:c.progress,window:22});if(resolveCurbContact(race.track,c,q,dt))q=projectHeroRoute(race.track,c.x,c.z,{previousIndex:c.progress,window:22});if(!c.air){c.y=q.height+rampElevation(q.progress);const surface=routePose(race.track,q.progress,q.lateral);c.grade=surface.grade;c.surfaceGrade=surface.surfaceGrade;c.roadYaw=surface.roadYaw;c.bank=q.bank;}c.lateral=q.lateral;}
  }
  // Count one appreciable impact per pair per tick; prevent continuous scraping
  // from repeatedly restarting the collision sound.
@@ -162,5 +165,5 @@ export function stepRace(race,input={},dt=DT,{autopilot=false}={}){
  return race;
 }
 export function recoverCar(race,c){
- const p=routePose(race.track,c.progress,0);Object.assign(c,{x:p.x,z:p.z,y:p.y,yaw:p.yaw,vx:0,vz:0,w:0,roll:0,pitch:0,lateral:0,air:false,verticalV:0});resetSuspension(c);c.respawns++;
+ const p=routePose(race.track,c.progress,0);Object.assign(c,{x:p.x,z:p.z,y:p.y,yaw:p.yaw,roadYaw:p.roadYaw,surfaceGrade:p.surfaceGrade,bank:p.bank,vx:0,vz:0,w:0,roll:0,pitch:0,lateral:0,air:false,verticalV:0});resetSuspension(c);c.respawns++;
 }

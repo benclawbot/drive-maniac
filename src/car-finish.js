@@ -7,7 +7,7 @@ export function setVehicleWeather(weather){
  for(const mat of lampMaterials){
   const front=mat.userData.dmFrontLight;
   mat.emissive.setHex(front?0xffefc7:0xb81810);
-  mat.emissiveIntensity=front?(weather==='night'?.85:weather==='rain'?.32:.075):(weather==='night'?.45:weather==='rain'?.22:.10);
+  mat.emissiveIntensity=front?(weather==='night'?2.3:weather==='rain'?.32:.075):(weather==='night'?.75:weather==='rain'?.22:.10);
  }
  for(const mat of paintMaterials){
   mat.roughness=weather==='rain'?.21:weather==='snow'?.29:.25;

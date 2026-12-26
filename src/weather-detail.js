@@ -94,6 +94,7 @@ export function createSeasonResponse(scene){
     uniform.value=weatherNumber(w);
     if(hemi){if(w==='rain'){hemi.color.setHex(0xc5d8f1);hemi.groundColor.setHex(0x3e4349);hemi.intensity=intensity*1.05;}
       else if(w==='snow'){hemi.color.setHex(0xd0e6ff);hemi.groundColor.setHex(0x94a7bc);hemi.intensity=intensity*1.10;}
+      else if(w==='night'){hemi.color.setHex(0x93b4e7);hemi.groundColor.setHex(0x253249);hemi.intensity=intensity*.235;}
       else{hemi.color.copy(sky);hemi.groundColor.copy(ground);hemi.intensity=intensity;}}
   }};
 }

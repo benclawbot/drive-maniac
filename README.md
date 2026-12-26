@@ -2,11 +2,11 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V11**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V12**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
-A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V11 is a public hardware-testing release with 103 passing automated tests.
+A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V12 is a public hardware-testing release with 111 passing automated tests.
 
 - Fixed-step race simulation, real forward/backward lap accounting, grade-separated projection, AI rivals, drift, collisions, launches and landings.
 - Authentic provided GT3 source shape at close range; independent wheel pivots and distance-only LOD.
@@ -106,3 +106,9 @@ A curb brush now keeps the along-road component of velocity, redirects outward m
 - Regression tests reject orientation locks, mobile native fullscreen, and missing manifest orientation; 103 automated tests passed.
 - To reproduce the mobile browser integration test: run `npm ci && npm run build`, serve the project directory with `python -m http.server 4189`, install Python Playwright/Chromium, and run `python tools/qa-v11-orientation.py`. Set `CHROMIUM_PATH` if using a specific browser executable. The test uses actual Chromium device orientation overrides; it does not certify Android OS or an older cached installed app's orientation metadata.
 - Verified in real WebGL mobile Chromium: 411×911 portrait menu → 844×390 landscape menu → 640×360 short landscape → 320×568 compact portrait → portrait; selected hard difficulty and three racers retained. Start portrait, rotate during race, pause landscape, rotate paused menu to portrait and resume. Every tested core menu fit horizontally; tall phone and both landscape views fit without vertical scrolling, compact portrait scrolled normally. Zero calls to native fullscreen or orientation lock throughout, with successful orientation unlocks and correct 3D camera aspect each time.
+
+## V12: real night mode and road-aligned GT3 presentation
+- Night uses subdued moonlight and a much darker environment, with actual moving low-beam spotlights on all racers. Both lamps are separate on the normal five-car grid; the light count is capped at twelve, and a lower-cost mode still lights the road for every car. Emissive headlamps/tail lamps and the actual light beams follow the chassis.
+- Wheels and body now align to the authored road's **world-space** normal, independent of the GT3's yaw. Banked turns, steep grades and the jump ramp no longer inherit the wrong sideways pitch when the car drifts. Sprung roll, headlights and contact shadows use the same frame. Existing camera, physics and car geometry retained.
+- In the actual matched night WebGL scene, lamps illuminate the forward road over tenfold compared with lamp intensity off (same camera, lighting and materials). Default five-car night view submits 569,582 triangles / 142 draws, compared with 569,514 / 141 in V11. This is a rendering-budget comparison, not a physical device FPS claim.
+- 111 tests pass, including 3,000 route/heading combinations and paired-light coverage for all racer counts. The [night comparison](docs/night-ground-v12/night-before-after.jpg) and [same-camera slope comparison](docs/night-ground-v12/road-angle-before-after.jpg) are real in-game images.

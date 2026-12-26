@@ -6,7 +6,7 @@ export const CAMERA_TARGET_HEIGHT=.76;
 const poseKeys=['x','y','z','vx','vz','grade','bank','pitch','roll','heave','steer'];
 export function capturePose(car,previous={}){
  for(const k of poseKeys)previous[k]=Number.isFinite(car[k])?car[k]:0;
- previous.yaw=car.yaw;
+ previous.yaw=car.yaw;previous.roadYaw=Number.isFinite(car.roadYaw)?car.roadYaw:car.yaw;previous.surfaceGrade=Number.isFinite(car.surfaceGrade)?car.surfaceGrade:car.grade||0;
  return previous;
 }
 export function interpolatePose(car,previous,alpha,out={}){
@@ -15,7 +15,7 @@ export function interpolatePose(car,previous,alpha,out={}){
  alpha=clamp(alpha,0,1);
  for(const k of poseKeys){const value=Number.isFinite(car[k])?car[k]:0;out[k]=alpha===1?value:lerp(previous[k],value,alpha);}
  out.yaw=alpha===1?car.yaw:previous.yaw+wrap(car.yaw-previous.yaw)*alpha;
- out.id=car.id;
+ const ry=Number.isFinite(car.roadYaw)?car.roadYaw:car.yaw,sg=Number.isFinite(car.surfaceGrade)?car.surfaceGrade:car.grade||0;out.roadYaw=alpha===1?ry:previous.roadYaw+wrap(ry-previous.roadYaw)*alpha;out.surfaceGrade=alpha===1?sg:lerp(previous.surfaceGrade,sg,alpha);out.air=Boolean(car.air);out.id=car.id;
  return out;
 }
 export class PresentationPoses{
