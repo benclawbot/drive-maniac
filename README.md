@@ -2,11 +2,11 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V10**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V11**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
-A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V10 is a public hardware-testing release with 96 passing automated tests.
+A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V11 is a public hardware-testing release with 103 passing automated tests.
 
 - Fixed-step race simulation, real forward/backward lap accounting, grade-separated projection, AI rivals, drift, collisions, launches and landings.
 - Authentic provided GT3 source shape at close range; independent wheel pivots and distance-only LOD.
@@ -98,3 +98,11 @@ A curb brush now keeps the along-road component of velocity, redirects outward m
 - Independent integrated underpass QA retained 99.95% red-car and 98.57% lower-lane probe contrast in the primary formerly invisible landscape view (V9: 0% both). A second view and portrait also restored visibility; upper-deck and exit controls reported zero cutaway. The final cliff refinement removed vertical grass stretching at the same camera without a geometry or draw-count change. See `docs/qa-v10` and `docs/scenery-v10/cliff-before-after.webp`.
 - A genuine mobile-emulated five-car rain race loaded in 3D and reached 48.3 km/h with throttle 1 / brake 0, the red car centered to floating-point precision. Mid-race landscape-to-portrait rotation retained game time and released the touch pointer safely. Physical phone frame rate remains a hardware testing task.
 - At the independently sampled five-car wet desktop fixture, 1920×1080 output at 75% render scale (1440×810 framebuffer) submitted 976,388 triangles / 149 draws, versus 986,986 / 136 in V9. These are matched software-WebGL render-budget counters, not a measured real GPU 60 FPS guarantee. Underpass primary 604,081 triangles / 116 draws.
+
+## V11: orientation-safe menu and race
+- Mobile never requests DOM fullscreen, which could leave some Android in-app browsers in landscape. It fills the actual responsive viewport; installed mode is explicitly `standalone` with `orientation: "any"`, and the startup/focus/fullscreen/orientation handlers release any legacy lock. Desktop retains fullscreen support.
+- One scrollable menu has a stacked portrait layout and a compact two-column landscape layout. All running and paused race settings remain accessible, with no sideways scrolling. Native fullscreen controls are desktop-only.
+- Renderer, camera, touch input and menu size follow the live CSS layout box using resize, visual viewport, orientation, fullscreen and ResizeObserver events, not the physical display ratio. Rotation preserves race state, settings, camera yaw and user-relative zoom.
+- Regression tests reject orientation locks, mobile native fullscreen, and missing manifest orientation; 103 automated tests passed.
+- To reproduce the mobile browser integration test: run `npm ci && npm run build`, serve the project directory with `python -m http.server 4189`, install Python Playwright/Chromium, and run `python tools/qa-v11-orientation.py`. Set `CHROMIUM_PATH` if using a specific browser executable. The test uses actual Chromium device orientation overrides; it does not certify Android OS or an older cached installed app's orientation metadata.
+- Verified in real WebGL mobile Chromium: 411×911 portrait menu → 844×390 landscape menu → 640×360 short landscape → 320×568 compact portrait → portrait; selected hard difficulty and three racers retained. Start portrait, rotate during race, pause landscape, rotate paused menu to portrait and resume. Every tested core menu fit horizontally; tall phone and both landscape views fit without vertical scrolling, compact portrait scrolled normally. Zero calls to native fullscreen or orientation lock throughout, with successful orientation unlocks and correct 3D camera aspect each time.
