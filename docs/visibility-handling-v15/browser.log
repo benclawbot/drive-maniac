@@ -1,0 +1,13 @@
+oblique {"bridge": {"fade": 0.9646304770015558, "blocked": true, "tests": 0, "hit": null, "reason": "elevated road in camera sightline", "protectedMetres": 25.5, "underBridge": false, "deckIndex": null, "deckClearance": 0, "sightGuard": true, "upperSightline": true, "overlayCount": 0}, "mode": "3d", "metrics": {"triangles": 422881, "calls": 64}}
+oblique central red pixels 4555
+waterfall {"bridge": {"fade": 0, "blocked": false, "tests": 0, "hit": null, "reason": "none", "protectedMetres": 25.5, "underBridge": false, "deckIndex": null, "deckClearance": 0, "sightGuard": true, "upperSightline": false, "overlayCount": 0}, "mode": "3d", "metrics": {"triangles": 547056, "calls": 109}}
+waterfall central red pixels 3375
+upper {"bridge": {"fade": 0, "blocked": false, "tests": 0, "hit": null, "reason": "none", "protectedMetres": 25.5, "underBridge": false, "deckIndex": null, "deckClearance": 0, "sightGuard": true, "upperSightline": false, "overlayCount": 0}, "mode": "3d", "metrics": {"triangles": 538809, "calls": 128}}
+upper central red pixels 3069
+underpass {"bridge": {"fade": 0.964630477001556, "blocked": true, "tests": 4, "hit": [0.33984687151800835, 7.549301411776709, 8.883568716006826], "reason": "foreground terrain/structure", "protectedMetres": 25.5, "underBridge": true, "deckIndex": 997, "deckClearance": 4.6684605683691665, "sightGuard": true, "upperSightline": false, "overlayCount": 0}, "mode": "3d", "metrics": {"triangles": 616781, "calls": 120}}
+underpass central red pixels 3837
+approach {"bridge": {"fade": 0, "blocked": false, "tests": 0, "hit": null, "reason": "none", "protectedMetres": 25.5, "underBridge": false, "deckIndex": null, "deckClearance": 0, "sightGuard": true, "upperSightline": false, "overlayCount": 0}, "mode": "3d", "metrics": {"triangles": 578049, "calls": 86}}
+approach central red pixels 4040
+exit {"bridge": {"fade": 0, "blocked": false, "tests": 0, "hit": null, "reason": "none", "protectedMetres": 25.5, "underBridge": false, "deckIndex": null, "deckClearance": 0, "sightGuard": true, "upperSightline": false, "overlayCount": 0}, "mode": "3d", "metrics": {"triangles": 605135, "calls": 120}}
+exit central red pixels 3785
+ERRORS []

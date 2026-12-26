@@ -6,7 +6,7 @@ console.log('FULL RACE',r.time,'finished',r.cars.filter(c=>c.finished).length,'w
 assert.equal(r.cars.filter(c=>c.finished).length,20);assert.ok(r.cars.every(c=>c.lap===5&&c.finishTime>0));assert.ok(worst<=track.width/2-.93+.04);assert.equal(new Set(r.cars.map(c=>c.rank)).size,20);});
 test('No lap gained when reversing across start or recovering',()=>{const r=createRace(track,{count:1}),c=r.cars[0];let distance=c.distance;for(let i=0;i<30;i++)stepRace(r,{brake:1},DT);assert.ok(c.distance<=distance+.1);distance=c.distance;recoverCar(r,c);assert.equal(c.distance,distance);assert.equal(c.lap,0);});
 test('Wet and snow races complete, with real airborne launches and landings and no extra lap credit',()=>{
- for(const grip of [.76,.52]){const r=createRace(track,{count:20});r.grip=grip;for(let i=0;i<60*420&&!r.done;i++)stepRace(r,{},DT,{autopilot:true});assert.equal(r.cars.filter(c=>c.finished).length,20);assert.ok(r.cars.reduce((n,c)=>n+c.jumps,0)>80);assert.equal(r.cars.reduce((n,c)=>n+c.jumps,0),r.cars.reduce((n,c)=>n+c.landings,0));}
+ for(const grip of [.76,.52]){const r=createRace(track,{count:20});r.grip=grip;for(let i=0;i<60*420&&!r.done;i++)stepRace(r,{},DT,{autopilot:true});assert.equal(r.cars.filter(c=>c.finished).length,20);assert.ok(r.cars.reduce((n,c)=>n+c.jumps,0)>80);assert.equal(r.cars.reduce((n,c)=>n+c.jumps,0),r.cars.reduce((n,c)=>n+c.landings+c.missedLandings,0));}
 });
 
 test('Maximum selectable ten-car dry grid finishes within five minutes',()=>{const r=createRace(track,{count:10});for(let i=0;i<60*300&&!r.done;i++)stepRace(r,{},DT,{autopilot:true});assert.ok(r.done);assert.equal(r.cars.filter(c=>c.finished).length,10);});

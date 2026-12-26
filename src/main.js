@@ -8,7 +8,7 @@ import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {TILT_DEFAULTS,normalizeTilt,loadTilt,saveTilt,tiltShader} from './tilt-shift.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {prepareHeroRoute} from './hero-route.js';
-import {createRace,stepRace,routePose,RAMP,rampElevation,mobileCornerLimit,AI_DIFFICULTIES,DEFAULT_OPPONENT_DIFFICULTY,setRaceDifficulty} from './race-engine.js';
+import {createRace,stepRace,routePose,RAMP,JUMP_LANDING,respawnVisible,rampElevation,mobileCornerLimit,AI_DIFFICULTIES,DEFAULT_OPPONENT_DIFFICULTY,setRaceDifficulty} from './race-engine.js';
 import {makeNatureMotion,waterfallTexture,waterNormalSample} from './nature-motion.js';
 import {loadLandMaterials,naturalMaterial,replaceRockGeometry} from './land-material.js';
 import {tuneRoadSurface,surfaceWeather,loadRoadProbe} from './road-surface.js';
@@ -125,7 +125,7 @@ function makeCarMesh(root,lod){
 const palette=colors.map(c=>new T.Color(c));const partNames=['body','front-left','front-right','rear-left','rear-right'];const cachedVec=new T.Vector3();
 function syncCars(dt,cars=race.cars){
  if(!carBatches)return;const high=[],far=[],medium=[],distant=[];stats.visibleCars=0;
- for(const c of cars){c.spin=(c.spin||0)+(c.vx*Math.sin(c.yaw)+c.vz*Math.cos(c.yaw))*dt/.30;const dx=c.x-camera.position.x,dy=c.y-camera.position.y,dz=c.z-camera.position.z;c._dist=Math.hypot(dx,dy,dz);if(!visibleSphere(c.x,c.y+.8,c.z,2.75))continue;stats.visibleCars++;let px=screenPixels(c._dist,3.8);let prev=c._lod;let lod=px>(prev==='high'?150:185)?'high':px>(prev==='far'?115:136)?'far':px>(prev==='medium'?74:85)?'medium':'distant';c._lod=lod;({high,far,medium,distant})[lod].push(c);if(!c._base)c._base=new T.Matrix4();if(!c._bodyBase)c._bodyBase=new T.Matrix4();if(!c._parts)c._parts=Object.fromEntries(partNames.map(k=>[k,new T.Matrix4()]));composeVehicleFrames(c,c._base,c._bodyBase,scale);}
+ for(const c of cars){c.spin=(c.spin||0)+(c.vx*Math.sin(c.yaw)+c.vz*Math.cos(c.yaw))*dt/.30;if(!respawnVisible(race.cars[c.id],race.time))continue;const dx=c.x-camera.position.x,dy=c.y-camera.position.y,dz=c.z-camera.position.z;c._dist=Math.hypot(dx,dy,dz);if(!visibleSphere(c.x,c.y+.8,c.z,2.75))continue;stats.visibleCars++;let px=screenPixels(c._dist,3.8);let prev=c._lod;let lod=px>(prev==='high'?150:185)?'high':px>(prev==='far'?115:136)?'far':px>(prev==='medium'?74:85)?'medium':'distant';c._lod=lod;({high,far,medium,distant})[lod].push(c);if(!c._base)c._base=new T.Matrix4();if(!c._bodyBase)c._bodyBase=new T.Matrix4();if(!c._parts)c._parts=Object.fromEntries(partNames.map(k=>[k,new T.Matrix4()]));composeVehicleFrames(c,c._base,c._bodyBase,scale);}
  // No change to nearby silhouettes; third LOD is for screen-small cars only.
  for(const [list,parts] of [[high,carBatches.high],[far,carBatches.far],[medium,carBatches.medium],[distant,carBatches.distant]]){
   for(const c of list){for(const name of partNames){const p=parts.find(x=>x.name===name);if(!p)continue;const mat=c._parts[name];mat.copy(name==='body'?c._bodyBase:c._base).multiply(mt.makeTranslation(p.pivot.x,p.pivot.y,p.pivot.z));if(name!=='body'){if(name.startsWith('front'))mat.multiply(mrot.makeRotationY(c.steer));mat.multiply(mrot.makeRotationX(c.spin));}}}
@@ -135,9 +135,11 @@ function syncCars(dt,cars=race.cars){
   }
  }
  if(shadows){shadows.count=cars.length;let contacts=0;for(const c of cars){
-   const physical=race.cars[c.id],q=physical?.air?routePose(track,physical.progress,physical.lateral):null;
+   const physical=race.cars[c.id];
+   if(!respawnVisible(physical,race.time)){dummy.position.set(c.x,c.y,c.z);dummy.quaternion.identity();dummy.scale.set(0,0,0);dummy.updateMatrix();shadows.setMatrixAt(c.id,dummy.matrix);continue;}
+   const q=physical?.air?routePose(track,physical.progress,physical.lateral):null;
    const surface=q?Object.assign(shadowPose,q,{yaw:c.yaw,air:false}):c;
-   roadQuaternion(surface,shadowRoadQ);const groundY=q?.y??c.y;
+   roadQuaternion(surface,shadowRoadQ);const groundY=q?q.y+rampElevation(physical.progress):c.y;
    dummy.position.set(c.x,groundY+.042,c.z);dummy.quaternion.copy(shadowRoadQ).multiply(shadowPlaneQ);dummy.scale.set(2.13,4.15,1);dummy.updateMatrix();shadows.setMatrixAt(c.id,dummy.matrix);
    if(tireShadows&&!physical?.air)for(const lx of [-.647,.647])for(const lz of [-1.015,1.043]){
     shadowOffset.set(lx,.046,lz).applyQuaternion(shadowRoadQ);dummy.position.set(c.x+shadowOffset.x,groundY+shadowOffset.y,c.z+shadowOffset.z);dummy.scale.set(.46,.62,1);dummy.updateMatrix();tireShadows.setMatrixAt(contacts++,dummy.matrix);
@@ -163,12 +165,68 @@ function syncTrees(){
  }
 }
 function createRamp(scan,roadProbe){
- const positions=[],uv=[],indices=[];for(let i=RAMP.start;i<=RAMP.end;i++){for(const d of [-track.width/2+.26,track.width/2-.26]){let p=routePose(track,i,d);positions.push(p.x,p.y+rampElevation(i)+.045,p.z);uv.push(p.x/3,-p.z/3);}if(i<RAMP.end){let k=(i-RAMP.start)*2;indices.push(k,k+2,k+1,k+1,k+2,k+3);}}
- let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();let mat=new T.MeshStandardMaterial({color:0xffa323,map:scan.map,normalMap:scan.normalMap,roughnessMap:scan.roughnessMap,roughness:.78,side:T.DoubleSide});mat.name='Scanned asphalt • jump surface';mat.userData.roadMap=scan.map;let ramp=new T.Mesh(g,mat);ramp.name='Actual jump ramp';ramp.receiveShadow=true;scene.add(ramp);tuneRoadSurface(ramp,track,roadProbe,{startIndex:RAMP.start,endIndex:RAMP.end});
- const side=[],idx=[];for(const d of [-track.width/2+.26,track.width/2-.26])for(let i=RAMP.start;i<RAMP.end;i++){const a=routePose(track,i,d),b=routePose(track,i+1,d);let k=side.length/3;side.push(a.x,a.y,a.z,b.x,b.y,b.z,b.x,b.y+rampElevation(i+1),b.z,a.x,a.y+rampElevation(i),a.z);idx.push(k,k+1,k+2,k,k+2,k+3);}
- const p=routePose(track,RAMP.end,-track.width/2+.26),q=routePose(track,RAMP.end,track.width/2-.26);let k=side.length/3;side.push(p.x,p.y,p.z,q.x,q.y,q.z,q.x,q.y+RAMP.rise,q.z,p.x,p.y+RAMP.rise,p.z);idx.push(k,k+1,k+2,k,k+2,k+3);
- g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(side,3));g.setIndex(idx);g.computeVertexNormals();scene.add(new T.Mesh(g,new T.MeshStandardMaterial({color:0x4f493c,roughness:.85,side:T.DoubleSide})));
- const shape=[[-.34,57],[.34,57],[.34,60],[.80,60],[0,63],[-.80,60],[-.34,60]],vv=[];for(const [d,i] of shape){const p=routePose(track,i,d);vv.push(p.x,p.y+rampElevation(i)+.063,p.z);}g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vv,3));g.setIndex([0,1,2,0,2,6,3,4,5]);g.computeVertexNormals();scene.add(new T.Mesh(g,new T.MeshStandardMaterial({color:0xfffbe7,roughness:.82,side:T.DoubleSide})));
+ const group=new T.Group();group.name='Cascade Cove full-width stunt jump';scene.add(group);
+ const half=track.width*.5,edge=half-.50,outer=half+.22,span=RAMP.end-RAMP.start;
+ const mat=(name,color,roughness=.84,metalness=0)=>{const m=new T.MeshStandardMaterial({name,color,roughness,metalness,side:T.DoubleSide});return m;};
+ // All visible surfaces are built from the same route station and height used
+ // by the simulation, including the eased toe and the vertical launch lip.
+ const point=(i,d,h=0,base=false)=>{const q=routePose(track,i,d);return [q.x,q.y+(base?0:rampElevation(i))+h,q.z];};
+ function mesh(name,positions,indices,m,uv=null){
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));if(uv)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();g.computeBoundingSphere();
+  const o=new T.Mesh(g,m);o.name=name;o.receiveShadow=true;group.add(o);return o;
+ }
+ function data(){return {p:[],i:[]};}
+ function quad(arr,a,b,c,d){const k=arr.p.length/3;arr.p.push(...a,...b,...c,...d);arr.i.push(k,k+1,k+2,k,k+2,k+3);}
+ function finish(name,d,m){return mesh(name,d.p,d.i,m);}
+ const positions=[],uv=[],indices=[];
+ for(let i=RAMP.start;i<=RAMP.end;i++){
+  for(const d of [-edge,edge]){const p=point(i,d,.025);positions.push(...p);uv.push(p[0]/3,-p[2]/3);}
+  if(i<RAMP.end){let k=(i-RAMP.start)*2;indices.push(k,k+2,k+1,k+1,k+2,k+3);}
+ }
+ const asphalt=new T.MeshStandardMaterial({name:'Scanned asphalt • jump surface',color:0x474c50,map:scan.map,normalMap:scan.normalMap,roughnessMap:scan.roughnessMap,roughness:.82,side:T.DoubleSide});
+ asphalt.userData.roadMap=scan.map;
+ const deck=mesh('Full-width black asphalt launch deck',positions,indices,asphalt,uv);
+ tuneRoadSurface(deck,track,roadProbe,{startIndex:RAMP.start,endIndex:RAMP.end,stunt:true});
+ // Broad red/ivory bevelled kerbs follow the ramp's true slope and terminate
+ // at the edge. The existing lower kerbs remain below the raised structure.
+ const red=data(),ivory=data(),side=data(),trim=data(),ribs=data();
+ for(const sign of [-1,1]){
+  for(let i=RAMP.start;i<RAMP.end;i++){
+   const arr=Math.floor((i-RAMP.start)/2)%2?ivory:red;
+   const taper=Math.min(1,(i-RAMP.start+1)/3),taper2=Math.min(1,(i-RAMP.start+2)/3),profile=[[edge,.038],[edge+.10,.115],[outer-.09,.115],[outer,.034]];
+   for(let j=0;j<profile.length-1;j++){
+    const [a,ha]=profile[j],[b,hb]=profile[j+1];
+    quad(arr,point(i,sign*a,ha*taper),point(i+1,sign*a,ha*taper2),point(i+1,sign*b,hb*taper2),point(i,sign*b,hb*taper));
+   }
+   // Graphite housing with a steel top cap and individually spaced vertical
+   // joint ribs. Supports descend to the actual underlying banked road.
+   quad(side,point(i,sign*outer,-.025,true),point(i+1,sign*outer,-.025,true),point(i+1,sign*outer,.020),point(i,sign*outer,.020));
+   quad(trim,point(i,sign*(outer+.006),-.07),point(i+1,sign*(outer+.006),-.07),point(i+1,sign*(outer+.006),.022),point(i,sign*(outer+.006),.022));
+   if(i>RAMP.start+3&&i%3===0){const a=i-.05,b=i+.20;quad(ribs,point(a,sign*(outer+.014),.025,true),point(b,sign*(outer+.014),.025,true),point(b,sign*(outer+.014),-.075),point(a,sign*(outer+.014),-.075));}
+  }
+ }
+ // Actual vertical end wall plus an inset bumper beam, not a luminous flat ramp.
+ quad(side,point(RAMP.end,-outer,-.03,true),point(RAMP.end,outer,-.03,true),point(RAMP.end,outer,.02),point(RAMP.end,-outer,.02));
+ const beam=data();quad(beam,point(RAMP.end,-outer,-.20),point(RAMP.end,outer,-.20),point(RAMP.end,outer,-.025),point(RAMP.end,-outer,-.025));
+ finish('Graphite triangular deck supports',side,mat('Stunt ramp charcoal steel and concrete',0x242b2e,.89,.15));
+ finish('Graphite support edge caps',trim,mat('Stunt ramp edge steel',0x43535a,.69,.34));
+ finish('Steel support panel joints',ribs,mat('Stunt ramp support ribs',0x3e484a,.82,.20));
+ finish('Lip supporting crossbeam',beam,mat('Stunt ramp crossbeam',0x51585a,.70,.25));
+ finish('Red bevelled launch kerbs',red,mat('Stunt ramp kerb scarlet',0xcf2924));
+ finish('Ivory bevelled launch kerbs',ivory,mat('Stunt ramp kerb ivory',0xf6efdb));
+ // Clear white directional arrow (proper seven-point polygon) and wide
+ // saturated hazard stripe along the launch edge. No hovering decal geometry.
+ const arrow=[[-.42,.29],[.42,.29],[.42,.58],[1.05,.58],[0,.86],[-1.05,.58],[-.42,.58]];
+ const arrowP=arrow.flatMap(([d,f])=>point(RAMP.start+f*span,d,.045)),arrowI=T.ShapeUtils.triangulateShape(arrow.map(([x,y])=>new T.Vector2(x,y)),[]).flat();
+ mesh('White forward arrow on the ramp',arrowP,arrowI,mat('White directional road paint',0xf9f5e6,.82));
+ const lip=data();quad(lip,point(RAMP.end-1,-edge,.048),point(RAMP.end,-edge,.048),point(RAMP.end,edge,.048),point(RAMP.end-1,edge,.048));
+ finish('Bright yellow launch edge',lip,mat('Safety yellow-orange launch edge paint',0xffb315,.62));
+ const landing=data();for(const i of [JUMP_LANDING.start,JUMP_LANDING.end])for(const sign of [-1,1])for(let k=0;k<3;k++){
+  const a=i+k*1.3,b=a+.64,lat=sign*(edge-.80),outerLat=sign*(edge-.04);
+  quad(landing,point(a,lat,.044,true),point(b,lat,.044,true),point(b+.35,outerLat,.044,true),point(a+.35,outerLat,.044,true));
+ }
+ finish('Landing area approach and exit chevrons',landing,mat('Landing area safety marks',0xfab628,.73));
+
 }
 function normalTexture(phase=0){
  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),im=g.createImageData(256,256);
@@ -255,7 +313,7 @@ function setupFallback(){render3d=false;ctx2=canvas.getContext('2d'); // cannot 
  $('renderMode').textContent='2D compatibility mode';refreshTiltControls();}
 function fallbackFrame(cars=race.cars){
  const c=ctx2.canvas;const rw=Math.round(viewBox.width*devicePixelRatio),rh=Math.round(viewBox.height*devicePixelRatio);if(c.width!==rw)c.width=rw;if(c.height!==rh)c.height=rh;const g=ctx2,W=c.width,H=c.height,scale=Math.min(W/145,H/125)*(overview?1:2.3/distance),player=cars[race.playerIndex],ox=W/2-(overview?0:player.x*scale),oy=H/2-(overview?0:player.z*scale);g.fillStyle='#137e8b';g.fillRect(0,0,W,H);g.lineJoin='round';g.lineCap='round';
- const stroke=(w,col)=>{g.lineWidth=w*scale;g.strokeStyle=col;g.beginPath();for(const [i,p] of track.samples.entries())i?g.lineTo(ox+p.x*scale,oy+p.z*scale):g.moveTo(ox+p.x*scale,oy+p.z*scale);g.closePath();g.stroke();};stroke(12,'#4d5356');stroke(10,'#f34b43');stroke(9.2,'#30343a');for(const car of cars){g.save();g.translate(ox+car.x*scale,oy+car.z*scale);g.rotate(Math.PI-car.yaw);g.fillStyle='#111';g.fillRect(-1.0*scale,-1.9*scale,2*scale,3.8*scale);g.fillStyle='#'+colors[car.id===race.playerIndex?0:1+(car.id-(car.id>race.playerIndex?1:0))%9].toString(16).padStart(6,'0');g.fillRect(-.77*scale,-1.7*scale,1.54*scale,3.4*scale);g.fillStyle='#b9dce8';g.fillRect(-.53*scale,-.45*scale,1.06*scale,.75*scale);g.restore();}
+ const stroke=(w,col)=>{g.lineWidth=w*scale;g.strokeStyle=col;g.beginPath();for(const [i,p] of track.samples.entries())i?g.lineTo(ox+p.x*scale,oy+p.z*scale):g.moveTo(ox+p.x*scale,oy+p.z*scale);g.closePath();g.stroke();};stroke(12,'#4d5356');stroke(10,'#f34b43');stroke(9.2,'#30343a');for(const car of cars){if(!respawnVisible(race.cars[car.id],race.time))continue;g.save();g.translate(ox+car.x*scale,oy+car.z*scale);g.rotate(Math.PI-car.yaw);g.fillStyle='#111';g.fillRect(-1.0*scale,-1.9*scale,2*scale,3.8*scale);g.fillStyle='#'+colors[car.id===race.playerIndex?0:1+(car.id-(car.id>race.playerIndex?1:0))%9].toString(16).padStart(6,'0');g.fillRect(-.77*scale,-1.7*scale,1.54*scale,3.4*scale);g.fillStyle='#b9dce8';g.fillRect(-.53*scale,-.45*scale,1.06*scale,.75*scale);g.restore();}
 }
 function configureGraphics(value){profile=value;headlights?.setEconomy(profile==='low');adaptiveFast=adaptiveSlow=adaptiveWarm=0;if(!renderer)return;let ratio=profile==='low'?.60:profile==='high'?1:.75;renderer.setPixelRatio(ratio);sizeGameRenderer();renderer.shadowMap.enabled=profile==='high'||(!mobile&&profile!=='low');renderer.shadowMap.needsUpdate=true;resizeComposer();}
 function configureWeather(w){weather=w;setVehicleWeather(w);surfaceWeather.value=w==='rain'?1:w==='snow'?2:0;race.grip=w==='rain'?.76:w==='snow'?.52:1;if(!scene)return;const s=scene.getObjectByName('Sun');s.color.set(w==='rain'?0xd3e4fb:w==='snow'?0xf1f4ff:w==='night'?0xa6c5ef:0xffd6a0);s.intensity=w==='night'?.065:w==='rain'?1.0:w==='snow'?1.6:3.25;scene.background=w==='night'?new T.Color(0x071020):environment;scene.backgroundIntensity=w==='night'?.025:w==='rain'?.53:w==='snow'?.73:.89;scene.backgroundBlurriness=w==='rain'?.09:.012;scene.environmentIntensity=w==='night'?.09:w==='rain'?.55:.47;
@@ -324,7 +382,7 @@ function frame(t){if(!qaLimit||++qaFrames<qaLimit)requestAnimationFrame(frame);e
  const mode=qa==='corner'?'corner':overview&&!tiltPreviewOpen()?'overview':'follow',baseDistance=mode==='corner'?65:mode==='overview'?168:CHASE_DISTANCE;
   const center=mode==='corner'?cameraCenter.set(38,8,-8):mode==='overview'?cameraCenter.set(0,9,-2):cameraCenter.set(visualPlayer.x,visualPlayer.y+CAMERA_TARGET_HEIGHT,visualPlayer.z);
   orbit.update(yaw,elev,distance,dt,mode,Boolean(qa));const d=baseDistance*orbit.distance,cam=orbit.position(center,baseDistance,cameraOffset);
-  camera.position.set(cam.x,cam.y,cam.z);camera.lookAt(center);fitShadow(center,d);updateFrustum();syncCars(playing&&countdown<=0?dt:0,renderCars);headlights?.update(renderCars);bridgeVisibility?.update(camera,visualPlayer,dt,mode==='follow');
+  camera.position.set(cam.x,cam.y,cam.z);camera.lookAt(center);fitShadow(center,d);updateFrustum();syncCars(playing&&countdown<=0?dt:0,renderCars);headlights?.update(renderCars.filter(c=>respawnVisible(race.cars[c.id],race.time)));bridgeVisibility?.update(camera,visualPlayer,dt,mode==='follow');
  detailClock+=dt;if(detailClock>.24){detailClock=0;syncTrees();}shadowClock+=dt;if(shadowClock>2.5){shadowClock=0;if(renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=true;}
  renderer.info.autoReset=false;renderer.info.reset();
  renderTilt(center);copyTiltPreview(t,renderer.domElement);stats.triangles=renderer.info.render.triangles;stats.calls=renderer.info.render.calls;stats.ms=frameMs;stats.fps=1000/frameMs;if(qa&&qaSamples.length<120)qaSamples.push({dt:raw*1000,triangles:stats.triangles,calls:stats.calls});

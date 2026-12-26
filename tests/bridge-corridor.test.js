@@ -79,7 +79,7 @@ test('Overview does not erase the circuit and the broad phase is throttled while
  assert.ok(f.state.tests-n<32&&f.state.tests-n>15);settle(t.c,t.p,false);assert.equal(f.opacity,0);
 });
 
-test('V13 exact deck footprint: exposed waterfall, nearby hillside, and upper road never activate the cutaway',()=>{
+test('Direct deck footprint remains exact; exposed waterfall and upper road do not open a corridor',()=>{
  const gate=createBridgeFootprint(tr);
  const genuinelyUnder=[512,521,530];
  for(const i of genuinelyUnder)assert.ok(gate.above(routePose(tr,i,0),i),`lower crossing ${i}`);
@@ -89,21 +89,21 @@ test('V13 exact deck footprint: exposed waterfall, nearby hillside, and upper ro
  const bridge=position(521,65,25,22);settle(bridge.c,bridge.p);assert.ok(f.opacity>.99&&f.state.underBridge);
  // The pictured exposed waterfall poses previously triggered the old terrain
  // proximity heuristic. A real bridge exit must clear the cutaway immediately.
- const checks=[[315,45,38,-3],[321,180,38,0],[324,90,38,0],[492,45,55,-3],[500,90,50,0],[534,65,25,0],[997,65,25,0]];
+ const checks=[[315,45,38,-3],[321,180,38,0],[324,90,38,0],[997,65,25,0]];
  for(const [i,yaw,elev,lat] of checks){const v=position(i,yaw,elev,30,lat);const count=f.state.tests;f.update(v.c,v.p,1/60);assert.equal(f.state.underBridge,false);assert.equal(f.state.blocked,false);assert.equal(f.opacity,0);assert.equal(f.state.tests,count);assert.equal(terrain.material.blending,T.NormalBlending);}
 });
-test('Full course, three lateral offsets and three orbit angles: only actual bridge quads can open',()=>{
+test('Full course orbit sweep: outside deck footprint an extended corridor requires exact elevated sightline',()=>{
  const gate=createBridgeFootprint(tr);let outside=0,under=0;
  for(let i=0;i<tr.n;i+=4)for(const lateral of [-3,0,3]){
   const p=routePose(tr,i,lateral),deck=gate.above(p,i);
   if(deck){under++;continue;}
-  for(const yaw of [45,180,315]){const v=position(i,yaw,38,30,lateral);f.update(v.c,v.p,.1);assert.equal(f.opacity,0);assert.equal(f.state.underBridge,false);outside++;}
+  for(const yaw of [45,180,315]){const v=position(i,yaw,38,30,lateral);f.update(v.c,v.p,.1);assert.equal(f.state.underBridge,false);if(f.opacity>0)assert.ok(f.state.upperSightline);outside++;}
  }
  assert.ok(outside>2000&&under>15);
 });
-test('The fade rim lies inside the actual bridge edge; no lingering green cutout after leaving',()=>{
+test('The direct underpass fade has a rim; outside it the exact sightline determines extended visibility',()=>{
  const entry=position(505,28,79,24);settle(entry.c,entry.p);
  assert.equal(f.state.underBridge,true);assert.ok(f.state.deckClearance<.1);assert.ok(f.opacity<.04);
  const center=position(521,28,79,24);settle(center.c,center.p);assert.ok(f.opacity>.99);
- const exit=position(534,28,79,24);f.update(exit.c,exit.p,1/60);assert.equal(f.state.underBridge,false);assert.equal(f.opacity,0);
+ const exit=position(534,28,79,24);f.update(exit.c,exit.p,1/60);assert.equal(f.state.underBridge,false);if(f.opacity>0)assert.ok(f.state.upperSightline);
 });

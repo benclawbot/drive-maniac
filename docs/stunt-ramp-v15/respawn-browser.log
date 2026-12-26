@@ -1,0 +1,5 @@
+MISS {"speed": 0, "progress": 47, "distance": 47.00000000000004, "lap": 0, "remaining": 0.5, "events": [{"kind": "jump-miss", "id": 0, "reason": "short", "failedAt": 36.29296572910471, "landing": 47}]}
+hidden at respawn
+visible at 4 ticks
+hidden at 8 ticks
+END {'remaining': -6.661338147750939e-16, 'visible': 1} ERRORS []

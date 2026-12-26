@@ -87,9 +87,10 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    rdAsphalt*=mix(.54,1.47,rdPatch)*(1.-.59*rdRubber);
    rdAsphalt+=vec3(.029,.031,.031)*rdGravel*(1.-rdRubber*.61);
    rdAsphalt+=vec3(.022,.017,.012)*rdVerge*(.22+rdAggregate*.78);
+   ${span?.stunt?'rdAsphalt*=.69;':''}
    float rdAA=max(fwidth(rdLat)*.72,.006);
    float rdStripe=1.-smoothstep(.071-rdAA,.099+rdAA,abs(abs(rdLat)-${edge}));
-   ${span?`// Position hazards on the ramp shoulders, not across the main racing line.
+   ${span&&!span.stunt?`// Position hazards on the ramp shoulders, not across the main racing line.
    float rdHashCoord=(rdU*${track.length.toFixed(5)}+abs(rdLat)*.72)/1.28;
    float rdHash=1.-smoothstep(.16,.24+fwidth(rdHashCoord),abs(fract(rdHashCoord)-.5));
    rdStripe=max(rdStripe,rdHash*smoothstep(2.58,2.76,abs(rdLat))*(1.-smoothstep(3.72,3.90,abs(rdLat))));`:''}
@@ -131,5 +132,5 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    #endif
    #include <opaque_fragment>`);
  };
- m.customProgramCacheKey=()=> 'cascade-route-wear-v10-'+hasProbe+'-'+Boolean(span);m.needsUpdate=true;
+ m.customProgramCacheKey=()=> 'cascade-route-wear-v10-'+hasProbe+'-'+Boolean(span)+'-'+Boolean(span?.stunt);m.needsUpdate=true;
 }

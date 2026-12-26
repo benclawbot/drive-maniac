@@ -2,11 +2,11 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V14**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V15**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
-A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V14 is a public hardware-testing release with 122 passing automated tests.
+A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V15 is a public hardware-testing release with 136 passing automated tests.
 
 - Fixed-step race simulation, real forward/backward lap accounting, grade-separated projection, AI rivals, drift, collisions, launches and landings.
 - Authentic provided GT3 source shape at close range; independent wheel pivots and distance-only LOD.
@@ -125,3 +125,12 @@ A curb brush now keeps the along-road component of velocity, redirects outward m
 - Removed Track View, Recover and bottom descriptive text from the menu. Portrait and landscape remain supported.
 - Screen-space modes use separable Gaussian sampling with no extra scene render. Optical mode is a more expensive optional depth pass. The effect is off by default.
 - See [real game preview comparison](docs/tilt-studio-v14/live-preview-comparison.jpg) and [mobile camera studio](docs/tilt-studio-v14/mobile-studio.jpg). 122 automated tests passed.
+
+## V15: camera-line visibility and natural handling
+- Elevated road occlusion is evaluated along the camera sightline, not only when the car physically enters a bridge footprint. A small per-fragment car visibility aperture protects the car immediately; an exact indexed elevated-road intersection extends the cutaway around the lower racing line. Both masks preserve actual same-height geometry and the player's road branch.
+- The real car is visible through overhead roads, gantries and high foreground structures when they actually obstruct the camera. No additional render pass, duplicate geometry or screen readback. The exposed waterfall remains unchanged.
+- Natural handling: parked steering no longer moves/rotates the car, brake traction responds to weather and actual velocity, tire force has a combined grip budget, horizontal mid-air motion is ballistic, and reverse is stable.
+- [Real matched camera evidence and handling QA](docs/visibility-handling-v15/README.md).
+- The former subtle bump is now a full-width 7.76 m asphalt stunt ramp, 1.32 m high, with structural supports, colored curbs, a white direction arrow and yellow lip. Real momentum-driven launch and marked landing zone.
+- Missed jumps reset at a clear landing-area location at exactly 0 km/h, without incrementing the lap; the car flickers for 0.5 seconds. Successful landings retain speed. [Actual ramp and QA](docs/stunt-ramp-v15/README.md).
+- 136 integrated tests passed; actual WebGL captured the elevated-road fix and verified a missed landing and car flicker. Physical-device FPS is not claimed.

@@ -4,16 +4,28 @@ import {resolveCarCollision} from './vehicle-collision.js';
 const mod=(x,n)=>((x%n)+n)%n;
 const signedDelta=(a,b,n)=>mod(a-b+n/2,n)-n/2;
 const sample=(r,i)=>r.samples[mod(Math.floor(i),r.n)];
-export const RAMP={start:52,end:66,rise:.78};
-export function rampElevation(p){p=mod(p,1000);return p>=RAMP.start&&p<=RAMP.end?RAMP.rise*(p-RAMP.start)/(RAMP.end-RAMP.start):0;}
+// Full-width jump on the straight after the start gantry, before the turn.
+// An eased entry prevents an instantaneous suspension kick; the final part is
+// a clean, steep straight launch face. A nonzero derivative remains at the lip.
+export const RAMP=Object.freeze({start:15,end:33,rise:1.32,ease:.24});
+export const JUMP_LANDING=Object.freeze({start:43,end:110,safe:47});
+export const RESPAWN_FLICKER_SECONDS=.5;
+// Simulation clock, not wall clock: pausing the race also pauses flicker.
+// Eight visible/hidden cycles per second; at exactly 0.5s the car is solid.
+export function respawnVisible(c,time){const remaining=(c?.respawnFlickerUntil||0)-time;if(remaining<=1e-9)return true;return Math.floor(Math.max(0,RESPAWN_FLICKER_SECONDS-remaining)*16+1e-8)%2===1;}
+function flashRespawn(c,race){c.respawnFlickerUntil=race.time+RESPAWN_FLICKER_SECONDS;}
+
+const rampU=p=>(mod(p,1000)-RAMP.start)/(RAMP.end-RAMP.start);
+export function rampElevation(p){const t=rampU(p),e=RAMP.ease;if(t<0||t>1)return 0;const k=RAMP.rise/(1-e*.5);return k*(t<e?t*t/(2*e):t-e*.5);}
+export function rampSlope(track,p){const t=rampU(p);if(t<0||t>1)return 0;return RAMP.rise*Math.min(1,t/RAMP.ease)/((1-RAMP.ease*.5)*(RAMP.end-RAMP.start)*track.length/track.n);}
+
 
 export function routePose(track,progress,lateral=0){
  const i=Math.floor(progress),u=progress-i,a=sample(track,i),b=sample(track,i+1),dx=b.x-a.x,dz=b.z-a.z,ny=b.y-a.y;
  let nx=a.nx+(b.nx-a.nx)*u,nz=a.nz+(b.nz-a.nz)*u;const nl=Math.hypot(nx,nz)||1;nx/=nl;nz/=nl;
  const bank=a.bank+(b.bank-a.bank)*u;
  const yaw=Math.atan2(dx,dz),grade=Math.atan2(ny,Math.hypot(dx,dz)),rp=mod(progress,track.n);
- const rampSlope=rp>=RAMP.start&&rp<=RAMP.end?RAMP.rise/((RAMP.end-RAMP.start)*track.length/track.n):0;
- const surfaceGrade=Math.atan((ny+(b.bank-a.bank)*lateral)/Math.max(1e-6,Math.hypot(dx,dz))+rampSlope);
+ const surfaceGrade=Math.atan((ny+(b.bank-a.bank)*lateral)/Math.max(1e-6,Math.hypot(dx,dz))+rampSlope(track,rp));
  return {x:a.x+dx*u+nx*lateral,z:a.z+dz*u+nz*lateral,y:a.y+ny*u+lateral*bank,yaw,grade,surfaceGrade,roadYaw:yaw,bank,nx,nz};
 }
 export const AI_DIFFICULTIES=Object.freeze({
@@ -32,7 +44,7 @@ export function createRace(track,{count=5,laps=5,player=0,difficulty='normal'}={
  const cars=[];const spacing=track.n/track.length*4.6;
  for(let i=0;i<count;i++){
   const before=track.n/track.length*3+Math.floor(i/2)*spacing,p=track.n-before,side=i%2?1.65:-1.65,q=routePose(track,p,side);
-  const c=carState(q.x,q.z,q.yaw,p);Object.assign(c,{id:i,progress:p,distance:-before,lap:0,y:q.y,grade:q.grade,surfaceGrade:q.surfaceGrade,roadYaw:q.roadYaw,bank:q.bank,lateral:side,lane:side*(.75+(i%3)*.08),finished:false,finishTime:null,rank:0,collisionCount:0,checkpointMask:0,maxForward:-before,respawns:0,stuckTime:0,verticalV:0,jumps:0,landings:0,aiSkill:.92+(i%5)*.025});
+  const c=carState(q.x,q.z,q.yaw,p);Object.assign(c,{id:i,progress:p,distance:-before,lap:0,y:q.y,grade:q.grade,surfaceGrade:q.surfaceGrade,roadYaw:q.roadYaw,bank:q.bank,lateral:side,lane:side*(.75+(i%3)*.08),finished:false,finishTime:null,rank:0,collisionCount:0,checkpointMask:0,maxForward:-before,respawns:0,stuckTime:0,verticalV:0,jumps:0,landings:0,missedLandings:0,jumpActive:false,respawnFlickerUntil:0,aiSkill:.92+(i%5)*.025});
   cars.push(c);
  }
  return {track,cars,time:0,lapGoal:laps,playerIndex:player,difficulty:AI_DIFFICULTIES[difficulty]?difficulty:'normal',mixedDifficulty:false,done:false,grip:1,events:[]};
@@ -62,6 +74,7 @@ export function raceAI(r,c,grip=1,others=[],difficulty='normal'){
    const lead=Math.hypot(o.vx,o.vz);trafficLimit=Math.min(trafficLimit,Math.max(2.5,lead+Math.max(0,gap-4.1)*.85));
   }
  }
+ if(c.progress>RAMP.start-10&&c.progress<RAMP.end+2)lane*=.38;
  let q=routePose(r,future,lane),target=Math.atan2(q.x-c.x,q.z-c.z),err=wrap(target-c.yaw);
  const gripAccel=5.9*grip;
  let desired=clamp(Math.sqrt(gripAccel/Math.max(.010,bend))*c.aiSkill*tune.pace,6.1*tune.pace,tune.top);
@@ -98,9 +111,41 @@ export function resolveCurbContact(track,c,q,dt){
  c.curbContact=true;
  return true;
 }
+// Landing near the beginning of the marked catch zone, in the clearest lane.
+// Preserve this lap's physical distance alignment: the small penalty is a
+// zero-speed restart, not credit for traversing a finish/checkpoint.
+function resetMissedJump(race,c,q,reason){
+ const r=race.track,lapBase=c.distance-mod(c.distance,r.n);let pick=null,scoreBest=-Infinity;
+ for(const p of [JUMP_LANDING.safe,JUMP_LANDING.safe+6,JUMP_LANDING.safe+12,JUMP_LANDING.safe+18]){
+  for(const lateral of [0,-1.8,1.8,-3.05,3.05]){
+   const pose=routePose(r,p,lateral);
+   let separation=100;for(const o of race.cars)if(o!==c&&!o.finished&&Math.abs(o.y-pose.y)<1.7)separation=Math.min(separation,Math.hypot(o.x-pose.x,o.z-pose.z));
+   const score=Math.min(separation,5)-Math.abs(p-JUMP_LANDING.safe)*.018-Math.abs(lateral)*.04;
+   if(score>scoreBest){scoreBest=score;pick={p,lateral,pose};}
+  }
+ }
+ const {p,lateral,pose}=pick;
+ // At this point the jump always lies safely between the same lap's start
+ // and finish. Re-align the unwrapped counter in precisely the current lap.
+ const distance=lapBase+p;
+ Object.assign(c,pose,{progress:p,lateral,distance,maxForward:Math.max(c.maxForward,distance),vx:0,vz:0,w:0,verticalV:0,air:false,jumpActive:false,steer:0,slip:0,curbContact:false,stuckTime:0});
+ resetSuspension(c);c.respawns++;c.missedLandings++;flashRespawn(c,race);
+ race.events.push({kind:'jump-miss',id:c.id,reason,failedAt:q.progress,landing:p});
+}
 function constrain(race,c,dt){
  const r=race.track;let q=projectHeroRoute(r,c.x,c.z,{previousIndex:c.progress,window:22});
- if(resolveCurbContact(r,c,q,dt))q=projectHeroRoute(r,c.x,c.z,{previousIndex:c.progress,window:22});
+ // The back of the ramp is a physical ledge, not an invisible horizontal
+ // elevator. Backing into it stops against the face on the landing surface.
+ if(!c.air&&c.progress>RAMP.end&&q.progress<=RAMP.end&&q.progress>=RAMP.start&&signedDelta(q.progress,c.progress,r.n)<0){
+  const edge=routePose(r,RAMP.end+.04,q.lateral),along=c.vx*Math.sin(edge.yaw)+c.vz*Math.cos(edge.yaw);
+  c.x=edge.x;c.z=edge.z;if(along<0){c.vx-=along*Math.sin(edge.yaw);c.vz-=along*Math.cos(edge.yaw);}
+  q=projectHeroRoute(r,c.x,c.z,{previousIndex:c.progress,window:22});
+ }
+ // A car in ballistic flight cannot gain an extra sideways impulse by
+ // brushing a curb several metres beneath it. Misses are detected against
+ // the valid catch zone instead; outside its footprint means zero-speed reset.
+ if(c.air&&c.jumpActive&&Math.abs(q.lateral)>r.width*.5-.93+.025){resetMissedJump(race,c,q,'outside-road');return;}
+ if(!c.air&&resolveCurbContact(r,c,q,dt))q=projectHeroRoute(r,c.x,c.z,{previousIndex:c.progress,window:22});
  else if(Math.abs(q.lateral)<r.width*.5-1.3)c.curbContact=false;
  let delta=signedDelta(q.progress,c.progress,r.n);
  const speed=Math.hypot(c.vx,c.vz);
@@ -116,10 +161,25 @@ function constrain(race,c,dt){
  }
  const prev=c.progress,delta2=signedDelta(q.progress,prev,r.n);
  const base=q.height+rampElevation(q.progress),speed2=Math.hypot(c.vx,c.vz),surface=routePose(r,q.progress,q.lateral),grade=surface.grade;
- if(!c.air&&prev<RAMP.end&&q.progress>RAMP.end&&prev>=RAMP.start&&delta2>0&&speed2>8){
-  c.air=true;c.verticalV=Math.max(1.2,(Math.tan(grade)+RAMP.rise/((RAMP.end-RAMP.start)*r.length/r.n))*speed2);c.y=q.height+RAMP.rise;c.jumps++;race.events.push({kind:'jump',id:c.id});
+ let flightDt=dt;
+ if(!c.air&&prev<=RAMP.end&&q.progress>RAMP.end&&prev>=RAMP.start&&delta2>0){
+  const lip=routePose(r,RAMP.end,q.lateral);
+  const longitudinal=Math.max(0,c.vx*Math.sin(lip.yaw)+c.vz*Math.cos(lip.yaw));
+  const transverse=c.vx*lip.nx+c.vz*lip.nz;
+  // Vertical launch velocity is the derivative of the actual wheel surface;
+  // slower cars simply roll off and fall instead of teleporting to the road.
+  c.air=true;c.jumpActive=true;c.verticalV=Math.max(0,Math.tan(lip.surfaceGrade)*longitudinal+lip.bank*transverse);
+  c.y=lip.y+RAMP.rise;flightDt=dt*clamp((q.progress-RAMP.end)/Math.max(1e-6,delta2),0,1);
+  c.jumps++;race.events.push({kind:'jump',id:c.id,speed:longitudinal,verticalSpeed:c.verticalV});
  }
- if(c.air){c.verticalV-=9.81*dt;c.y+=c.verticalV*dt;if(c.y<=base&&c.verticalV<0){race.events.push({kind:'landing',id:c.id,speed:Math.abs(c.verticalV)});suspensionLanding(c,c.verticalV);c.y=base;c.air=false;c.verticalV=0;c.landings++;}}
+ if(c.air){
+  const roadVerticalV=Math.tan(surface.surfaceGrade)*(c.vx*Math.sin(surface.yaw)+c.vz*Math.cos(surface.yaw))+surface.bank*(c.vx*surface.nx+c.vz*surface.nz);
+  c.y+=c.verticalV*flightDt-4.905*flightDt*flightDt;c.verticalV-=9.81*flightDt;
+  if(c.y<=base&&c.verticalV<=roadVerticalV){
+   if(c.jumpActive&&(q.progress<JUMP_LANDING.start||q.progress>JUMP_LANDING.end||Math.abs(q.lateral)>r.width*.5-.93)){resetMissedJump(race,c,q,q.progress<JUMP_LANDING.start?'short':q.progress>JUMP_LANDING.end?'long':'outside-road');return;}
+   const impact=Math.max(0,roadVerticalV-c.verticalV);race.events.push({kind:'landing',id:c.id,speed:impact});suspensionLanding(c,impact);c.y=base;c.air=false;c.jumpActive=false;c.verticalV=0;c.landings++;
+  }
+ }
  else c.y=base;
  c.progress=q.progress;c.lateral=q.lateral;c.grade=c.air?Math.atan2(c.verticalV,Math.max(2,speed2)):grade;c.surfaceGrade=surface.surfaceGrade;c.roadYaw=surface.roadYaw;c.bank=q.bank;
 }
@@ -130,7 +190,7 @@ export function stepRace(race,input={},dt=DT,{autopilot=false}={}){
   if(c.finished){c.vx*=Math.max(0,1-dt*3);c.vz*=Math.max(0,1-dt*3);continue;}
   const isAI=autopilot||c.id!==race.playerIndex;const cmd=isAI?raceAI(race.track,c,race.grip,race.cars,race.difficulty):{...input,fastDrive:input.fastDrive??true,agileSteering:true};if(isAI){cmd.fastDrive=true;cmd.agileSteering=true;}
   stepCar(c,cmd,c.air?race.grip*.18:race.grip,dt);
-  const gradeForce=-Math.sin(c.grade)*9.81*.38;const p=routePose(race.track,c.progress);
+  const gradeForce=c.air?0:-Math.sin(c.surfaceGrade??c.grade)*9.81*.38;const p=routePose(race.track,c.progress);
   c.vx+=Math.sin(p.yaw)*gradeForce*dt;c.vz+=Math.cos(p.yaw)*gradeForce*dt;
   constrain(race,c,dt);
   // A spun-out rival can recover at its *current* progress, no lap or distance credit.
@@ -138,7 +198,7 @@ export function stepRace(race,input={},dt=DT,{autopilot=false}={}){
   if(autopilot||c.id!==race.playerIndex){
    const speed=Math.hypot(c.vx,c.vz),err=Math.abs(wrap(routePose(race.track,c.progress).yaw-c.yaw));
    c.stuckTime=(speed<1.1&&race.time>2&&(err>.8||Math.abs(c.lateral)>race.track.width*.5-1.2))?c.stuckTime+dt:Math.max(0,c.stuckTime-dt*2);
-   if(c.stuckTime>2.0){const p=routePose(race.track,c.progress,c.lane*.60);if(!race.cars.some(o=>o!==c&&!o.finished&&Math.abs(o.y-p.y)<1.65&&Math.hypot(o.x-p.x,o.z-p.z)<2.2)){Object.assign(c,{x:p.x,z:p.z,y:p.y,yaw:p.yaw,roadYaw:p.roadYaw,surfaceGrade:p.surfaceGrade,bank:p.bank,vx:0,vz:0,w:0,roll:0,pitch:0,stuckTime:0,lateral:c.lane*.60});resetSuspension(c);c.respawns++;race.events.push({kind:'recovery',id:c.id});}}
+   if(c.stuckTime>2.0){const p=routePose(race.track,c.progress,c.lane*.60);if(!race.cars.some(o=>o!==c&&!o.finished&&Math.abs(o.y-p.y)<1.65&&Math.hypot(o.x-p.x,o.z-p.z)<2.2)){Object.assign(c,{x:p.x,z:p.z,y:p.y,yaw:p.yaw,roadYaw:p.roadYaw,surfaceGrade:p.surfaceGrade,bank:p.bank,vx:0,vz:0,w:0,roll:0,pitch:0,stuckTime:0,lateral:c.lane*.60});resetSuspension(c);c.respawns++;flashRespawn(c,race);race.events.push({kind:'recovery',id:c.id});}}
   }
  }
  // Orient the collider to the actual GT3 heading. Several passes handle
@@ -155,7 +215,7 @@ export function stepRace(race,input={},dt=DT,{autopilot=false}={}){
   if(!any)break;
   // A side impact may push a car into the road edge. Resolve that boundary
   // immediately, but do not award progress or lap distance from separation.
-  for(const c of touched){let q=projectHeroRoute(race.track,c.x,c.z,{previousIndex:c.progress,window:22});if(resolveCurbContact(race.track,c,q,dt))q=projectHeroRoute(race.track,c.x,c.z,{previousIndex:c.progress,window:22});if(!c.air){c.y=q.height+rampElevation(q.progress);const surface=routePose(race.track,q.progress,q.lateral);c.grade=surface.grade;c.surfaceGrade=surface.surfaceGrade;c.roadYaw=surface.roadYaw;c.bank=q.bank;}c.lateral=q.lateral;}
+  for(const c of touched){let q=projectHeroRoute(race.track,c.x,c.z,{previousIndex:c.progress,window:22});if(!c.air&&resolveCurbContact(race.track,c,q,dt))q=projectHeroRoute(race.track,c.x,c.z,{previousIndex:c.progress,window:22});if(!c.air){c.y=q.height+rampElevation(q.progress);const surface=routePose(race.track,q.progress,q.lateral);c.grade=surface.grade;c.surfaceGrade=surface.surfaceGrade;c.roadYaw=surface.roadYaw;c.bank=q.bank;}c.lateral=q.lateral;}
  }
  // Count one appreciable impact per pair per tick; prevent continuous scraping
  // from repeatedly restarting the collision sound.
@@ -167,5 +227,5 @@ export function stepRace(race,input={},dt=DT,{autopilot=false}={}){
  return race;
 }
 export function recoverCar(race,c){
- const p=routePose(race.track,c.progress,0);Object.assign(c,{x:p.x,z:p.z,y:p.y,yaw:p.yaw,roadYaw:p.roadYaw,surfaceGrade:p.surfaceGrade,bank:p.bank,vx:0,vz:0,w:0,roll:0,pitch:0,lateral:0,air:false,verticalV:0});resetSuspension(c);c.respawns++;
+ const p=routePose(race.track,c.progress,0);Object.assign(c,{x:p.x,z:p.z,y:p.y,yaw:p.yaw,roadYaw:p.roadYaw,surfaceGrade:p.surfaceGrade,bank:p.bank,vx:0,vz:0,w:0,roll:0,pitch:0,lateral:0,air:false,jumpActive:false,verticalV:0});resetSuspension(c);c.respawns++;flashRespawn(c,race);
 }

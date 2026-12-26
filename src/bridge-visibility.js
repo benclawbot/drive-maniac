@@ -35,7 +35,7 @@ export function createBridgeFootprint(track){
  for(let i=0;i<n;i++){
   const a=track.samples[i],b=track.samples[(i+1)%n],q=[point(a,-half),point(a,half),point(b,half),point(b,-half)];
   const xmin=Math.min(...q.map(p=>p.x)),xmax=Math.max(...q.map(p=>p.x)),zmin=Math.min(...q.map(p=>p.z)),zmax=Math.max(...q.map(p=>p.z));
-  const seg={i,a,b,q,xmin,xmax,zmin,zmax};
+  const seg={i,a,b,q,xmin,xmax,zmin,zmax,vertices:q.map(p=>new T.Vector3(p.x,p.y,p.z))};
   for(let x=Math.floor(xmin/cell);x<=Math.floor(xmax/cell);x++)for(let z=Math.floor(zmin/cell);z<=Math.floor(zmax/cell);z++){
    const k=key(x,z),list=grid.get(k);if(list)list.push(seg);else grid.set(k,[seg]);
   }
@@ -59,7 +59,47 @@ export function createBridgeFootprint(track){
   }
   return best;
  }
- return {above};
+ // Exact segment/triangle test on grid-indexed authored deck geometry. A
+ // separate elevated strip may be in the line of sight even when it is
+ // nowhere near the player's vertical footprint.
+ const ray=new T.Ray(),target=new T.Vector3(),intersection=new T.Vector3(),candidates=new Set();
+ function trace(eye,to,player,progress=nearestIndex(track,player)){
+  target.set(to.x-eye.x,to.y-eye.y,to.z-eye.z);const length=target.length();
+  if(length<.1)return null;ray.origin.copy(eye);ray.direction.copy(target).multiplyScalar(1/length);
+  candidates.clear();
+  const steps=Math.max(1,Math.ceil(Math.hypot(target.x,target.z)/(cell*.7)));
+  // Four adjacent cells avoid missing a diagonal step across a grid corner.
+  for(let i=0;i<=steps;i++){const t=i/steps,x=Math.floor((eye.x+target.x*t)/cell),z=Math.floor((eye.z+target.z*t)/cell);
+   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(const seg of grid.get(key(x+a,z+b))||[])candidates.add(seg);
+  }
+  let best=null,closest=length-.12;
+  for(const seg of candidates){const delta=Math.abs(seg.i-mod(progress,n));if(Math.min(delta,n-delta)<separation)continue;
+   const q=seg.vertices;
+   for(let j=1;j<=2;j++){const hit=ray.intersectTriangle(q[0],q[j],q[j+1],false,intersection);if(!hit||hit.y-player.y<2.18)continue;
+    const distance=hit.distanceTo(eye);if(distance<closest){closest=distance;best={index:seg.i,height:hit.y,distance};}
+   }
+  }return best;
+ }
+ return {above,trace};
+}
+// The actual visibility guard is independent of the deck footprint. A camera
+// can look through an elevated road long before the car reaches the underpass.
+// Keep the safety cone small and only remove real foreground fragments that
+// are higher than the car, including the underside of a different road.
+export const GUARD_FLOOR=1.8,GUARD_FEATHER=.38,GUARD_INNER=2.95,GUARD_OUTER=3.65;
+export function guardProjection(camera,player,out=new T.Vector4()){
+ const p=new T.Vector3(player.x,player.y+.8,player.z).applyMatrix4(camera.matrixWorldInverse);
+ const depth=Math.max(.25,-p.z),den=Math.max(.5,depth-2.1);
+ return out.set(p.x/depth,p.y/depth,1/depth,1/den);
+}
+// Matching CPU diagnostic for tests. The GPU compares actual fragment height
+// and depth; broad-phase boxes never decide whether a pixel is removed.
+export function guardCoverage(fragment,camera,player,guard=guardProjection(camera,player)){
+ const p=new T.Vector3(fragment.x,fragment.y,fragment.z).applyMatrix4(camera.matrixWorldInverse),d=-p.z;
+ if(d<=.001||d*guard.z>=1-.12*guard.z||fragment.y<=player.y+GUARD_FLOOR)return 1;
+ const x=p.x/d-guard.x,y=p.y/d-guard.y;
+ const r=Math.hypot(x,y)/guard.w;
+ return 1-(1-sm(GUARD_INNER*GUARD_INNER,GUARD_OUTER*GUARD_OUTER,r*r))*sm(GUARD_FLOOR,GUARD_FLOOR+GUARD_FEATHER,fragment.y-player.y);
 }
 function poseAt(track,i,out){
  const k=Math.floor(i),t=i-k,a=track.samples[mod(k,track.n)],b=track.samples[mod(k+1,track.n)];
@@ -111,6 +151,33 @@ uniform vec3 dmBridgeInv;
 uniform float dmBridgeOpen,dmBridgeWidth,dmBridgeLower;
 uniform vec4 dmBridgeLimits;
 uniform vec2 dmBridgeProgress; uniform vec3 dmBridgePhase;
+uniform vec4 dmGuard; uniform float dmGuardEnabled;
+float dmGuardCoverage(){
+ if(dmGuardEnabled<.5)return 1.;
+ float z=max(.001,-dmBridgePos.z),rise=dmBridgePos.w-dmBridgeLower;
+ // A mask may never remove same-height objects, the lower road behind the
+ // player, or anything behind the camera target.
+ if(z*dmGuard.z>=1.-.12*dmGuard.z||rise<=1.8)return 1.;
+ #ifdef DM_BRANCH_PHASE
+ if(dot(roadFrame.yz,dmBridgePhase.xy)>dmBridgePhase.z && abs(rise)<6.5)return 1.;
+ #endif
+ #ifdef DM_BRANCH_ROAD
+ float arc=abs(roadSurface.y-dmBridgeProgress.x);
+ if(min(arc,dmBridgeProgress.y-arc)<23.0 && abs(rise)<6.5)return 1.;
+ #endif
+ vec2 q=dmBridgePos.xy/z-dmGuard.xy;
+ float radius2=dot(q,q)/(dmGuard.w*dmGuard.w);
+ return 1.-(1.-smoothstep(2.95*2.95,3.65*3.65,radius2))*smoothstep(1.8,2.18,rise);
+}
+// Coverage dither writes real depth only for retained fragments. Unlike
+// transparent blending with opaque geometry, it never paints a green/black
+// patch over the lower road due to draw order.
+float dmGuardThreshold(){
+ vec2 p=mod(floor(gl_FragCoord.xy),4.);
+ float a=mod(p.x,2.)*2.+mod(p.y,2.);
+ float b=floor(p.x*.5)*2.+floor(p.y*.5);
+ return (mod(a*3.,4.)*4.+mod(b*3.,4.)+.5)/16.;
+}
 float dmSpan(vec2 q,vec4 a,vec4 delta,float invL,float inner,float outer,float power){
  if(invL<0.0)return 1.0;
  vec2 w=q-a.xy;float t=clamp(dot(w,delta.xy)*invL,0.0,1.0);
@@ -122,7 +189,7 @@ float dmSpan(vec2 q,vec4 a,vec4 delta,float invL,float inner,float outer,float p
  return 1.0-power*(1.0-smoothstep(innerSlope*innerSlope,outerSlope*outerSlope,d2))*smoothstep(DM_FLOOR*iz,(DM_FLOOR+.48)*iz,riseZ);
 }
 float dmBridgeCoverage(){
- if(dmBridgeOpen<=.001)return 1.0;
+ if(dmBridgeOpen<=.001||dmBridgePos.w<=dmBridgeLower+1.8)return 1.0;
  vec2 q=dmBridgePos.xy/max(.001,-dmBridgePos.z);
  if(any(lessThan(q,dmBridgeLimits.xy))||any(greaterThan(q,dmBridgeLimits.zw)))return 1.0;
  #ifdef DM_BRANCH_PHASE
@@ -141,7 +208,7 @@ float dmBridgeCoverage(){
 function install(material,car,uniforms){
  if(!material||material.userData?.dmBridgeInstalled||!material.isMaterial||material.isShaderMaterial||material.isSpriteMaterial||material.isPointsMaterial||material.isLineBasicMaterial)return false;
  const previous=material.onBeforeCompile,key=material.customProgramCacheKey();material.userData.dmBridgeInstalled=true;
- const floor=car?'2.12':roadMesh.test(material.name)?'1.16':'.08';
+ const floor=car?'2.12':'1.8';
  material.onBeforeCompile=function(s,r){
  previous.call(this,s,r);if(!s.vertexShader.includes('#include <project_vertex>')||!s.fragmentShader.includes('#include <opaque_fragment>'))return;
  const hasArc=/varying\s+vec3\s+roadSurface\b/.test(s.fragmentShader),hasPhase=/varying\s+vec3\s+roadFrame\b/.test(s.fragmentShader);
@@ -151,7 +218,7 @@ function install(material,car,uniforms){
  dmBridgePos=vec4(mvPosition.xyz, cameraPosition.y+dot(mvPosition.xyz,viewMatrix[1].xyz));`);
  // Insert after declarations from the original material hooks, before main.
  s.fragmentShader=s.fragmentShader.replace(/void\s+main\s*\(\s*\)\s*\{/,m=>
- `#define DM_FLOOR ${floor}\n${hasPhase?'#define DM_BRANCH_PHASE\n':hasArc?'#define DM_BRANCH_ROAD\n':''}${fn}\n${m}\nfloat dmPass=dmBridgeCoverage();if(dmPass<.008) discard;`);
+ `#define DM_FLOOR ${floor}\n${hasPhase?'#define DM_BRANCH_PHASE\n':hasArc?'#define DM_BRANCH_ROAD\n':''}${fn}\n${m}\nfloat dmSafety=dmGuardCoverage();if(dmSafety<.999 && dmSafety<dmGuardThreshold()) discard;\nfloat dmPass=dmBridgeCoverage();if(dmPass<.008) discard;`);
  s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`#include <opaque_fragment>
  gl_FragColor.a*=dmPass;`);
  };
@@ -162,13 +229,13 @@ function install(material,car,uniforms){
  material.blendEquation=T.AddEquation;material.blendSrc=T.SrcAlphaFactor;material.blendDst=T.OneMinusSrcAlphaFactor;
  material.blendSrcAlpha=T.OneFactor;material.blendDstAlpha=T.OneMinusSrcAlphaFactor;
  }
- material.customProgramCacheKey=()=>key+'-camera-road-window-v10-'+floor;material.needsUpdate=true;return true;
+ material.customProgramCacheKey=()=>key+'-camera-road-window-v15-'+floor;material.needsUpdate=true;return true;
 }
 export function createBridgeVisibility(root,track){
- const pts=stops.map(()=>new T.Vector3()),anchors=stops.map(()=>new T.Vector4()),segs=stops.slice(1).map(()=>new T.Vector4()),deltas=stops.slice(1).map(()=>new T.Vector4()),atk=new T.Vector4(),btk=new T.Vector4(),at=new T.Vector3(),lastEye=new T.Vector3(Infinity,0,0);
- const uniforms={dmBridgeSeg:{value:segs},dmBridgeDelta:{value:deltas},dmBridgeInv:{value:new T.Vector3()},dmBridgeLower:{value:0},dmBridgeOpen:{value:0},dmBridgeWidth:{value:track.width*.56+1.02},dmBridgeLimits:{value:new T.Vector4()},dmBridgeProgress:{value:new T.Vector2(0,track.length)},dmBridgePhase:{value:new T.Vector3(1,0,Math.cos(23/track.length*2*Math.PI))}};
- const grid=survey(root,track),footprint=createBridgeFootprint(track),s={fade:0,blocked:false,tests:0,hit:null,reason:'none',protectedMetres:25.5,underBridge:false,deckIndex:null,deckClearance:0};
- let count=0,elapsed=.20,hold=0,previous=-1,blending=false;const blended=[];
+ const sightEye=new T.Vector3(Infinity,0,0),pts=stops.map(()=>new T.Vector3()),anchors=stops.map(()=>new T.Vector4()),segs=stops.slice(1).map(()=>new T.Vector4()),deltas=stops.slice(1).map(()=>new T.Vector4()),atk=new T.Vector4(),btk=new T.Vector4(),at=new T.Vector3(),lastEye=new T.Vector3(Infinity,0,0);
+ const uniforms={dmGuard:{value:new T.Vector4()},dmGuardEnabled:{value:0},dmBridgeSeg:{value:segs},dmBridgeDelta:{value:deltas},dmBridgeInv:{value:new T.Vector3()},dmBridgeLower:{value:0},dmBridgeOpen:{value:0},dmBridgeWidth:{value:track.width*.56+1.02},dmBridgeLimits:{value:new T.Vector4()},dmBridgeProgress:{value:new T.Vector2(0,track.length)},dmBridgePhase:{value:new T.Vector3(1,0,Math.cos(23/track.length*2*Math.PI))}};
+ const grid=survey(root,track),footprint=createBridgeFootprint(track),s={fade:0,blocked:false,tests:0,hit:null,reason:'none',protectedMetres:25.5,underBridge:false,deckIndex:null,deckClearance:0,sightGuard:false,upperSightline:false};
+ let count=0,elapsed=.20,hold=0,previous=-1,blending=false,sightElapsed=.20,sightHold=0,sightHit=null;const blended=[];
  root.traverseVisible(o=>{if(!o.isMesh||!o.geometry?.attributes?.position)return;
  // Water particles/lens effects and skies are never bridge occluders.
  if(/ocean|waterfall|shoreline.froth|river.flow|plunge.pool|mist|spray|smoke|rain.ribbon|snowflake|sky.dome/i.test(o.name))return;
@@ -183,8 +250,24 @@ export function createBridgeVisibility(root,track){
  // road onto a straight line or losing its elevation through a banked turn.
  pts[1].x=player.x;pts[1].z=player.z;pts[1].y=Math.max(pts[1].y,player.y+.58);
  const eye=camera.position;
+ s.sightGuard=Boolean(enabled);uniforms.dmGuardEnabled.value=enabled?1:0;
+ if(enabled)guardProjection(camera,player,uniforms.dmGuard.value);
+ uniforms.dmBridgeLower.value=player.y;
+ uniforms.dmBridgeProgress.value.x=progress/pPerMetre;const ph=progress/track.n*Math.PI*2;
+ uniforms.dmBridgePhase.value.x=Math.cos(ph);uniforms.dmBridgePhase.value.y=Math.sin(ph);
+
  elapsed+=dt;hold=Math.max(0,hold-dt);
  const deck=enabled?footprint.above(player,progress):null;
+ sightElapsed+=dt;sightHold=Math.max(0,sightHold-dt);
+ // A pre-emptive corridor only opens for an exact elevated deck sightline.
+ // The narrow per-fragment car cone handles all other overhead occluders.
+ if(enabled&&(!deck)&&(sightElapsed>=.055||sightEye.distanceToSquared(eye)>2.4)){
+  sightElapsed=0;sightEye.copy(eye);sightHit=footprint.trace(eye,pts[1],player,progress);
+  sightHold=sightHit ? .14 : 0;
+ }
+ if(!enabled||deck){sightHit=null;sightHold=0;}
+ s.upperSightline=Boolean(sightHit)&&sightHold>0;
+
  s.underBridge=Boolean(deck);s.deckIndex=deck?.index??null;s.deckClearance=deck?.clearance??0;
  const inspected=Boolean(deck)&&(elapsed>=.07||lastEye.distanceToSquared(eye)>2.4||previous<0||Math.min(Math.abs(progress-previous),track.n-Math.abs(progress-previous))>6);
  if(inspected){s.tests++;previous=progress;lastEye.copy(eye);elapsed=0;let found=0;
@@ -196,15 +279,15 @@ export function createBridgeVisibility(root,track){
  if(found){hold=.17;s.reason=found===1?'upper road':'foreground terrain/structure';}
  }
  if(!deck){hold=0;previous=-1;s.hit=null;s.reason='none';}
- s.blocked=Boolean(deck)&&hold>0;
+ s.blocked=(Boolean(deck)&&hold>0)||s.upperSightline;
+ if(s.upperSightline)s.reason='elevated road in camera sightline';
  // Smooth the opening as usual, but taper the rim within the last metre
  // of the real deck. Once outside the footprint it is strictly opaque.
- const edge=deck?sm(0,1.0,deck.clearance):0;
- s.fade=deck?Math.min(edge,fadeStep(s.fade,s.blocked?1:0,dt)):0;
+ const edge=deck?sm(0,1.0,deck.clearance):s.upperSightline?1:0;
+ s.fade=edge?Math.min(edge,fadeStep(s.fade,s.blocked?1:0,dt)):0;
  if(!s.blocked&&s.fade<.003){s.fade=0;s.reason='none';}
  uniforms.dmBridgeOpen.value=s.fade;const active=s.fade>0;if(active!==blending){blending=active;for(const m of blended)m.blending=active?T.CustomBlending:T.NormalBlending;}if(!active)return;
- uniforms.dmBridgeProgress.value.x=progress/pPerMetre;const ph=progress/track.n*(Math.PI*2);uniforms.dmBridgePhase.value.x=Math.cos(ph);uniforms.dmBridgePhase.value.y=Math.sin(ph);
- uniforms.dmBridgeLower.value=player.y;
+
  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;const half=uniforms.dmBridgeWidth.value;
  for(let i=0;i<4;i++){const w=pts[i];at.copy(w).applyMatrix4(camera.matrixWorldInverse);anchors[i].set(at.x,at.y,-at.z,w.y-.58);}
  for(let j=0;j<3;j++){
