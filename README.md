@@ -1,2 +1,81 @@
-# drive-maniac
-Miniature drift racing: 20 GT3s, five laps, stacked coastal circuits.
+# Drive Maniac
+
+![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
+
+[**Play Drive Maniac V8**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+
+![Current gameplay on landscape mobile](docs/speed-orientation-qa/Drive-Maniac-landscape-qa.png)
+
+A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V8 is a public hardware-testing release with 66 passing automated tests.
+
+- Fixed-step race simulation, real forward/backward lap accounting, grade-separated projection, AI rivals, drift, collisions, launches and landings.
+- Authentic provided GT3 source shape at close range; independent wheel pivots and distance-only LOD.
+- GPU-instanced cars, botanical assets and roadside props, animated water, foam, trees, drift smoke and tire marks.
+- Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
+- Keyboard, gamepad and floating one-finger touch steering; original procedural engine, tire and impact SFX.
+- Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## Run locally
+
+```sh
+npm ci
+npm test
+npm run build
+# Serve dist/ with a static HTTP server.
+```
+
+Controls: arrows/WASD steer, throttle and brake, Space drift, R recover, C overview, Escape menu. Gamepad: left stick, RT/LT, A handbrake; right stick orbit/height, R3 switch zoom. Touch anywhere for the floating one-finger joystick. Two fingers adjust the camera. Portrait and landscape are supported.
+
+## Testing status
+
+Automated fixed-step tests exercise all twenty AI cars over five real laps, dry/wet/snow grip races, overpass branch recovery, actual launch/landing dynamics, geometry decode and motion helpers. Browser countdown, throttle, timing and pause/resume were checked in the cloud compatibility mode. Subsequent real 3D WebGL mobile-emulation tests confirmed both orientations and in-race rotation. Physical device FPS remains hardware-dependent. The illustrated banner is concept art, not a gameplay screenshot.
+
+## Credits and asset provenance
+
+- Car mesh: user-supplied **Porsche 911 GT3** by ChevroletSS, [Sketchfab listing](https://sketchfab.com/3d-models/porsche-911-gt3-78d5c47ab2554c2592b7e499179a0792), listing marked CC BY 4.0. Geometry retained verbatim for high detail; meshes organized by component and missing materials replaced. Far-distance geometry is a separate LOD. Retain source attribution; source archive itself is not included.
+- [Asphalt Track](https://polyhaven.com/a/asphalt_track) and [Meadow 2 HDRI](https://polyhaven.com/a/meadow_2) from Poly Haven, CC0.
+- Other environment geometry, livery colors, race code, procedural sound effects and visual key art developed for Drive Maniac.
+- Three.js (MIT).
+
+The first course is the V1 scope. More tracks, level editor, full competitive features and additional visual refinement remain on the roadmap.
+
+## Real-time reference-match QA
+- Preserve the authored course and original GT3 high-detail model. Regenerate derived assets with the Python scripts in `tools/` (Blender 4.3+ and Python/Pillow/numpy/scipy for procedural maps).
+- `npm test` / `npm run build`.
+- Full-HD output at fixed 75% render scale (`1440×810` actual). Select **75% fixed (benchmark)** from Graphics, or use `?qa=corner&weather=rain&drive=1200` for the repeatable stationary-camera full-pack scene.
+- The FPS HUD reports frame time, renderer-submitted triangles and calls. Shadow redraw frames can differ from regular frames.
+- `docs/real-time-qa` contains actual WebGL screenshots and gap notes. No hardware-ray-tracing, screen-space reflection or volumetric passes. The local wet-road reflection is a pre-captured scene cube probe, not a camera-dependent real-time reflection.
+- The hardware 60 FPS target and the supplied-reference visual match are not yet verified. The initial QA captures show intermediate renderer revisions, not the current release.
+
+## Mobile driving QA update
+- The floating joystick is adapted from [mrdoob/Starter-Kit-Racing](https://github.com/mrdoob/Starter-Kit-Racing), specifically `js/Controls.js` and the directional movement branch of `js/Vehicle.js`. MIT license retained in `licenses/starter-kit-racing-MIT.txt`.
+- Touch anywhere to steer toward the screen-space direction (camera rotation is accounted for); move further away from the origin to raise speed; move inward or release to brake. No separate gas/brake buttons. Two-finger twist rotates, pinch zooms and vertical drag changes camera elevation; a single finger drives only. All standard keyboard and gamepad inputs remain; driver-relative steering signs corrected.
+- Five total racers by default; choose 1–10 in the menu; 1 is a solo time trial. The player is uniquely red, and the chase starts directly behind the player at 37.5° above horizontal, fitted to the supplied portrait screenshot; follow distance is 22m landscape and approximately 38m portrait. Visible HDRI (existing meadow HDR lighting asset) follows the weather intensity.
+- Auto render scaling now climbs back up after sustained headroom rather than permanently dropping from a startup stutter.
+- User-facing five-lap direction-input runs (5 entrants) completed in dry, wet and snowy conditions. Soft corner-speed assist reduced collisions in the controlled dry joystick driving test from 62 to 3; wet and snow had 5 each. This is an automated directional-input driving policy, not a claim about human results.
+- Browser touchscreen emulation showed actual joystick anchor, captured drag, forward race progress, release-to-brake, no selection on long press, pinch and pause. No physical Android test on this run.
+
+## Precision joystick refinement
+- Adaptive physical thumb range 86–116 CSS px (approximately 101 px on the supplied 411×911 CSS viewport), large floating base with an inner precision ring.
+- Progressive 2.05-power analog-radius response, progressively softened steering and heading assist at partial deflection; full travel retains the tested high-authority tuning. Half travel commands around one fifth of full speed demand.
+- Screenshot-fit 37.5° camera elevation and aspect-aware follow distance, directly behind the red GT3 at race start. Existing free-orbit gestures remain unchanged.
+- 43 automated tests; controlled directional full races retain 3 dry / 5 wet / 5 snow collisions with no stuck time.
+
+## Soft curb handling
+A curb brush now keeps the along-road component of velocity, redirects outward momentum inward and forward without adding kinetic energy, and progressively corrects outward heading. The road's original solid boundary stays intact; a parked car is not propelled by contact. Tested shallow contacts on both sides, perpendicular impact, sustained motion, 10-car grids, and all weather modes. 49 automated tests pass, including the intentionally oversized 20-car stress simulation (322.4s in dry mode). Five-car directional-input tests complete with no registered hard curb impacts or stuck time.
+
+## GT racing suspension refinement
+- Sprung chassis roll is limited to 2.7° relative to the actual banked road; pitch to 1.6°, with critically-damped-style springs (2.7–3 Hz, near-critical damping), rather than a single rigid tilt of more than 6.8°.
+- Body roll leans away from the lateral acceleration. Separate wheel and body matrices retain actual road grade/bank at the wheel pivots, independent steering/spin and a body roll center. Jump landing adds bounded compression and recovery.
+- No change to steering, power, race timing, road layout or soft curb response; 52 automated tests pass, including full five-lap directional races, suspension/landing limits and wheel/body transform independence.
+
+## Vehicle contacts and transparent underpasses
+- Car collision shapes use the actual scaled GT3 footprint (~3.8m × 1.64m) and rotate with the vehicle. SAT contact, overlap centroids, angular impulses, low restitution and friction replace circular center-only collisions. A staged 34cm side overlap in the real browser resolves to zero; five-car full-race post-solve residual overlap is zero, and the ten-car maximum in the deterministic dry test is 2.7cm. Grade-separated cars cannot collide.
+- A locally transparent bridge section activates only if a camera ray to the lower car hits the higher road. A spatially partitioned road/deck/kerb/rail index pass changes real alpha from opaque toward 16% and eases back, without dither or clipping the lower road. All unaffected road stays in the opaque depth pass; track physics is untouched. The diagnostic `?qa=bridge&racers=1` reproduces the lower crossing.
+- 61 tests pass, including both full pack contact checks, actual fade/restore ray detection, and prior five-lap/weather tests. The mobile WebGL bridge test confirmed car visibility through the upper road and a normal opaque upper road again.
+
+## Manual speed, rival difficulty and orientation
+- Full manual joystick travel requests full throttle, never the old curvature-triggered automatic brake. Physics terminal speed on a straight is ~115 km/h (32 m/s), instead of ~85 km/h. Lower joystick radius still permits braking/precision control; optional corner assist can be switched on in the menu (off by default).
+- Opponent difficulty: Easy, Normal, Hard, Expert. Pace and straight-line targets are distinct, and harder rivals anticipate occupied lanes and traffic rather than being given extra player power. Deterministic five-racer winner times: approximately 297s / 248s / 226s / 220s, respectively. Player input is independent of difficulty.
+- Orientation is unlocked in the install manifest. Real mobile-emulated WebGL test confirmed portrait (411×911) → landscape (844×390) → portrait while running, preserving difficulty, camera yaw/elevation and relative user zoom; active joystick safely resets when rotated.
+- 66 automated tests pass; actual browser full-turn input is throttle 1, brake 0 with optional corner assist off.

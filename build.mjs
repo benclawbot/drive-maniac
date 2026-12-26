@@ -1,0 +1,11 @@
+import {cpSync,mkdirSync,existsSync} from 'node:fs';
+mkdirSync('dist/vendor/three',{recursive:true});cpSync('node_modules/three/build','dist/vendor/three/build',{recursive:true});cpSync('node_modules/three/examples/jsm','dist/vendor/three/examples/jsm',{recursive:true});
+for(const f of ['main','physics','road-wear','barriers','hero-route','nature-motion','race-engine','race-audio','race-effects','land-material','road-surface','foliage','track-dressing','mobile-controls','vehicle-presentation','vehicle-collision','bridge-visibility'])cpSync('src/'+f+'.js','dist/'+f+'.js');
+mkdirSync('dist/assets/hero',{recursive:true});cpSync('assets/hero/hero-route.json','dist/assets/hero/hero-route.json');
+cpSync('assets/runtime','dist/assets/runtime',{recursive:true});mkdirSync('dist/assets/pbr',{recursive:true});for(const name of ['asphalt_track_diff_2k.jpg','asphalt_track_nor_gl_2k.jpg','asphalt_track_rough_2k.jpg','cliff-stone-original.jpg','meadow-original.jpg','shore-sand-original.jpg','leaf-cluster-original.png'])cpSync('assets/pbr/'+name,'dist/assets/pbr/'+name);
+
+cpSync('assets/branding','dist/assets/branding',{recursive:true});
+
+if(existsSync('assets/pbr/corner-probe'))cpSync('assets/pbr/corner-probe','dist/assets/pbr/corner-probe',{recursive:true});
+
+cpSync('assets/icon.svg','dist/assets/icon.svg');

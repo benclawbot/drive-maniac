@@ -1,0 +1,14 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
+import {prepareHeroRoute} from '../src/hero-route.js';import {createRace,stepRace,recoverCar,routePose} from '../src/race-engine.js';import {DT} from '../src/physics.js';import {carContact} from '../src/vehicle-collision.js';
+const track=prepareHeroRoute(JSON.parse(fs.readFileSync(new URL('../assets/hero/hero-route.json',import.meta.url))));
+test('All twenty AI cars complete five actual laps with grade-separated route physics',()=>{let r=createRace(track,{count:20});let worst=0;for(let n=0;n<60*360&&!r.done;n++){stepRace(r,{},DT,{autopilot:true});for(const c of r.cars){assert.ok(Number.isFinite(c.x+c.z+c.y+c.distance+c.yaw));worst=Math.max(worst,Math.abs(c.lateral));}}
+console.log('FULL RACE',r.time,'finished',r.cars.filter(c=>c.finished).length,'worst lateral',worst,'ranks',r.cars.map(c=>c.rank));
+assert.equal(r.cars.filter(c=>c.finished).length,20);assert.ok(r.cars.every(c=>c.lap===5&&c.finishTime>0));assert.ok(worst<=track.width/2-.93+.04);assert.equal(new Set(r.cars.map(c=>c.rank)).size,20);});
+test('No lap gained when reversing across start or recovering',()=>{const r=createRace(track,{count:1}),c=r.cars[0];let distance=c.distance;for(let i=0;i<30;i++)stepRace(r,{brake:1},DT);assert.ok(c.distance<=distance+.1);distance=c.distance;recoverCar(r,c);assert.equal(c.distance,distance);assert.equal(c.lap,0);});
+test('Wet and snow races complete, with real airborne launches and landings and no extra lap credit',()=>{
+ for(const grip of [.76,.52]){const r=createRace(track,{count:20});r.grip=grip;for(let i=0;i<60*420&&!r.done;i++)stepRace(r,{},DT,{autopilot:true});assert.equal(r.cars.filter(c=>c.finished).length,20);assert.ok(r.cars.reduce((n,c)=>n+c.jumps,0)>80);assert.equal(r.cars.reduce((n,c)=>n+c.jumps,0),r.cars.reduce((n,c)=>n+c.landings,0));}
+});
+
+test('Maximum selectable ten-car dry grid finishes within five minutes',()=>{const r=createRace(track,{count:10});for(let i=0;i<60*300&&!r.done;i++)stepRace(r,{},DT,{autopilot:true});assert.ok(r.done);assert.equal(r.cars.filter(c=>c.finished).length,10);});
+
+test('Five and ten car grids never visibly interpenetrate after solving contacts',()=>{for(const count of [5,10]){const r=createRace(track,{count});let maxOverlap=0;for(let i=0;i<60*360&&!r.done;i++){stepRace(r,{},DT,{autopilot:true});for(let a=0;a<count;a++)for(let b=a+1;b<count;b++){if(r.cars[a].finished||r.cars[b].finished)continue;const contact=carContact(r.cars[a],r.cars[b]);if(contact)maxOverlap=Math.max(maxOverlap,contact.depth);}}assert.ok(r.done);assert.ok(maxOverlap<.05,`pack overlap ${maxOverlap}`);console.log('PACK CONTACT',count,'max depth m',maxOverlap,'time',r.time);}});

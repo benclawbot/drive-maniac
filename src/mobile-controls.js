@@ -1,0 +1,96 @@
+/*
+ * Floating touch controller adapted from mrdoob/Starter-Kit-Racing
+ * js/Controls.js (MIT, Copyright 2023 Kenney, 2026 mrdoob).
+ * See licenses/starter-kit-racing-MIT.txt. The source uses a floating origin,
+ * pointer capture, normalized radial travel and a world-direction target.
+ * Drive Maniac adds camera-relative rotation, analog speed/braking, cleanup
+ * and two-finger camera gestures without replacing the existing race physics.
+ */
+import {clamp,wrap,MAX_DRIVE_SPEED} from './physics.js';
+export const DEADZONE=.075, RANGE=100;
+export const THROTTLE_EXPONENT=2.05, STEERING_EXPONENT=1.55;
+// Progressive response maps the first half of physical travel to about one fifth of demand.
+export function exponentialResponse(magnitude,exponent=THROTTLE_EXPONENT){
+ return Math.pow(clamp((magnitude-DEADZONE)/(1-DEADZONE),0,1),exponent);
+}
+export function stickTravel(width,height){return clamp(Math.min(width,height)*.245,86,116);}
+// Fitted from the supplied portrait capture (actual car screen bounds).
+export const START_ELEVATION=37.5*Math.PI/180, CHASE_DISTANCE=22;
+export function startDistance(aspect=16/9){return CHASE_DISTANCE+16*clamp((1-aspect)/.55,0,1);}
+// The chase starts directly behind the actual vehicle heading; orbit is
+// subsequently free and camera-relative touch input follows every adjustment.
+export function startingCameraPose(car,aspect=16/9){
+ const yaw=wrap(car.yaw+Math.PI),elevation=START_ELEVATION,d=startDistance(aspect),center={x:car.x,y:car.y+1,z:car.z};
+ return {yaw,elevation,distance:d/CHASE_DISTANCE,center,position:{x:center.x+Math.cos(elevation)*Math.sin(yaw)*d,y:center.y+Math.sin(elevation)*d,z:center.z+Math.cos(elevation)*Math.cos(yaw)*d}};
+}
+export function radialVector(dx,dy,range=RANGE){
+ let x=dx/range,y=dy/range;
+ const m=Math.hypot(x,y);if(m>1){x/=m;y/=m;}
+ return {x,y,mag:Math.min(1,m)};
+}
+// Screen orthogonal basis for the actual orbit camera. Screen-down is toward
+// the camera; compensate foreshortening so diagonals also point where dragged.
+export function worldHeading(x,y,azimuth,elevation=Math.PI/2){
+ const dy=y/Math.max(.35,Math.sin(elevation));
+ const wx=x*Math.cos(azimuth)+dy*Math.sin(azimuth);
+ const wz=-x*Math.sin(azimuth)+dy*Math.cos(azimuth);
+ return Math.atan2(wx,wz);
+}
+// Driver-relative right is -yaw in our +Z-forward, Y-up world.
+export function conventionalSteer(stick){return -clamp(stick||0,-1,1);}
+export function directionalInput(vector,car,azimuth,elevation,grip=1,cornerLimit=Infinity){
+ const mag=Math.min(1,Math.hypot(vector.x,vector.y));
+ const speed=Math.hypot(car.vx,car.vz);
+ if(mag<=DEADZONE)return {steer:0,throttle:0,brake:clamp(speed*.13,0,.85),handbrake:0,noReverse:true};
+ const heading=worldHeading(vector.x,vector.y,azimuth,elevation);
+ const error=wrap(heading-car.yaw);
+ const demand=exponentialResponse(mag),authority=.15+.85*demand;
+ // Analog radius commands target speed, angle commands desired direction.
+ // A large direction change at speed brakes before the rotation; at walking
+ // speed the car can turn out of a wall instead of reversing into it.
+ const turn=Math.abs(error),assist=Number.isFinite(cornerLimit),limit=assist?22*Math.sqrt(grip):MAX_DRIVE_SPEED;
+ // Optional corner assist is explicit; full manual pad travel never brakes
+ // on behalf of the player, including while turning sharply.
+ const target=Math.max(.8,limit*demand)*(assist?1-.72*clamp(turn/1.7,0,1):1);
+ const wanted=Math.max(.7,Math.min(target,cornerLimit));
+ let throttle=Math.min(clamp((wanted-speed)*.40,0,1),authority);
+ let brake=clamp((speed-wanted)*.36,0,1);
+ if(!assist&&mag>=.985){throttle=1;brake=0;}
+ const steerRaw=clamp(error*2.5,-1,1);
+ return {steer:Math.sign(steerRaw)*Math.pow(Math.abs(steerRaw),1+(STEERING_EXPONENT-1)*(1-demand))*authority,throttle,brake,handbrake:0,noReverse:true,headingTarget:heading,headingStrength:authority,fastDrive:!assist};
+}
+export class FloatingJoystick{
+ constructor({zone,base,knob,onCamera=()=>{}}){
+  Object.assign(this,{zone,base,knob,onCamera,pointers:new Map(),primary:null,startX:0,startY:0,vector:{x:0,y:0,mag:0},gesture:null,enabled:false,range:RANGE});
+  this.zone.addEventListener('pointerdown',e=>this.down(e));
+  this.zone.addEventListener('pointermove',e=>this.move(e));
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])this.zone.addEventListener(type,e=>this.end(e));
+  this.zone.addEventListener('contextmenu',e=>e.preventDefault());
+ }
+ setEnabled(on){this.enabled=Boolean(on);this.zone.hidden=!on;if(!on)this.clear();}
+ down(e){
+  if(!this.enabled||this.pointers.size>=2)return;
+  e.preventDefault();this.zone.setPointerCapture(e.pointerId);
+  this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(this.primary===null){this.primary=e.pointerId;this.anchor(e.clientX,e.clientY);}
+  else{this.gesture=this.pair();this.neutral();this.base.hidden=true;}
+ }
+ anchor(x,y){this.startX=x;this.startY=y;this.neutral();const rect=this.zone.getBoundingClientRect?.();this.range=rect&&rect.width&&rect.height?stickTravel(rect.width,rect.height):RANGE;const diameter=2*this.range+40;this.base.style.width=diameter+'px';this.base.style.height=diameter+'px';this.base.style.marginLeft=(-diameter/2)+'px';this.base.style.marginTop=(-diameter/2)+'px';this.base.style.left=x+'px';this.base.style.top=y+'px';this.base.hidden=false;}
+ pair(){const [a,b]=this.pointers.values();return {x:(a.x+b.x)*.5,y:(a.y+b.y)*.5,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),angle:Math.atan2(b.y-a.y,b.x-a.x)};}
+ move(e){
+  if(!this.pointers.has(e.pointerId))return;e.preventDefault();this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(this.pointers.size===2){const q=this.pair(),p=this.gesture;if(p)this.onCamera({dx:q.x-p.x,dy:q.y-p.y,zoom:p.d/q.d,rotation:wrap(q.angle-p.angle)});this.gesture=q;return;}
+  this.vector=radialVector(e.clientX-this.startX,e.clientY-this.startY,this.range);
+  // Visual travel tracks the larger physical range while preserving the floating origin.
+  this.knob.style.transform='translate('+this.vector.x*this.range*.82+'px,'+this.vector.y*this.range*.82+'px)';
+ }
+ end(e){
+  if(!this.pointers.has(e.pointerId))return;
+  this.pointers.delete(e.pointerId);this.neutral();this.gesture=null;
+  if(this.pointers.size){const [id,p]=this.pointers.entries().next().value;this.primary=id;this.anchor(p.x,p.y);}
+  else{this.primary=null;this.base.hidden=true;}
+ }
+ neutral(){this.vector={x:0,y:0,mag:0};this.knob.style.transform='';}
+ clear(){const ids=[...this.pointers.keys()];this.pointers.clear();this.primary=null;this.gesture=null;this.neutral();this.base.hidden=true;for(const id of ids){try{if(this.zone.hasPointerCapture(id))this.zone.releasePointerCapture(id);}catch{}}}
+ get active(){return this.primary!==null&&this.pointers.size===1;}
+}

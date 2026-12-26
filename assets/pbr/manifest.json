@@ -1,0 +1,34 @@
+[
+  {
+    "asset": "asphalt_track",
+    "file": "asphalt_track_diff_2k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_track/asphalt_track_diff_2k.jpg",
+    "md5": "faec159f1f29d231581c32bd256b5ede",
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/asphalt_track"
+  },
+  {
+    "asset": "asphalt_track",
+    "file": "asphalt_track_nor_gl_2k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_track/asphalt_track_nor_gl_2k.jpg",
+    "md5": "5381e78d5deda41e9ff5dd9c317bfa62",
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/asphalt_track"
+  },
+  {
+    "asset": "asphalt_track",
+    "file": "asphalt_track_rough_2k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_track/asphalt_track_rough_2k.jpg",
+    "md5": "213b9f13c03772e24a9cd55c4e43f391",
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/asphalt_track"
+  },
+  {
+    "asset": "meadow_2",
+    "file": "meadow_2_2k.hdr",
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/meadow_2_2k.hdr",
+    "md5": "5df4449d333ec6b6b729f7c9eeb85c32",
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/meadow_2"
+  }
+]

@@ -1,0 +1,22 @@
+# Cascade Cove — grade-separated hero sector
+Approved direction: use the ORIGINAL 18 screenshots as target, not the first broad flat loop. Keep the original 227 GT3 source meshes byte-identical.
+
+## What was authored
+- New 431.24 m closed route, 1,000 arc-length samples, 9.4 m lane, camber up to ±0.12 radians. Horizontal curvature audit minimum radius 6.619 m; max grade ~19.54%. Road crossing physically elevated above lower segment. Zero low-clearance pairs under the 9.4m/5m test for segments separated by over 20m along route.
+- Sculpted surrounding cliff terrain with road cut/fill and coastal channel. 5,000 BVH ray checks across road width returned minimum 1.27999m road-to-terrain clearance, zero violations, 4,000 upward-facing road top quads. Prior rejected v2 had 33 violations; the minimum-height envelope corrected that.
+- Original GT3 227-source-mesh geometry digest identical to approved proof: ea56fda988780dd88c8a2a19dbb2d6f47dad0578f93a58e476e3a9855cd7d0b5. Twenty linked car groups, bright liveries.
+- Wide raised kerbs and thick cast-deck sidewalls with charcoal rounded bumpers (closer to the actual screenshots than steel highway rails); dense tapering rubber streaks; starting grid and crest markings.
+- Real new terrain mesh, layered cliff material, 7 shared irregular rock shapes, diverse mesh botanical prototypes, connected vegetation and groundcover, rail causeway and railcars, scenic flags, miniature figures, deep/shallow ocean colors and real water refraction, layered waterfall sheets/base foam/mist.
+- Actual Cycles renders: same-camera dry and wet, not generated art. Wet shader uses spatially patterned glossy roughness and overcast illumination, with actual scene reflections. Animated weather, deformation, jumps and moving trains are not verified and remain runtime work.
+- New branch-aware 3D projection module for distinguishing roads that cross at different levels. All 16 Node unit tests pass, including every sample and intersection recovery; build succeeds. The original playable circuit is retained, new route not yet integrated with browser renderer or mobile hardware.
+
+## Next gate
+User evaluates hero sector. Refine visual issues in waterfall and cliffs before expanding. Then integrate the exact spline/terrain, shared PBR assets, and source-shape GT3 semantic mesh batches into the runtime, with real 20-car races, collision/grade separation, jump physics and hardware performance testing. Do not call the Blender proof live gameplay or claim release/publish.
+
+## Water / nature motion iteration
+The ocean's mesh follows a two-wave phase function over actual scene time; vertex depth color and transmission vary from the mapped shore to deeper water. Underwater caustic-like patterns are projected onto sand and submerged terrain, with actual submerged pebble geometry. The river strip beneath the raised road has independently moving current normals and foam. The waterfall is reconstructed on the actual terrain face, fed from the higher cliff and ending in a clear plunge pool with moving foam and mist. Shared botanical geometry uses anchored, time-driven crown displacement. The browser scaffold's instanced foliage receives a shared wind shader uniform and its existing waterfall texture scrolls; full hero scene and river have not yet been integrated into the browser.
+
+Frame 7 vs 41 evaluated motion audit: maximum ocean vertex displacement 0.0894 m; tree root displacement 0, crown displacement 0.0752 local units; river foam object moved 2.13m. All 5,000 terrain clearance checks remain clear; 227 original GT3 meshes unchanged. All 19 Node tests and build pass. These are code/scene tests, not a claim of live GPU performance.
+
+## Moving preview
+An offline animated 20-car scene uses the exact grade-separated 431m route, physically separated deck elevations, continuous car headings, banking and pitch. For the video only, original visible parts (164,523 vertices/234,765 polygons in merged geometry) are concatenated in their exact car-local transforms into one shared geometry with 16 material slots and each car's livery override. The original meshes remain preserved. 12-fps Low-sample Cycles proof, not browser gameplay footage; cloth/trees, foam, water and car movement are driven by actual scene time. The perimeter terrain extension closes exposed boundary cliffs below water and makes the seabed color depth-dependent rather than rectangular. Clean real-time target remains to be verified on a GPU client.
