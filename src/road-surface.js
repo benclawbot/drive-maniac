@@ -1,49 +1,135 @@
 import * as T from 'three';
 import {projectHeroRoute} from './hero-route.js';
+
+// 0 dry (including night), 1 rain, 2 snow. Only this small uniform changes with weather.
 export const surfaceWeather={value:0};
-export async function loadRoadProbe(){
- try{const p=await fetch('./assets/pbr/corner-probe/probe.json').then(r=>r.json());const t=await new T.CubeTextureLoader().loadAsync(Array.from({length:6},(_,i)=>'./assets/pbr/corner-probe/probe-'+i+'.png'));t.colorSpace=T.LinearSRGBColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;return {texture:t,position:new T.Vector3(...p.position)};}catch(e){console.warn('Corner reflection probe unavailable',e);return null;}
+const TAU=Math.PI*2;
+function fieldSettings(t){
+ t.colorSpace=T.NoColorSpace;t.wrapS=T.RepeatWrapping;t.wrapT=T.ClampToEdgeWrapping;
+ t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=4;return t;
 }
-export function tuneRoadSurface(mesh,track,probe=null){
- const geometry=mesh.geometry,p=geometry.attributes.position,data=new Float32Array(p.count*3);
- mesh.updateMatrixWorld(true);const world=new T.Vector3();
- for(let i=0;i<p.count;i++){
-  world.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld);
-  const r=projectHeroRoute(track,world.x,world.z,{altitude:world.y});
-  const a=track.samples[(r.index+track.n-5)%track.n],b=track.samples[(r.index+5)%track.n];
-  const turn=(a.nx*b.nz-a.nz*b.nx);
-  data.set([r.lateral,r.progress/track.n*track.length,turn],i*3);
+function neutralField(){
+ const t=new T.DataTexture(new Uint8Array([56,64,138,208]),1,1);t.needsUpdate=true;return fieldSettings(t);
+}
+export async function loadRoadProbe(){
+ const fieldJob=new T.TextureLoader().loadAsync('./assets/pbr/road-field-v10.png').then(fieldSettings).catch(e=>{console.warn('Track wear atlas unavailable',e);return neutralField();});
+ const probeJob=(async()=>{try{
+  const p=await fetch('./assets/pbr/corner-probe/probe.json').then(r=>r.json());
+  const t=await new T.CubeTextureLoader().loadAsync(Array.from({length:6},(_,i)=>'./assets/pbr/corner-probe/probe-'+i+'.png'));
+  t.colorSpace=T.LinearSRGBColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;
+  return {texture:t,position:new T.Vector3(...p.position)};
+ }catch(e){console.warn('Corner reflection probe unavailable',e);return {};}})();
+ const [field,probe]=await Promise.all([fieldJob,probeJob]);return {...probe,field};
+}
+// The authored road has five vertices in each sample cross-section. Use its
+// true branch/index, including exactly overlapping decks. Validate every centre
+// before taking this O(vertices) path; other meshes get altitude-aware projection.
+export function setRoadCoordinates(mesh,track,span=null){
+ const g=mesh.geometry,p=g.getAttribute('position'),ar=new Float32Array(p.count*3),v=new T.Vector3();
+ mesh.updateWorldMatrix(true,false);
+ const rampRows=span&&Number.isInteger(span.startIndex)&&Number.isInteger(span.endIndex)&&p.count===2*(span.endIndex-span.startIndex+1);
+ let ordered=p.count===track.n*5;
+ if(ordered)for(let i=0;i<track.n;i++){
+  const s=track.samples[i];v.fromBufferAttribute(p,i*5+2).applyMatrix4(mesh.matrixWorld);
+  if(Math.hypot(v.x-s.x,v.z-s.z)>.08||Math.abs(v.y-s.y)>.15){ordered=false;break;}
  }
- geometry.setAttribute('raceSurface',new T.BufferAttribute(data,3));
- const m=mesh.material;m.color.setScalar(1.38);m.roughness=.77;m.envMapIntensity=.75;
- m.onBeforeCompile=s=>{
-  s.uniforms.surfaceWeather=surfaceWeather;if(probe){s.uniforms.cornerProbe={value:probe.texture};s.uniforms.cornerProbeCenter={value:probe.position};}s.vertexShader='attribute vec3 raceSurface; varying vec3 roadSurface; varying vec3 roadWorld;\n'+s.vertexShader;
-  s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
- roadSurface=raceSurface;roadWorld=(modelMatrix*vec4(position,1.0)).xyz;`);
-  s.fragmentShader='uniform float surfaceWeather; varying vec3 roadSurface; varying vec3 roadWorld;\n'+(probe?'uniform samplerCube cornerProbe; uniform vec3 cornerProbeCenter;\n':'')+s.fragmentShader;
-  s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- float curve=roadSurface.z,lat=roadSurface.x;
- float line=clamp(curve*5.0,-1.8,1.8);float dist=lat-line;
- float rubber=exp(-dist*dist*.42)*(.36+.64*min(1.0,abs(curve)*3.8));
- float subtleTracks=exp(-pow((abs(dist)-.78)*2.0,2.0))*.11;
- float macro=sin(roadWorld.x*.81+cos(roadWorld.z*.71))*sin(roadWorld.z*.59+sin(roadWorld.x*.41));
- float wetShape=sin(roadWorld.x*.43+sin(roadWorld.z*.61)*1.8)+sin(roadWorld.z*.36+cos(roadWorld.x*.71)*1.3)+.32*macro;
- float puddle=smoothstep(1.00,1.19,wetShape)*smoothstep(.15,2.0,abs(lat))*surfaceWeather;
- float wetFilm=surfaceWeather*(.35+.23*macro);
- diffuseColor.rgb*=1.0-(rubber*.22+subtleTracks)*(1.0-.7*step(1.5,surfaceWeather));
- diffuseColor.rgb*=1.0-.28*min(1.0,wetFilm)-.37*min(1.0,puddle);
- diffuseColor.rgb*=1.0+macro*.055;
- `);
-  s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
- roughnessFactor=clamp(mix(roughnessFactor,.36,clamp(wetFilm,0.0,1.0)),.10,1.0);
- roughnessFactor=mix(roughnessFactor,.07,clamp(puddle,0.0,1.0));`);
-  if(probe)s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
- float probeRegion=1.0-smoothstep(12.0,35.0,length(roadWorld-cornerProbeCenter));
- vec3 reflDir=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
- vec3 localReflection=textureCube(cornerProbe,reflDir).rgb;localReflection=mix(localReflection,vec3(dot(localReflection,vec3(.2126,.7152,.0722))),.17);
- float fresnel=.15+.35*pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.0);
- outgoingLight=mix(outgoingLight,localReflection,clamp(puddle*probeRegion*fresnel,0.0,.5));
- #include <opaque_fragment>`);
+ for(let i=0;i<p.count;i++){
+  v.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld);let lat,station;
+  if(ordered||rampRows){const row=ordered?Math.floor(i/5):(Math.floor(i/2)+span.startIndex)%track.n,s=track.samples[row];station=row/track.n;lat=((v.x-s.x)*s.nx+(v.z-s.z)*s.nz)/(Math.hypot(s.nx,s.nz)||1);}
+  else {const r=projectHeroRoute(track,v.x,v.z,{altitude:v.y});lat=r.lateral;station=r.progress/track.n;}
+  ar[i*3]=lat;ar[i*3+1]=Math.cos(station*TAU);ar[i*3+2]=Math.sin(station*TAU);
+ }
+ g.setAttribute('raceSurface',new T.BufferAttribute(ar,3));return Boolean(ordered||rampRows);
+}
+export function tuneRoadSurface(mesh,track,probe=null,span=null){
+ const ordered=setRoadCoordinates(mesh,track,span),m=mesh.material,hasProbe=Boolean(probe?.texture),field=probe?.field||neutralField();
+ m.userData.trackSpaceRoad=true;m.userData.authoredRoadCoordinates=ordered;
+ // Bitumen is rough dielectric aggregate. A permanent car-paint clearcoat made
+ // even sunlit dry asphalt look like a plastic runway; the wet layer is local now.
+ if('clearcoat' in m)m.clearcoat=0;
+ m.metalness=0;m.color.setScalar(1.38);m.roughness=.78;m.envMapIntensity=.76;
+ const hwidth=track.width/2,edge=(hwidth-.73).toFixed(4);
+ m.onBeforeCompile=shader=>{
+  const u=shader.uniforms;u.surfaceWeather=surfaceWeather;u.roadField={value:field};
+  if(hasProbe){u.cornerProbe={value:probe.texture};u.cornerProbeCenter={value:probe.position};}
+  shader.vertexShader='attribute vec3 raceSurface; varying vec3 roadFrame; varying vec3 roadWorld;\n'+shader.vertexShader;
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   roadFrame=raceSurface;roadWorld=(modelMatrix*vec4(position,1.0)).xyz;`);
+  shader.fragmentShader='varying vec3 roadFrame; varying vec3 roadWorld; uniform float surfaceWeather; uniform sampler2D roadField;\n'+(hasProbe?'uniform samplerCube cornerProbe; uniform vec3 cornerProbeCenter;\n':'')+shader.fragmentShader;
+  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   float rdLat=roadFrame.x;
+   vec2 rdPhase=roadFrame.yz;
+   float rdU=atan(rdPhase.y,rdPhase.x)*.1591549431;
+   // Use continuous angular derivatives, not dFdx(fract(u)). A lap seam
+   // must not turn into a blurry strip or a discontinuity at the start line.
+   vec2 rdGrad=vec2(-rdPhase.y,rdPhase.x)*(.1591549431/max(dot(rdPhase,rdPhase),.001));
+   vec2 rdUV=vec2(rdU,.5-rdLat/${track.width.toFixed(5)});
+   vec4 rdField=textureGrad(roadField,rdUV,
+    vec2(dot(rdGrad,dFdx(rdPhase)),dFdx(rdUV.y)),
+    vec2(dot(rdGrad,dFdy(rdPhase)),dFdy(rdUV.y)));
+   float rdRubber=rdField.r,rdBasin=rdField.g,rdPatch=rdField.b;
+   float rdRain=1.-step(.45,abs(surfaceWeather-1.));float rdSnow=step(1.5,surfaceWeather);
+   float rdVerge=smoothstep(${(hwidth-1.68).toFixed(4)},${(hwidth-.49).toFixed(4)},abs(rdLat));
+   // Second frequency uses the same scanned aggregate, rotated and at a larger
+   // scale (no synthetic grain or extra texture allocation). It survives minification.
+   #ifdef USE_MAP
+   const mat2 rdTurn=mat2(.515,.857,-.857,.515);
+   vec3 rdCoarse=texture2D(map,rdTurn*roadWorld.xz*.092+vec2(.376,.617)).rgb;
+   float rdGravel=clamp((dot(rdCoarse,vec3(.2126,.7152,.0722))-.010)*24.,-.16,1.);
+   #else
+   float rdGravel=.2;
+   #endif
+   float rdY=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+   // Mipmapped measured aggregate, not screen noise. Modulates rather
+   // than paints every pixel; exposed stones retain their cool neutral hue.
+   float rdAggregate=smoothstep(.008,.060,rdY);
+   vec3 rdAsphalt=diffuseColor.rgb*vec3(1.27,1.39,1.48)+vec3(.008,.0095,.011);
+   rdAsphalt*=mix(.54,1.47,rdPatch)*(1.-.59*rdRubber);
+   rdAsphalt+=vec3(.029,.031,.031)*rdGravel*(1.-rdRubber*.61);
+   rdAsphalt+=vec3(.022,.017,.012)*rdVerge*(.22+rdAggregate*.78);
+   float rdAA=max(fwidth(rdLat)*.72,.006);
+   float rdStripe=1.-smoothstep(.071-rdAA,.099+rdAA,abs(abs(rdLat)-${edge}));
+   ${span?`// Position hazards on the ramp shoulders, not across the main racing line.
+   float rdHashCoord=(rdU*${track.length.toFixed(5)}+abs(rdLat)*.72)/1.28;
+   float rdHash=1.-smoothstep(.16,.24+fwidth(rdHashCoord),abs(fract(rdHashCoord)-.5));
+   rdStripe=max(rdStripe,rdHash*smoothstep(2.58,2.76,abs(rdLat))*(1.-smoothstep(3.72,3.90,abs(rdLat))));`:''}
+   float rdPaint=rdStripe*rdField.a*(.78+.22*rdAggregate); // crumbly fine edge, no stipple
+   float rdPuddle=rdRain*smoothstep(.485,.58,rdBasin);
+   float rdFilm=rdRain*(.52+.31*smoothstep(.14,.53,rdBasin));
+   rdAsphalt*=1.-.27*rdFilm-.31*rdPuddle;
+   rdAsphalt*=mix(vec3(1.),vec3(.81,.93,1.02),rdRain);
+   vec3 rdOchre=vec3(.86,.350,.039)*(.87+.16*rdAggregate);
+   vec3 rdDryPaint=mix(rdAsphalt,rdOchre,rdPaint*(1.-.23*rdPuddle));
+   // Packed areas retain detail; outside the driven line snow remains clean.
+   // Tread is not two uniform black ruts and the painted line is partly buried.
+   float rdCompaction=smoothstep(.085,.67,rdRubber);
+   float rdPowder=clamp(.77+.16*(rdPatch-.45)+.065*(rdAggregate-.5)+.13*rdVerge,0.,1.);
+   vec3 rdCleanSnow=vec3(.76,.86,1.)*rdPowder;
+   vec3 rdPackedSnow=mix(vec3(.36,.463,.565),vec3(.18,.248,.29),rdCompaction)*(.86+.21*rdAggregate);
+   vec3 rdSnowColour=mix(rdCleanSnow,rdPackedSnow,rdCompaction*.90);
+   rdSnowColour=mix(rdSnowColour,rdOchre,rdPaint*(.025+.11*(1.-rdPowder)));
+   diffuseColor.rgb=mix(rdDryPaint,rdSnowColour,rdSnow);`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   float rdDryRough=clamp(roughnessFactor+.13+(rdPatch-.5)*.19-rdRubber*.12,.58,.96);
+   roughnessFactor=mix(rdDryRough,.255,rdFilm);
+   roughnessFactor=mix(roughnessFactor,.095+.035*(1.-rdBasin),rdPuddle);
+   roughnessFactor=mix(roughnessFactor,mix(.89,.53,rdCompaction),rdSnow);`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`vec3 rdGeometricNormal=normal;
+   #include <normal_fragment_maps>
+   normal=normalize(mix(normal,rdGeometricNormal,clamp(rdPuddle*.94+rdFilm*.07+rdSnow*.32,0.,.98)));`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   // Reflection comes from this actual bend, not a screen-space march.
+   // Outside this probe's radius the HDR environment is provided by normal PBR.
+   #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
+   vec3 rdSceneSpec=iblRadiance;
+   ${hasProbe?`float rdNearProbe=1.-smoothstep(11.,34.,length(roadWorld-cornerProbeCenter));
+   vec3 rdDirection=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+   vec3 rdLocal=textureLod(cornerProbe,rdDirection,mix(3.2,.75,rdPuddle)).rgb;
+   rdSceneSpec=mix(rdSceneSpec,rdLocal,rdNearProbe*.85);`:''}
+   float rdFresnel=.34+.64*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+   outgoingLight=mix(outgoingLight,rdSceneSpec,clamp((rdPuddle*.87+rdFilm*.19)*rdFresnel,0.,.74));
+   #endif
+   #include <opaque_fragment>`);
  };
- m.customProgramCacheKey=()=> 'actual-racing-line-puddles-v2-'+Boolean(probe);m.needsUpdate=true;
+ m.customProgramCacheKey=()=> 'cascade-route-wear-v10-'+hasProbe+'-'+Boolean(span);m.needsUpdate=true;
 }

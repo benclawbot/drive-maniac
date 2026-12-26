@@ -27,8 +27,8 @@ export function addRoadWear(root,data,scan=null){
 export async function roadScan(path='./assets/pbr/'){
  const loader=new T.TextureLoader();const files=['asphalt_track_diff_2k.jpg','asphalt_track_nor_gl_2k.jpg','asphalt_track_rough_2k.jpg'];
  const [map,normalMap,roughnessMap]=await Promise.all(files.map(f=>loader.loadAsync(path+f)));
- for(const t of [map,normalMap,roughnessMap]){t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;}
- map.colorSpace=T.SRGBColorSpace;return {map,normalMap,roughnessMap,normalScale:new T.Vector2(.82,.82)};
+ for(const t of [map,normalMap,roughnessMap]){t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;}
+ map.colorSpace=T.SRGBColorSpace;return {map,normalMap,roughnessMap,normalScale:new T.Vector2(.68,.68)};
 }
 // Reorder index ranges into exactly two material batches rather than hundreds of tiny groups.
 export function batchKerbs(g,indices,count){

@@ -1,38 +1,147 @@
 import * as T from 'three';
 import {projectHeroRoute} from './hero-route.js';
+import {rampElevation} from './race-engine.js';
+import {createPrecipitation,createSeasonResponse,createWheelFans,weatherNumber} from './weather-detail.js';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
-// Shared pools: no object allocation per tire particle, no growing trail buffers.
+const DRY=0,WATER=1,POWDER=2,BEAD=3;
+export function contactEffects(speed,slip,weather,grounded=true){
+ const w=weatherNumber(weather),s=Math.abs(slip);
+ const load=grounded?clamp((speed-(w?2:5))/(w?16:18),0,1):0;
+ return {load,track:load>0&&(w===2||(w===1&&speed>3.5)||s>.105),spray:load>0&&(w!==0||s>.105),kind:w};
+}
+function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
+
+// Continuous, connected wheel ribbons. UV.x is across the tyre and UV.y is
+// cumulative travelled metres, so narrow rain sheens and the textured ridges
+// in packed snow do not restart at every sample. The ring has a fixed budget.
+function createWheelTracks(scene,mobile){
+ const max=mobile?2304:3584,vert=max*6;
+ const g=new T.BufferGeometry(),pos=new Float32Array(vert*3),uv=new Float32Array(vert*2),birth=new Float32Array(vert);
+ const attrs=[new T.BufferAttribute(pos,3),new T.BufferAttribute(uv,2),new T.BufferAttribute(birth,1)];
+ attrs.forEach(a=>a.setUsage(T.DynamicDrawUsage));g.setAttribute('position',attrs[0]);g.setAttribute('uv',attrs[1]);g.setAttribute('written',attrs[2]);g.setDrawRange(0,0);
+ const mat=new T.ShaderMaterial({uniforms:{clock:{value:0},kind:{value:0}},transparent:true,depthWrite:false,depthTest:true,
+   polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,side:T.DoubleSide,forceSinglePass:true,
+   vertexShader:`attribute float written; uniform float clock; varying vec2 tireUv; varying float secs;
+   void main(){tireUv=uv;secs=max(0.,clock-written);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   fragmentShader:`varying vec2 tireUv;varying float secs;uniform float kind;void main(){
+     float jag=.045*sin(tireUv.y*17.+sin(tireUv.y*5.))*(1.-smoothstep(.08,.25,fwidth(tireUv.y)));
+     float side=abs(tireUv.x*2.-1.),edge=1.-smoothstep(.57+jag,.97+jag,side);
+     float tread=.5+.5*sin(tireUv.y*39.+abs(tireUv.x-.5)*10.);
+     tread=mix(tread,.5,smoothstep(.035,.17,fwidth(tireUv.y)));
+     float incise=1.-smoothstep(.72,.95,side);
+     vec3 rgb=vec3(.011,.013,.014);float a=edge*.40;
+     if(kind>1.5){rgb=mix(vec3(.16,.22,.26)*(.87+tread*.22),vec3(.71,.80,.85),1.-incise);
+        a=edge*(.56+.12*tread)*exp(-secs*.018);}
+     else if(kind>.5){rgb=vec3(.035,.061,.080);a=edge*.19*exp(-secs*.31);}
+     if(a<.012)discard;gl_FragColor=vec4(rgb,a);
+     #include <tonemapping_fragment>
+     #include <colorspace_fragment>
+   }`});
+ const mesh=new T.Mesh(g,mat);mesh.name='Contact-written parallel wheel paths';mesh.frustumCulled=false;mesh.renderOrder=2;scene.add(mesh);
+ let next=0,count=0,uploads=0,pendingStart=0,pendingCount=0;
+ const order=[0,1,2,2,1,3],corners=new Float32Array(12),edgevals=[0,1,0,1];
+ function append(a,b,half,now){
+   let dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.11||len>3.9||Math.abs(b.y-a.y)>1.3)return false;
+   const sx=-dz/len*half,sz=dx/len*half,ax=a.sx??sx,az=a.sz??sz;
+   b.sx=sx;b.sz=sz;b.travel=a.travel+len;
+   corners[0]=a.x+ax;corners[1]=a.y;corners[2]=a.z+az;corners[3]=a.x-ax;corners[4]=a.y;corners[5]=a.z-az;
+   corners[6]=b.x+sx;corners[7]=b.y;corners[8]=b.z+sz;corners[9]=b.x-sx;corners[10]=b.y;corners[11]=b.z-sz;
+   const offset=next*6;
+   for(let i=0;i<6;i++){let k=order[i],p=offset+i;pos[p*3]=corners[k*3];pos[p*3+1]=corners[k*3+1];pos[p*3+2]=corners[k*3+2];uv[p*2]=edgevals[k];uv[p*2+1]=k<2?a.travel:b.travel;birth[p]=now;}
+   if(!pendingCount)pendingStart=next;pendingCount++;next=(next+1)%max;count=Math.min(max,count+1);return true;
+ }
+ function flush(clock,kind){
+   mat.uniforms.clock.value=clock;mat.uniforms.kind.value=kind;
+   if(!pendingCount)return;
+   const first=Math.min(pendingCount,max-pendingStart),second=pendingCount-first;
+   for(const a of attrs){a.addUpdateRange(pendingStart*6*a.itemSize,first*6*a.itemSize);if(second)a.addUpdateRange(0,second*6*a.itemSize);a.needsUpdate=true;}
+   g.setDrawRange(0,count*6);uploads+=pendingCount;pendingCount=0;
+ }
+ function reset(){next=count=uploads=pendingCount=0;g.setDrawRange(0,0);}
+ return {append,flush,reset,get count(){return count;},get uploads(){return uploads;}};
+}
+
 export function createRaceEffects(scene,track,softTexture,{mobile=false}={}){
- const count=mobile?540:1050,positions=new Float32Array(count*3),colors=new Float32Array(count*3),alpha=new Float32Array(count),sizes=new Float32Array(count),vel=new Float32Array(count*3),age=new Float32Array(count),life=new Float32Array(count);let head=0;
- const g=new T.BufferGeometry();for(const [name,ar,n] of [['position',positions,3],['color',colors,3],['aLife',alpha,1],['aSize',sizes,1]])g.setAttribute(name,new T.BufferAttribute(ar,n).setUsage(T.DynamicDrawUsage));
- const m=new T.PointsMaterial({size:.36,map:softTexture,transparent:true,depthWrite:false,vertexColors:true,sizeAttenuation:true});
- m.onBeforeCompile=s=>{s.vertexShader='attribute float aLife; attribute float aSize; varying float vLife;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vLife = aLife;').replace('gl_PointSize = size;','gl_PointSize = size * aSize;');s.fragmentShader='varying float vLife;\n'+s.fragmentShader;s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.a*=vLife;');};m.customProgramCacheKey=()=> 'race-drift-pool-v1';
- const points=new T.Points(g,m);points.frustumCulled=false;points.renderOrder=6;scene.add(points);
- const mc=4096,mt=new Float32Array(mc*18),mg=new T.BufferGeometry(),ma=new T.BufferAttribute(mt,3).setUsage(T.DynamicDrawUsage);mg.setAttribute('position',ma);mg.setDrawRange(0,0);
- const marks=new T.Mesh(mg,new T.MeshBasicMaterial({color:0x101110,transparent:true,opacity:.44,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));marks.frustumCulled=false;scene.add(marks);
+ // Contiguous active indices + recycle pool: no full upload/empty particle draw.
+ const count=mobile?520:920,positions=new Float32Array(count*3),colors=new Float32Array(count*3),alpha=new Float32Array(count),sizes=new Float32Array(count),types=new Float32Array(count),g=new T.BufferGeometry();
+ for(const [name,ar,n] of [['position',positions,3],['color',colors,3],['aLife',alpha,1],['aSize',sizes,1],['aKind',types,1]])g.setAttribute(name,new T.BufferAttribute(ar,n).setUsage(T.DynamicDrawUsage));g.setDrawRange(0,0);
+ const m=new T.PointsMaterial({size:.32,map:softTexture,transparent:true,depthWrite:false,vertexColors:true,sizeAttenuation:true});
+ m.onBeforeCompile=s=>{
+  s.vertexShader='attribute float aLife; attribute float aSize; attribute float aKind; varying float vLife; varying float vKind;\n'+s.vertexShader;
+  s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vLife=aLife;vKind=aKind;').replace('gl_PointSize = size;','gl_PointSize = size * aSize;');
+  s.fragmentShader='varying float vLife; varying float vKind;\n'+s.fragmentShader;
+  s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    if(vKind>2.5){vec2 bead=(gl_PointCoord-vec2(.5))*vec2(2.,1.18);diffuseColor.a*=1.-smoothstep(.25,1.,length(bead));}
+    diffuseColor.a*=vLife;if(diffuseColor.a<.004)discard;`);};
+ m.customProgramCacheKey=()=> 'fine-contact-plumes-v10';
+ const points=new T.Points(g,m);points.name='Wheel-origin spray, snow powder, beads and dry slip';points.frustumCulled=false;points.renderOrder=6;scene.add(points);
+ const particles=Array.from({length:count},()=>({x:0,y:0,z:0,vx:0,vy:0,vz:0,age:0,life:0,type:0,initial:0,size:1}));
+ const active=new Int32Array(count),free=new Int32Array(count);let used=0,freeCount=count;
+ for(let i=0;i<count;i++)free[i]=count-1-i;
+ const rnd=rng(8173),tracks=createWheelTracks(scene,mobile),fans=createWheelFans(scene);
  const leafGeo=new T.BufferGeometry();leafGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,-.6,-.37,0,0,0,.05,.64,.37,0,0],3));leafGeo.setIndex([0,1,2,0,2,3]);leafGeo.computeVertexNormals();
  const flyingLeaves=new T.InstancedMesh(leafGeo,new T.MeshStandardMaterial({color:0xffffff,roughness:.9,side:T.DoubleSide}),72);flyingLeaves.count=0;flyingLeaves.frustumCulled=false;scene.add(flyingLeaves);const fl=Array.from({length:72},()=>({life:0})),leafDummy=new T.Object3D(),leafColors=[0xc65e12,0xf0b72a,0xba3817,0x845223].map(v=>new T.Color(v));let leafHead=0;
- let markHead=0,markCount=0;const prev=Array.from({length:20},()=>[null,null]);let clock=0,rng=8173;const rnd=()=>{rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng/4294967296;};
- function particle(x,y,z,vx,vz,weather,slip){const i=head;head=(head+1)%count;let p=i*3;positions[p]=x;positions[p+1]=y;positions[p+2]=z;vel[p]=vx*.16+(rnd()-.5)*.7;vel[p+1]=weather==='rain'?1.4+rnd()*1.3:.40+rnd()*.8;vel[p+2]=vz*.16+(rnd()-.5)*.7;age[i]=0;life[i]=weather==='rain'?.42+rnd()*.31:1.05+rnd()*.65;sizes[i]=.7;let c=weather==='rain'?[.66,.85,.96]:weather==='snow'?[.9,.94,1]:[.90,.88,.83];colors.set(c,p);alpha[i]=clamp(slip*1.35,.12,.66);}
- function segment(a,b){const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz);if(l<.08||l>1.8)return;const sx=-dz/l*.095,sz=dx/l*.095,j=markHead*18;mt.set([a.x+sx,a.y,a.z+sz,a.x-sx,a.y,a.z-sz,b.x+sx,b.y,b.z+sz,b.x+sx,b.y,b.z+sz,a.x-sx,a.y,a.z-sz,b.x-sx,b.y,b.z-sz],j);markHead=(markHead+1)%mc;markCount=Math.min(mc,markCount+1);mg.setDrawRange(0,markCount*6);}
- function scatterLeaf(x,y,z,vx,vz){const a=fl[leafHead];leafHead=(leafHead+1)%fl.length;Object.assign(a,{x,y,z,vx:vx*.24+(rnd()-.5)*1.4,vz:vz*.24+(rnd()-.5)*1.4,vy:1.2+rnd()*1.4,life:1.2+rnd()*.8,phase:rnd()*6.28,size:.10+rnd()*.11,color:Math.floor(rnd()*4)});}
- function update(dt,cars,weather,playing){
-  clock+=dt;let emit=playing&&clock>=.047;if(emit)clock=0;
-  for(const c of cars){const speed=Math.hypot(c.vx,c.vz),drift=playing&&!c.finished&&!c.air&&speed>5&&c.slip>.105;
-   for(let k=0;k<2;k++){const side=k===0?-1:1,x=c.x+Math.cos(c.yaw)*side*.70-Math.sin(c.yaw)*1.02,z=c.z-Math.sin(c.yaw)*side*.70-Math.cos(c.yaw)*1.02;
-    if(drift){let q=projectHeroRoute(track,x,z,{previousIndex:c.progress,window:12}),p={x,z,y:q.height+.071};if(prev[c.id][k])segment(prev[c.id][k],p);prev[c.id][k]=p;if(emit){particle(x,c.y+.22,z,c.vx,c.vz,weather,c.slip);if(weather!=='snow'&&rnd()<.09)scatterLeaf(x,c.y+.11,z,c.vx,c.vz);}}
-    else prev[c.id][k]=null;
-   }
-  }
-  for(let i=0;i<count;i++){if(life[i]<=0){alpha[i]=0;continue;}age[i]+=dt;if(age[i]>=life[i]){life[i]=0;alpha[i]=0;continue;}let j=i*3;positions[j]+=vel[j]*dt;positions[j+1]+=vel[j+1]*dt;positions[j+2]+=vel[j+2]*dt;if(weather==='rain')vel[j+1]-=8*dt;else vel[j+1]+=.08*dt;vel[j]*=Math.max(0,1-dt*1.4);vel[j+2]*=Math.max(0,1-dt*1.4);let t=age[i]/life[i];alpha[i]=(1-t)*.34;sizes[i]=.6+t*(weather==='rain'?.7:4.1);}
-  let leafCount=0;for(const a of fl){if(a.life<=0)continue;a.life-=dt;a.x+=a.vx*dt;a.z+=a.vz*dt;a.y+=a.vy*dt;a.vy-=3.1*dt;a.phase+=dt*5;leafDummy.position.set(a.x,a.y,a.z);leafDummy.rotation.set(a.phase*.95,a.phase*.64,a.phase*1.31);leafDummy.scale.setScalar(a.size*Math.min(1,a.life*3));leafDummy.updateMatrix();flyingLeaves.setMatrixAt(leafCount,leafDummy.matrix);flyingLeaves.setColorAt(leafCount,leafColors[a.color]);leafCount++;}flyingLeaves.count=leafCount;flyingLeaves.instanceMatrix.needsUpdate=true;if(flyingLeaves.instanceColor)flyingLeaves.instanceColor.needsUpdate=true;
-  for(const a of Object.values(g.attributes))a.needsUpdate=true;ma.needsUpdate=true;
+ const previous=Array.from({length:20},()=>[null,null]);let clock=0,bucket=0,lastW=-1,written=0,beads=0,fanCount=0;
+ function emit(x,y,z,c,sign,type,load,speed){
+   if(!freeCount)return;const slot=free[--freeCount],p=particles[slot];active[used++]=slot;
+   const side=(type===BEAD?.52:type===WATER?.30:.15)+load*(type===BEAD?1.75:type===WATER?1.23:.85);
+   const lateral=sign*side*(.45+rnd()),carry=type===BEAD?.17+rnd()*.19:type===WATER?.12+rnd()*.13:.16;
+   p.type=type;p.x=x;p.y=y;p.z=z;p.vx=c.vx*carry+Math.cos(c.yaw)*lateral;p.vz=c.vz*carry-Math.sin(c.yaw)*lateral;
+   p.vy=type===BEAD?.8+rnd()*2.1+load*1.1:type===WATER?.23+rnd()*.49+load*.48:.45+rnd()*.85+load*.35;
+   p.age=0;p.life=type===BEAD?.23+rnd()*.30:type===WATER?.48+rnd()*.42:type===POWDER?.49+rnd()*.44:.78+rnd()*.46;
+   p.initial=(type===BEAD?.56:type===WATER?.34:type===POWDER?.40:.33)*(.58+.42*load)*(.72+.28*rnd());
+   p.size=(type===BEAD?.32:type===WATER?.86:type===POWDER?.65:.7)*(.8+rnd()*.38);if(type===BEAD)beads++;
  }
- function reset(){for(const a of fl)a.life=0;flyingLeaves.count=0;life.fill(0);alpha.fill(0);markHead=markCount=0;mg.setDrawRange(0,0);prev.forEach(a=>{a[0]=a[1]=null;});}
- return {update,reset};
+ function scatterLeaf(x,y,z,vx,vz){const a=fl[leafHead];leafHead=(leafHead+1)%fl.length;Object.assign(a,{x,y,z,vx:vx*.24+(rnd()-.5)*1.4,vz:vz*.24+(rnd()-.5)*1.4,vy:1.2+rnd()*1.4,life:1.2+rnd()*.8,phase:rnd()*6.28,size:.10+rnd()*.11,color:Math.floor(rnd()*4)});}
+ function clearBeds(){used=0;freeCount=count;for(let i=0;i<count;i++)free[i]=count-1-i;tracks.reset();for(const p of previous)p[0]=p[1]=null;g.setDrawRange(0,0);written=beads=0;}
+ function update(dt,cars,weather,playing){
+   dt=clamp(dt,0,.14);clock+=dt;bucket+=dt;const w=weatherNumber(weather);
+   if(w!==lastW){clearBeds();lastW=w;}
+   const tick=bucket>=.040;if(tick)bucket%=.040;
+   for(const c of cars){
+     const speed=Math.hypot(c.vx,c.vz),policy=contactEffects(speed,c.slip,weather,playing&&!c.finished&&!c.air);
+     const sin=Math.sin(c.yaw),cos=Math.cos(c.yaw);
+     for(let k=0;k<2;k++){
+       const side=k?1:-1,x=c.x+cos*side*.70-sin*1.02,z=c.z-sin*side*.70-cos*1.02;
+       if(policy.track){
+         const a=previous[c.id][k],dist=a?Math.hypot(x-a.x,z-a.z):100;
+         if(!a||dist>=(w===2?.19:.25)){
+           const q=projectHeroRoute(track,x,z,{previousIndex:c.progress,altitude:c.y,window:9});
+           const b={x,z,y:q.height+rampElevation(q.progress)+.065,travel:a?.travel||0};
+           if(a&&tracks.append(a,b,w===2?.128:.095,clock))written++;previous[c.id][k]=b;
+         }
+       }else previous[c.id][k]=null;
+       if(policy.spray&&tick){
+         const type=w===1?WATER:w===2?POWDER:DRY,load=policy.load;
+         // On wet surfaces ordinary rotation is enough: do not require a drift.
+         emit(x,c.y+.115,z,c,side,type,load,speed);
+         if(w===1){if(load>.31&&rnd()<.70)emit(x,c.y+.12,z,c,side,WATER,load,speed);emit(x,c.y+.11,z,c,side,BEAD,load,speed);if(load>.48)emit(x,c.y+.115,z,c,side,BEAD,load,speed);}
+         if(!w&&rnd()<.07)scatterLeaf(x,c.y+.12,z,c.vx,c.vz);
+       }
+     }
+   }
+   let n=0;
+   for(let i=used-1;i>=0;i--){
+     const slot=active[i],p=particles[slot];p.age+=dt;
+     if(p.age>=p.life){active[i]=active[--used];free[freeCount++]=slot;continue;}
+     p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
+     p.vy+=(p.type===BEAD?-9.5:p.type===WATER?-2.8:p.type===POWDER?-1.2:.09)*dt;
+     p.vx*=Math.max(0,1-dt*.87);p.vz*=Math.max(0,1-dt*.87);
+     const t=p.age/p.life,j=n*3;positions[j]=p.x;positions[j+1]=p.y;positions[j+2]=p.z;
+     const bright=p.type===BEAD?.86:p.type===POWDER?.80:p.type===WATER?.46:.70;
+     colors[j]=bright;colors[j+1]=bright*(p.type===DRY?.97:1.10);colors[j+2]=bright*(p.type===DRY?.93:1.17);
+     alpha[n]=p.initial*(1-t)*(1-t*.45);sizes[n]=p.size+(p.type===BEAD?.15:p.type===WATER?2.8:p.type===POWDER?2.75:3.8)*t;types[n]=p.type;n++;
+   }
+   g.setDrawRange(0,n);points.visible=n>0;for(const a of Object.values(g.attributes)){if(n){a.addUpdateRange(0,n*a.itemSize);a.needsUpdate=true;}}
+   tracks.flush(clock,w);fanCount=fans.update(cars,w,playing,clock);
+  let leafCount=0;for(const a of fl){if(a.life<=0)continue;a.life-=dt;a.x+=a.vx*dt;a.z+=a.vz*dt;a.y+=a.vy*dt;a.vy-=3.1*dt;a.phase+=dt*5;leafDummy.position.set(a.x,a.y,a.z);leafDummy.rotation.set(a.phase*.95,a.phase*.64,a.phase*1.31);leafDummy.scale.setScalar(a.size*Math.min(1,a.life*3));leafDummy.updateMatrix();flyingLeaves.setMatrixAt(leafCount,leafDummy.matrix);flyingLeaves.setColorAt(leafCount,leafColors[a.color]);leafCount++;}flyingLeaves.count=leafCount;flyingLeaves.instanceMatrix.needsUpdate=true;if(flyingLeaves.instanceColor)flyingLeaves.instanceColor.needsUpdate=true;
+ }
+ function reset(){for(const a of fl)a.life=0;flyingLeaves.count=0;clearBeds();bucket=fanCount=0;fans.fans.visible=false;}
+ return {update,reset,get stats(){return {liveParticles:used,trackSegments:tracks.count,written,beads,fanCount};}};
 }
 export function createWeatherParticles(scene,mobile){
- const count=mobile?250:740,ar=new Float32Array(count*3),g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(ar,3).setUsage(T.DynamicDrawUsage));let m=new T.PointsMaterial({color:0xcfe8f3,size:.065,transparent:true,opacity:.48,depthWrite:false});let o=new T.Points(g,m);o.frustumCulled=false;o.visible=false;scene.add(o);
- let streak=new T.BufferGeometry(),seg=new Float32Array(count*6);streak.setAttribute('position',new T.BufferAttribute(seg,3).setUsage(T.DynamicDrawUsage));let lines=new T.LineSegments(streak,new T.LineBasicMaterial({color:0xc1e5f0,transparent:true,opacity:.45,depthWrite:false}));lines.frustumCulled=false;lines.visible=false;scene.add(lines);
- const p=Array.from({length:count},(_,i)=>[((i*.618)%1-.5)*38,((i*.753)%1)*35,((i*.437)%1-.5)*38]);return{update(dt,player,weather){o.visible=weather==='snow';lines.visible=weather==='rain';if(!o.visible&&!lines.visible)return;for(let i=0;i<count;i++){let a=p[i];a[1]-=dt*(weather==='rain'?18:2.0);a[0]+=dt*(weather==='rain'?1.1:.40);if(a[1]<0)a[1]+=35;if(a[0]>19)a[0]-=38;let x=player.x+a[0],y=player.y+a[1],z=player.z+a[2];ar.set([x,y,z],i*3);seg.set([x,y,z,x+.045,y+.44,z],i*6);}g.attributes.position.needsUpdate=true;streak.attributes.position.needsUpdate=true;}};
+ const season=createSeasonResponse(scene),precip=createPrecipitation(scene,mobile);let current=null;
+ function setWeather(w){if(w===current)return;current=w;season.setWeather(w);}
+ return {setWeather,update(dt,player,w){setWeather(w);precip.update(dt,player,w);},
+   get stats(){return {season:current,weatherMaterials:season.materials,precipitation:precip.quads.visible?precip.quads.geometry.instanceCount:0};}};
 }

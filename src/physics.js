@@ -1,5 +1,5 @@
 // Initial vertical slice only. Stable fixed step, explicit road progress and slip.
-export const MAX_DRIVE_SPEED=32;
+export const MAX_DRIVE_SPEED=29.2;
 export const DT=1/60, clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), lerp=(a,b,t)=>a+(b-a)*t;
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export function carState(x,z,heading,progress=0){return {x,z,y:0,vx:0,vz:0,yaw:heading,w:0,roll:0,pitch:0,rollVelocity:0,pitchVelocity:0,heave:0,heaveVelocity:0,steer:0,progress,lap:0,finished:false,finishTime:null,slip:0,air:false};}
@@ -34,7 +34,7 @@ export function stepCar(c,input,grip=1,dt=DT){
  const rearSlip=Math.atan2(v-1.1*c.w,Math.max(2,Math.abs(u)));
  const front=-Math.tanh(frontSlip*3.2)*grip*7.5*(1-.31*brake);
  const rear=-Math.tanh(rearSlip*3.2)*grip*7.5*(1-.79*hb)*(1-.22*throttle*Math.abs(steering));
- const propel=(!input.noReverse&&brake>.05&&speed<.65&&throttle<.05?-brake*4:throttle*10)-(input.fastDrive?.009765625:.018)*u*Math.abs(u);
+ const propel=(!input.noReverse&&brake>.05&&speed<.65&&throttle<.05?-brake*4:throttle*10)-(input.fastDrive?10/(MAX_DRIVE_SPEED*MAX_DRIVE_SPEED):.018)*u*Math.abs(u);
  const retard=(brake*10+hb*3.8)*Math.sign(u);
  let ax=propel-(Math.abs(u)>.4?retard:0),ay=(front+rear)*.5;
  c.w+=((front-rear)*1.12*.55-c.w*.85)*dt;

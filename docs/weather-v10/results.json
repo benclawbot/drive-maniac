@@ -1,0 +1,298 @@
+{
+  "renderer": "Chromium ANGLE SwiftShader WebGL, fixed deterministic driving fixture, not hardware FPS",
+  "output": [
+    1152,
+    704
+  ],
+  "renderScale": 0.75,
+  "captures": [
+    {
+      "weather": "rain",
+      "view": "close",
+      "pos": [
+        46.541087311133275,
+        15.829542474580581,
+        12.228088187812421
+      ],
+      "cam": [
+        55.3551354725643,
+        30.62954247458058,
+        19.199641458639118
+      ],
+      "total": {
+        "frame": 77,
+        "calls": 197,
+        "triangles": 1334565,
+        "points": 1810,
+        "lines": 740
+      },
+      "steady": {
+        "frame": 78,
+        "calls": 135,
+        "triangles": 893395,
+        "points": 1810,
+        "lines": 740
+      },
+      "effectsStats": null,
+      "weatherStats": null,
+      "build": "V9"
+    },
+    {
+      "weather": "rain",
+      "view": "wide",
+      "pos": [
+        46.38092362766075,
+        15.824910810119565,
+        11.979763507845378
+      ],
+      "cam": [
+        68.9225698513913,
+        50.92491081011956,
+        29.33355806477654
+      ],
+      "total": {
+        "frame": 79,
+        "calls": 243,
+        "triangles": 1096839,
+        "points": 1810,
+        "lines": 740
+      },
+      "steady": {
+        "frame": 80,
+        "calls": 126,
+        "triangles": 700209,
+        "points": 1810,
+        "lines": 740
+      },
+      "effectsStats": null,
+      "weatherStats": null,
+      "build": "V9"
+    },
+    {
+      "weather": "snow",
+      "view": "close",
+      "pos": [
+        47.558605000821636,
+        15.913685725806939,
+        12.943909288289365
+      ],
+      "cam": [
+        56.91045335198818,
+        30.71368572580694,
+        19.175516818997927
+      ],
+      "total": {
+        "frame": 65,
+        "calls": 197,
+        "triangles": 1284622,
+        "points": 2550,
+        "lines": 0
+      },
+      "steady": {
+        "frame": 66,
+        "calls": 136,
+        "triangles": 850218,
+        "points": 2550,
+        "lines": 0
+      },
+      "effectsStats": null,
+      "weatherStats": null,
+      "build": "V9"
+    },
+    {
+      "weather": "snow",
+      "view": "wide",
+      "pos": [
+        47.4311920287376,
+        15.9152119880343,
+        12.764676900964743
+      ],
+      "cam": [
+        71.41886485772658,
+        51.015211988034295,
+        28.05753641936038
+      ],
+      "total": {
+        "frame": 67,
+        "calls": 264,
+        "triangles": 1075457,
+        "points": 2550,
+        "lines": 0
+      },
+      "steady": {
+        "frame": 68,
+        "calls": 149,
+        "triangles": 681193,
+        "points": 2550,
+        "lines": 0
+      },
+      "effectsStats": null,
+      "weatherStats": null,
+      "build": "V9"
+    },
+    {
+      "weather": "rain",
+      "view": "close",
+      "pos": [
+        46.541087311133275,
+        15.829542474580581,
+        12.228088187812421
+      ],
+      "cam": [
+        55.3551354725643,
+        30.62954247458058,
+        19.199641458639118
+      ],
+      "total": {
+        "frame": 77,
+        "calls": 205,
+        "triangles": 1281207,
+        "points": 1024,
+        "lines": 0
+      },
+      "steady": {
+        "frame": 78,
+        "calls": 135,
+        "triangles": 887269,
+        "points": 1024,
+        "lines": 0
+      },
+      "effectsStats": {
+        "liveParticles": 264,
+        "trackSegments": 376,
+        "written": 376,
+        "beads": 430,
+        "fanCount": 10
+      },
+      "weatherStats": {
+        "season": "rain",
+        "weatherMaterials": 60,
+        "precipitation": 690
+      },
+      "build": "V10-weather-integration"
+    },
+    {
+      "weather": "rain",
+      "view": "wide",
+      "pos": [
+        46.38092362766075,
+        15.824910810119565,
+        11.979763507845378
+      ],
+      "cam": [
+        68.9225698513913,
+        50.92491081011956,
+        29.33355806477654
+      ],
+      "total": {
+        "frame": 79,
+        "calls": 257,
+        "triangles": 1049631,
+        "points": 1020,
+        "lines": 0
+      },
+      "steady": {
+        "frame": 80,
+        "calls": 126,
+        "triangles": 700221,
+        "points": 1020,
+        "lines": 0
+      },
+      "effectsStats": {
+        "liveParticles": 260,
+        "trackSegments": 375,
+        "written": 375,
+        "beads": 430,
+        "fanCount": 10
+      },
+      "weatherStats": {
+        "season": "rain",
+        "weatherMaterials": 60,
+        "precipitation": 690
+      },
+      "build": "V10-weather-integration"
+    },
+    {
+      "weather": "snow",
+      "view": "close",
+      "pos": [
+        47.558605000821636,
+        15.913685725806939,
+        12.943909288289365
+      ],
+      "cam": [
+        56.91045335198818,
+        30.71368572580694,
+        19.175516818997927
+      ],
+      "total": {
+        "frame": 65,
+        "calls": 203,
+        "triangles": 1231340,
+        "points": 934,
+        "lines": 0
+      },
+      "steady": {
+        "frame": 66,
+        "calls": 137,
+        "triangles": 844174,
+        "points": 934,
+        "lines": 0
+      },
+      "effectsStats": {
+        "liveParticles": 174,
+        "trackSegments": 445,
+        "written": 445,
+        "beads": 0,
+        "fanCount": 10
+      },
+      "weatherStats": {
+        "season": "snow",
+        "weatherMaterials": 60,
+        "precipitation": 690
+      },
+      "build": "V10-weather-integration"
+    },
+    {
+      "weather": "snow",
+      "view": "wide",
+      "pos": [
+        47.4311920287376,
+        15.9152119880343,
+        12.764676900964743
+      ],
+      "cam": [
+        71.41886485772658,
+        51.015211988034295,
+        28.05753641936038
+      ],
+      "total": {
+        "frame": 67,
+        "calls": 279,
+        "triangles": 1028127,
+        "points": 936,
+        "lines": 0
+      },
+      "steady": {
+        "frame": 68,
+        "calls": 150,
+        "triangles": 681083,
+        "points": 936,
+        "lines": 0
+      },
+      "effectsStats": {
+        "liveParticles": 176,
+        "trackSegments": 448,
+        "written": 448,
+        "beads": 0,
+        "fanCount": 10
+      },
+      "weatherStats": {
+        "season": "snow",
+        "weatherMaterials": 60,
+        "precipitation": 690
+      },
+      "build": "V10-weather-integration"
+    }
+  ]
+}

@@ -17,13 +17,13 @@ test('Fade in and out is continuous with local geometry mask and lower road stay
  assert.equal(bridgeMask({x:0,y:8,z:0},{x:0,y:8,z:0},2),1);
  assert.equal(bridgeMask({x:9,y:8,z:0},{x:0,y:8,z:0},2),0);
 });
-test('Actual road mesh is detected by ray; ghost activates and restores without changing collider',()=>{
+test('Overhead sight cone opens on the real material without allocating ghost triangles; upper road restores',()=>{
  const l=best.lower,u=best.upper,course=new T.Group(),m=new T.MeshStandardMaterial({name:'Scanned asphalt'}),bridge=new T.Mesh(new T.PlaneGeometry(18,18),m);
  bridge.rotation.x=-Math.PI/2;bridge.position.set(u.x,u.y,u.z);course.add(bridge);
  const f=createBridgeVisibility(course,track),cam=new T.PerspectiveCamera();cam.position.set(l.x,u.y+20,l.z);cam.updateMatrixWorld();
  for(let i=0;i<50;i++)f.update(cam,l,1/60);
- assert.ok(f.state.blocked&&f.opacity>.98);assert.equal(f.overlayCount,1);
- assert.ok(bridge.visible);assert.ok(bridge.children[0].visible);assert.equal(bridge.children[0].material.transparent,true);assert.equal(bridge.children[0].material.depthWrite,false);
+ assert.ok(f.state.blocked&&f.opacity>.98);assert.equal(f.overlayCount,0);assert.equal(f.materialCount,1);
+ const g=bridge.geometry,index=g.index;assert.ok(bridge.visible);assert.equal(bridge.children.length,0);assert.equal(bridge.material,m);assert.equal(m.transparent,false);assert.equal(m.depthWrite,true);assert.equal(m.blending,T.CustomBlending);
  for(let i=0;i<150;i++)f.update(cam,u,1/60);
- assert.equal(f.state.blocked,false);assert.equal(f.opacity,0);assert.equal(bridge.children[0].visible,false);assert.ok(bridge.visible);
+ assert.equal(f.state.blocked,false);assert.equal(f.opacity,0);assert.equal(m.blending,T.NormalBlending);assert.equal(bridge.geometry,g);assert.equal(g.index,index);assert.equal(bridge.children.length,0);assert.ok(bridge.visible);
 });

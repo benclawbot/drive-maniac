@@ -9,9 +9,9 @@ test('Manual full joystick never triggers artificial braking on a sharp directio
  assert.equal(input.throttle,1);assert.equal(input.brake,0);assert.equal(input.fastDrive,true);
  const assist=directionalInput({x:1,y:0},c,0,Math.PI/2,1,6);assert.ok(assist.brake>0);assert.equal(assist.fastDrive,false);
 });
-test('Full manual throttle reaches approximately 115 km/h on a level straight; release brakes',()=>{
+test('Full manual throttle reaches approximately 105 km/h on a level straight; release brakes',()=>{
  const c=carState(0,0,0);for(let i=0;i<60*25;i++)stepCar(c,directionalInput({x:0,y:1},c,0,Math.PI/2),1,DT);
- const speed=Math.hypot(c.vx,c.vz);assert.ok(speed>31&&speed<=MAX_DRIVE_SPEED+.2);for(let i=0;i<60*3;i++)stepCar(c,directionalInput({x:0,y:0},c,0,Math.PI/2),1,DT);assert.ok(Math.hypot(c.vx,c.vz)<10);
+ const speed=Math.hypot(c.vx,c.vz);assert.ok(speed>MAX_DRIVE_SPEED-.2&&speed<=MAX_DRIVE_SPEED+.2);for(let i=0;i<60*3;i++)stepCar(c,directionalInput({x:0,y:0},c,0,Math.PI/2),1,DT);assert.ok(Math.hypot(c.vx,c.vz)<10);
  console.log('TOP SPEED',speed*3.6);
 });
 test('Difficulty is a real opponent pace setting and does not modify player inputs',()=>{

@@ -1,111 +1,175 @@
+// Camera cutaway for vertically stacked roads. Rendering only: no car, physics,
+// collision, LOD, or course geometry is moved. A point is removed only if it
+// lies on a sight line BETWEEN the camera and the player's actual branch.
 import * as T from 'three';
-const structural=/Scanned asphalt|Cast grey slab|Curb red|Curb ivory|Rounded graphite impact|Worn arrow paint|Jump warning ochre/i;
-const deck=/Scanned asphalt|Cast grey slab|Curb red|Curb ivory|Rounded graphite impact/i;
-export function bridgeCandidate(track,camera,target,playerY){
- const dy=target.y-camera.y;if(Math.abs(dy)<.05)return false;
- const radius=track.width*.5+2.3,r2=radius*radius;
- // Cheap broad phase: intersect the view ray with the height of every
- // alternate route sample. A higher branch must actually be near that ray.
- for(let i=0;i<track.samples.length;i+=2){
-  const s=track.samples[i];if(s.y<playerY+1.15)continue;
-  const t=(s.y-camera.y)/dy;if(t<-.03||t>1.10)continue;
-  const u=Math.max(0,Math.min(1,t)),x=camera.x+(target.x-camera.x)*u,z=camera.z+(target.z-camera.z)*u;
-  if((s.x-x)**2+(s.z-z)**2<r2)return true;
+const sat=x=>Math.max(0,Math.min(1,x)),mod=(x,n)=>((x%n)+n)%n;
+const sm=(a,b,x)=>{const t=sat((x-a)/(b-a));return t*t*(3-2*t);};
+export function fadeStep(x,target,dt){return target+(x-target)*Math.exp(-Math.max(0,dt)/(target>x?.105:.19));}
+// Retain the simple public diagnostics used by earlier replay/fixture tools.
+export function bridgeMask(p,c,y,r=6.2){return (1-sm(r*.65,r,Math.hypot(p.x-c.x,p.z-c.z)))*sm(y+1.1,y+1.8,p.y);}
+export function bridgeCandidate(track,eye,target,y){
+ const dy=target.y-eye.y;if(Math.abs(dy)<.05)return false;
+ for(let i=0;i<track.samples.length;i+=2){const a=track.samples[i];if(a.y<y+1.15)continue;const t=(a.y-eye.y)/dy;if(t<0||t>1.03)continue;
+ if((a.x-eye.x-(target.x-eye.x)*t)**2+(a.z-eye.z-(target.z-eye.z)*t)**2<(track.width*.5+2.3)**2)return true;}return false;
+}
+const stops=[-8,0,8.5,17.5],offsets=[0,-.38,.38],roadMesh=/scanned asphalt|cast grey slab|curb red|curb ivory|rounded graphite impact|warning ochre|worn arrow|burnished tyre/i;
+function nearestIndex(track,p){
+ if(Number.isFinite(p.progress))return mod(p.progress,track.n);
+ let best=Infinity,at=0;for(let i=0;i<track.n;i++){const a=track.samples[i],d=(a.x-p.x)**2+(a.y-p.y)**2*2+(a.z-p.z)**2;if(d<best){best=d;at=i;}}return at;
+}
+function poseAt(track,i,out){
+ const k=Math.floor(i),t=i-k,a=track.samples[mod(k,track.n)],b=track.samples[mod(k+1,track.n)];
+ return out.set(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t+.58,a.z+(b.z-a.z)*t);
+}
+// Broad phase: a conservative, static height survey of the exported terrain,
+// road and roadside props. It is queried at 14 Hz, not thousands of triangles
+// per animation frame. The mask itself uses the actual camera every frame.
+function survey(root,track){
+ const gran=1.55;let xmin=Infinity,xmax=-Infinity,zmin=Infinity,zmax=-Infinity;
+ for(const a of track.samples){xmin=Math.min(xmin,a.x);xmax=Math.max(xmax,a.x);zmin=Math.min(zmin,a.z);zmax=Math.max(zmax,a.z);}
+ xmin-=40;zmin-=40;const w=Math.ceil((xmax+40-xmin)/gran),h=Math.ceil((zmax+40-zmin)/gran),terrain=new Float32Array(w*h).fill(-1e3),deck=new Float32Array(w*h).fill(-1e3),idx=new Int16Array(w*h).fill(-1);
+ function stamp(dst,x0,z0,x1,z1,top,id=-1){const ax=Math.max(0,Math.floor((x0-xmin)/gran)),bx=Math.min(w-1,Math.floor((x1-xmin)/gran)),az=Math.max(0,Math.floor((z0-zmin)/gran)),bz=Math.min(h-1,Math.floor((z1-zmin)/gran));
+ for(let z=az;z<=bz;z++)for(let x=ax;x<=bx;x++){const k=z*w+x;if(top>dst[k]){dst[k]=top;if(id!==-1)idx[k]=id;}}}
+ const samples=track.samples;
+ for(let i=0;i<track.n;i+=2){const a=samples[i];for(let off=-track.width*.55;off<=track.width*.55+1;off+=gran*.73){
+ const x=a.x+(a.nx||0)*off,z=a.z+(a.nz||0)*off;stamp(deck,x-.47,z-.47,x+.47,z+.47,a.y+1.18+(a.bank||0)*off,i);}}
+ const v=new T.Vector3(),bb=new T.Box3(),mx=new T.Matrix4(),mm=new T.Matrix4();
+ root.updateMatrixWorld(true);root.traverseVisible(o=>{
+ if(!o.isMesh||!o.geometry?.attributes?.position)return;
+ const g=o.geometry;
+ if(/sculpted.*(terrace|coast)|terrain vertex/i.test(o.name+' '+o.material?.name)&&!o.isInstancedMesh){
+ const p=g.attributes.position,ib=g.index,ar=new Float32Array(p.count*3);
+ for(let j=0;j<p.count;j++){v.fromBufferAttribute(p,j).applyMatrix4(o.matrixWorld);ar[j*3]=v.x;ar[j*3+1]=v.y;ar[j*3+2]=v.z;}
+ const n=ib?.count??p.count;for(let j=0;j<n;j+=3){const a=(ib?ib.getX(j):j)*3,b=(ib?ib.getX(j+1):j+1)*3,c=(ib?ib.getX(j+2):j+2)*3;
+ stamp(terrain,Math.min(ar[a],ar[b],ar[c]),Math.min(ar[a+2],ar[b+2],ar[c+2]),Math.max(ar[a],ar[b],ar[c]),Math.max(ar[a+2],ar[b+2],ar[c+2]),Math.max(ar[a+1],ar[b+1],ar[c+1]));}
+ }else if(/pier|gantry|cliff|stone|rock|truss|fence|protective.tyre/i.test(o.name+' '+o.parent?.name)){
+ if(!g.boundingBox)g.computeBoundingBox();const num=o.isInstancedMesh?o.count:1;
+ for(let j=0;j<num;j++){if(o.isInstancedMesh){o.getMatrixAt(j,mm);mx.multiplyMatrices(o.matrixWorld,mm);}else mx.copy(o.matrixWorld);
+ bb.copy(g.boundingBox).applyMatrix4(mx);if(bb.max.x-bb.min.x<24&&bb.max.z-bb.min.z<24)stamp(terrain,bb.min.x,bb.min.z,bb.max.x,bb.max.z,bb.max.y);}
+ }});
+ const remote=new Uint8Array(track.n),n=track.n,delta=n*28/track.length,range=(track.width*2.6)**2;
+ for(let i=0;i<n;i+=3){const a=samples[i];for(let j=0;j<n;j+=6){const dd=Math.abs(i-j),b=samples[j];if(Math.min(dd,n-dd)<delta||b.y-a.y<3.15)continue;
+ if((a.x-b.x)**2+(a.z-b.z)**2<range){for(let k=i;k<Math.min(i+3,n);k++)remote[k]=1;break;}}}
+ function ray(e,tx,ty,tz,localP,nearCross){
+ const dx=tx-e.x,dy=ty-e.y,dz=tz-e.z,len=Math.hypot(dx,dy,dz),steps=Math.max(2,Math.min(85,Math.ceil(len/1.22)));
+ for(let s=0;s<steps;s++){const t=(s+.18)/steps,x=Math.floor((e.x+dx*t-xmin)/gran),z=Math.floor((e.z+dz*t-zmin)/gran);
+ if(x<0||x>=w||z<0||z>=h)continue;const k=z*w+x,y=e.y+dy*t;const dif=Math.abs(idx[k]-localP);
+ if(idx[k]>=0&&Math.min(dif,n-dif)>delta&&deck[k]>ty+1.55&&deck[k]>=y-.55)return 1;
+ if(nearCross&&terrain[k]>ty+.42&&terrain[k]>=y-.65)return 2;
+ }return 0;}
+ return {ray,remote};
+}
+// Project only six endpoints on the CPU. Reciprocal depth & height/depth
+// interpolate linearly in screen space. No raycasts, sqrt or long march per
+// shaded pixel, and no duplicate mesh passes or index-buffer uploads.
+const fn=`
+varying vec4 dmBridgePos;
+uniform vec4 dmBridgeSeg[3],dmBridgeDelta[3]; // slope.xy, inverse z, world height/z
+uniform vec3 dmBridgeInv;
+uniform float dmBridgeOpen,dmBridgeWidth,dmBridgeLower;
+uniform vec4 dmBridgeLimits;
+uniform vec2 dmBridgeProgress; uniform vec3 dmBridgePhase;
+float dmSpan(vec2 q,vec4 a,vec4 delta,float invL,float inner,float outer,float power){
+ if(invL<0.0)return 1.0;
+ vec2 w=q-a.xy;float t=clamp(dot(w,delta.xy)*invL,0.0,1.0);
+ vec2 v=w-t*delta.xy;float d2=dot(v,v),iz=a.z+t*delta.z,outerSlope=outer*iz;
+ if(d2>=outerSlope*outerSlope || -dmBridgePos.z*iz>1.008)return 1.0;
+ float riseZ=dmBridgePos.w*iz-(a.w+t*delta.w);
+ if(riseZ<=DM_FLOOR*iz)return 1.0;
+ float innerSlope=inner*iz;
+ return 1.0-power*(1.0-smoothstep(innerSlope*innerSlope,outerSlope*outerSlope,d2))*smoothstep(DM_FLOOR*iz,(DM_FLOOR+.48)*iz,riseZ);
+}
+float dmBridgeCoverage(){
+ if(dmBridgeOpen<=.001)return 1.0;
+ vec2 q=dmBridgePos.xy/max(.001,-dmBridgePos.z);
+ if(any(lessThan(q,dmBridgeLimits.xy))||any(greaterThan(q,dmBridgeLimits.zw)))return 1.0;
+ #ifdef DM_BRANCH_PHASE
+ if(dot(roadFrame.yz,dmBridgePhase.xy)>dmBridgePhase.z && abs(dmBridgePos.w-dmBridgeLower)<6.5)return 1.0;
+ #endif
+ #ifdef DM_BRANCH_ROAD
+ float arc=abs(roadSurface.y-dmBridgeProgress.x);
+ if(min(arc,dmBridgeProgress.y-arc)<23.0 && abs(dmBridgePos.w-dmBridgeLower)<6.5)return 1.0;
+ #endif
+ float outer=dmBridgeWidth*(.12+.88*dmBridgeOpen),inner=max(0.0,outer-(1.10+.36*dmBridgeOpen)),power=smoothstep(0.,.42,dmBridgeOpen);
+ float pass=dmSpan(q,dmBridgeSeg[0],dmBridgeDelta[0],dmBridgeInv.x,inner,outer,power);if(pass<.003)return 0.0;
+ pass=min(pass,dmSpan(q,dmBridgeSeg[1],dmBridgeDelta[1],dmBridgeInv.y,inner,outer,power));if(pass<.003)return 0.0;
+ return min(pass,dmSpan(q,dmBridgeSeg[2],dmBridgeDelta[2],dmBridgeInv.z,inner,outer,power));
+}
+`;
+function install(material,car,uniforms){
+ if(!material||material.userData?.dmBridgeInstalled||!material.isMaterial||material.isShaderMaterial||material.isSpriteMaterial||material.isPointsMaterial||material.isLineBasicMaterial)return false;
+ const previous=material.onBeforeCompile,key=material.customProgramCacheKey();material.userData.dmBridgeInstalled=true;
+ const floor=car?'2.12':roadMesh.test(material.name)?'1.16':'.08';
+ material.onBeforeCompile=function(s,r){
+ previous.call(this,s,r);if(!s.vertexShader.includes('#include <project_vertex>')||!s.fragmentShader.includes('#include <opaque_fragment>'))return;
+ const hasArc=/varying\s+vec3\s+roadSurface\b/.test(s.fragmentShader),hasPhase=/varying\s+vec3\s+roadFrame\b/.test(s.fragmentShader);
+ Object.assign(s.uniforms,uniforms);
+ s.vertexShader='varying vec4 dmBridgePos;\n'+s.vertexShader;
+ s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+ dmBridgePos=vec4(mvPosition.xyz, cameraPosition.y+dot(mvPosition.xyz,viewMatrix[1].xyz));`);
+ // Insert after declarations from the original material hooks, before main.
+ s.fragmentShader=s.fragmentShader.replace(/void\s+main\s*\(\s*\)\s*\{/,m=>
+ `#define DM_FLOOR ${floor}\n${hasPhase?'#define DM_BRANCH_PHASE\n':hasArc?'#define DM_BRANCH_ROAD\n':''}${fn}\n${m}\nfloat dmPass=dmBridgeCoverage();if(dmPass<.008) discard;`);
+ s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`#include <opaque_fragment>
+ gl_FragColor.a*=dmPass;`);
+ };
+ // PBR opaque objects remain on the opaque pass with depth writes on. We
+ // discard fully revealed samples, rather than painting translucent objects
+ // on top of one another. Only the 1.5m moving rim needs true alpha blending.
+ if(!material.transparent){
+ material.blendEquation=T.AddEquation;material.blendSrc=T.SrcAlphaFactor;material.blendDst=T.OneMinusSrcAlphaFactor;
+ material.blendSrcAlpha=T.OneFactor;material.blendDstAlpha=T.OneMinusSrcAlphaFactor;
  }
- return false;
+ material.customProgramCacheKey=()=>key+'-camera-road-window-v10-'+floor;material.needsUpdate=true;return true;
 }
-export function fadeStep(value,target,dt){return target+(value-target)*Math.exp(-dt/(target>value?.115:.22));}
-export function bridgeMask(point,center,playerY,radius=6.2){
- const d=Math.hypot(point.x-center.x,point.z-center.z);const smooth=(a,b,x)=>{let t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
- return (1-smooth(radius*.65,radius,d))*smooth(playerY+1.1,playerY+1.8,point.y);
-}
-// Persistent mesh partitions. Only the triangles within the fade area are
-// drawn in the transparent pass, so all other deck/road pieces retain their
-// normal opaque depth and sorting. No stipple, no screen noise.
-function geometryView(source,indices){
- const g=new T.BufferGeometry();
- for(const [name,a] of Object.entries(source.attributes))g.setAttribute(name,a);
- g.setIndex(indices);g.boundingBox=source.boundingBox;g.boundingSphere=source.boundingSphere;
- return g;
-}
-function partition(o,ghostMat){
- const original=o.geometry;
- if(!original.index||Array.isArray(o.material))return null;
- original.computeBoundingBox();original.computeBoundingSphere();o.updateMatrixWorld(true);
- const p=original.attributes.position,idx=original.index.array,Type=idx.constructor,groups=new Map(),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
- for(let i=0;i<idx.length;i+=3){
-  a.fromBufferAttribute(p,idx[i]).applyMatrix4(o.matrixWorld);b.fromBufferAttribute(p,idx[i+1]).applyMatrix4(o.matrixWorld);c.fromBufferAttribute(p,idx[i+2]).applyMatrix4(o.matrixWorld);
-  const midX=(a.x+b.x+c.x)/3,midY=(a.y+b.y+c.y)/3,midZ=(a.z+b.z+c.z)/3;
-  const key=[Math.floor(midX/3),Math.floor(midY/2),Math.floor(midZ/3)].join(':');
-  let group=groups.get(key);if(!group)groups.set(key,group={key,indices:[],minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity,maxY:-Infinity,minY:Infinity});
-  group.indices.push(idx[i],idx[i+1],idx[i+2]);for(const v of [a,b,c]){group.minX=Math.min(group.minX,v.x);group.maxX=Math.max(group.maxX,v.x);group.minZ=Math.min(group.minZ,v.z);group.maxZ=Math.max(group.maxZ,v.z);group.maxY=Math.max(group.maxY,v.y);group.minY=Math.min(group.minY,v.y);}
+export function createBridgeVisibility(root,track){
+ const pts=stops.map(()=>new T.Vector3()),anchors=stops.map(()=>new T.Vector4()),segs=stops.slice(1).map(()=>new T.Vector4()),deltas=stops.slice(1).map(()=>new T.Vector4()),atk=new T.Vector4(),btk=new T.Vector4(),at=new T.Vector3(),lastEye=new T.Vector3(Infinity,0,0);
+ const uniforms={dmBridgeSeg:{value:segs},dmBridgeDelta:{value:deltas},dmBridgeInv:{value:new T.Vector3()},dmBridgeLower:{value:0},dmBridgeOpen:{value:0},dmBridgeWidth:{value:track.width*.56+1.02},dmBridgeLimits:{value:new T.Vector4()},dmBridgeProgress:{value:new T.Vector2(0,track.length)},dmBridgePhase:{value:new T.Vector3(1,0,Math.cos(23/track.length*2*Math.PI))}};
+ const grid=survey(root,track),s={fade:0,blocked:false,tests:0,hit:null,reason:'none',protectedMetres:25.5};
+ let count=0,elapsed=.20,hold=0,previous=-1,blending=false;const blended=[];
+ root.traverseVisible(o=>{if(!o.isMesh||!o.geometry?.attributes?.position)return;
+ // Water particles/lens effects and skies are never bridge occluders.
+ if(/ocean|waterfall|shoreline.froth|river.flow|plunge.pool|mist|spray|smoke|rain.ribbon|snowflake|sky.dome/i.test(o.name))return;
+ const car=/^(high|far|medium|distant) (body|front-|rear-)/.test(o.name);
+ for(const m of Array.isArray(o.material)?o.material:[o.material]){if(install(m,car,uniforms)){count++;if(!m.transparent && m.blending===T.NormalBlending)blended.push(m);}}
+ });
+ function update(camera,player,dt,enabled=true){
+ const progress=nearestIndex(track,player),a=track.samples[Math.floor(progress)],b=track.samples[(Math.floor(progress)+1)%track.n],heading=(Number.isFinite(player.yaw)&&(b.x-a.x)*Math.sin(player.yaw)+(b.z-a.z)*Math.cos(player.yaw)<-.05)?-1:1;
+ const pPerMetre=track.n/track.length;
+ for(let i=0;i<4;i++)poseAt(track,progress+stops[i]*pPerMetre*heading,pts[i]);
+ // Cover a player on the outside edge too, without transplanting the lower
+ // road onto a straight line or losing its elevation through a banked turn.
+ pts[1].x=player.x;pts[1].z=player.z;pts[1].y=Math.max(pts[1].y,player.y+.58);
+ const eye=camera.position;
+ elapsed+=dt;hold=Math.max(0,hold-dt);
+ const inspected=enabled&&(elapsed>=.07||lastEye.distanceToSquared(eye)>2.4||previous<0||Math.min(Math.abs(progress-previous),track.n-Math.abs(progress-previous))>6);
+ if(inspected){s.tests++;previous=progress;lastEye.copy(eye);elapsed=0;let found=0;
+ const nearCross=Boolean(grid.remote[Math.floor(progress)]);
+ for(let i=0;i<4&&!found;i++){const q=pts[i],local=mod(Math.floor(progress+stops[i]*pPerMetre*heading),track.n),r=track.samples[local];
+ for(const factor of offsets){const off=factor*track.width,x=q.x+(r.nx||0)*off,z=q.z+(r.nz||0)*off;
+ const code=grid.ray(eye,x,q.y,z,progress,nearCross);if(code){found=code;s.hit=[x,q.y,z];break;}}}
+ if(found){hold=.17;s.reason=found===1?'upper road':'foreground terrain/structure';}
  }
- const chunks=[...groups.values()];for(const g of chunks)g.indices=new Type(g.indices);
- const baseIndex=new T.BufferAttribute(new Type(idx.length),1).setUsage(T.DynamicDrawUsage),fadeIndex=new T.BufferAttribute(new Type(idx.length),1).setUsage(T.DynamicDrawUsage);
- const base=geometryView(original,baseIndex),faded=geometryView(original,fadeIndex);
- const proxy=new T.Mesh(original,o.material);proxy.matrixWorld.copy(o.matrixWorld);proxy.matrixAutoUpdate=false;
- const overlay=new T.Mesh(faded,ghostMat);overlay.name='Underpass translucent '+o.name;overlay.visible=false;overlay.castShadow=false;overlay.receiveShadow=true;overlay.frustumCulled=o.frustumCulled;
- const name=o.material.name;overlay.renderOrder=/graphite/.test(name)?21:/Curb/.test(name)?20:/asphalt/.test(name)?19:18;
- o.add(overlay);let signature='';
- function select(center,playerY,radius,active){
-  if(!active){if(signature){o.geometry=original;overlay.visible=false;signature='';}return;}
-  const selected=new Set(),rr=(radius+1.0)**2;
-  for(const group of chunks){
-   // Do not partition the road being driven on. Include all higher
-   // triangles capable of shading the continuous spatial fade.
-   if(group.maxY<playerY+1.10)continue;
-   const x=Math.max(group.minX,Math.min(group.maxX,center.x)),z=Math.max(group.minZ,Math.min(group.maxZ,center.z));
-   if((x-center.x)**2+(z-center.z)**2<=rr)selected.add(group.key);
+ if(!enabled)hold=0;
+ s.blocked=hold>0;s.fade=fadeStep(s.fade,s.blocked?1:0,dt);if(!s.blocked&&s.fade<.003){s.fade=0;s.reason='none';}
+ uniforms.dmBridgeOpen.value=s.fade;const active=s.fade>0;if(active!==blending){blending=active;for(const m of blended)m.blending=active?T.CustomBlending:T.NormalBlending;}if(!active)return;
+ uniforms.dmBridgeProgress.value.x=progress/pPerMetre;const ph=progress/track.n*(Math.PI*2);uniforms.dmBridgePhase.value.x=Math.cos(ph);uniforms.dmBridgePhase.value.y=Math.sin(ph);
+ uniforms.dmBridgeLower.value=player.y;
+ let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;const half=uniforms.dmBridgeWidth.value;
+ for(let i=0;i<4;i++){const w=pts[i];at.copy(w).applyMatrix4(camera.matrixWorldInverse);anchors[i].set(at.x,at.y,-at.z,w.y-.58);}
+ for(let j=0;j<3;j++){
+  const aa=atk.copy(anchors[j]),bb=btk.copy(anchors[j+1]),inv=uniforms.dmBridgeInv.value,near=.25;
+  if(aa.z<near && bb.z<near){inv.setComponent(j,-1);continue;}
+  if(aa.z<near)aa.lerp(bb,(near-aa.z)/(bb.z-aa.z));
+  if(bb.z<near)bb.lerp(aa,(near-bb.z)/(aa.z-bb.z));
+  for(let k=0;k<2;k++){const a=k===0?aa:bb;
+   const z=1/a.z;a.set(a.x*z,a.y*z,z,a.w*z);
+   minX=Math.min(minX,a.x-half*z);maxX=Math.max(maxX,a.x+half*z);minY=Math.min(minY,a.y-half*z);maxY=Math.max(maxY,a.y+half*z);
   }
-  const key=[...selected].join('|');if(key===signature)return;signature=key;
-  if(!selected.size){o.geometry=original;overlay.visible=false;return;}
-  let bn=0,fn=0;for(const group of chunks){if(selected.has(group.key)){fadeIndex.array.set(group.indices,fn);fn+=group.indices.length;}else{baseIndex.array.set(group.indices,bn);bn+=group.indices.length;}}
-  base.setDrawRange(0,bn);faded.setDrawRange(0,fn);baseIndex.needsUpdate=true;fadeIndex.needsUpdate=true;o.geometry=base;overlay.visible=fn>0;
+  segs[j].copy(aa);const d=deltas[j].copy(bb).sub(aa);
+  inv.setComponent(j,1/Math.max(1e-9,d.x*d.x+d.y*d.y));
  }
- return {proxy,overlay,select};
-}
-export function createBridgeVisibility(course,track){
- const uniforms={bridgeFade:{value:0},bridgeCenter:{value:new T.Vector3()},bridgePlayerY:{value:0},bridgeRadius:{value:6.2}};
- const originals=[],pieces=[],materials=new Map(),ray=new T.Raycaster(),direction=new T.Vector3(),target=new T.Vector3(),hit=new T.Vector3(),centerGoal=new T.Vector3();
- const state={fade:0,blocked:false,tests:0,hit:null};let elapsed=1,hold=0,initialized=false;
- course.updateMatrixWorld(true);
- course.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.visible&&!Array.isArray(o.material)&&structural.test(o.material.name)&&o.geometry.index)originals.push(o);});
- function fadeMaterial(m){
-  if(materials.has(m))return materials.get(m);
-  const previous=m.onBeforeCompile,key=m.customProgramCacheKey(),ghost=m.clone();ghost.userData={...m.userData};ghost.name=m.name+' translucent bridge';ghost.transparent=true;ghost.depthWrite=false;ghost.opacity=1;
-  ghost.onBeforeCompile=shader=>{
-   previous.call(ghost,shader);Object.assign(shader.uniforms,uniforms);
-   shader.vertexShader='varying vec3 bridgeWorld;\n'+shader.vertexShader;
-   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-    bridgeWorld=(modelMatrix*vec4(transformed,1.0)).xyz;
-   `);
-   shader.fragmentShader='varying vec3 bridgeWorld; uniform float bridgeFade; uniform vec3 bridgeCenter; uniform float bridgePlayerY; uniform float bridgeRadius;\n'+shader.fragmentShader;
-   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-    float bridgeRegion=bridgeFade*(1.0-smoothstep(bridgeRadius*.65,bridgeRadius,length(bridgeWorld.xz-bridgeCenter.xz)))*smoothstep(bridgePlayerY+1.1,bridgePlayerY+1.8,bridgeWorld.y);
-    #include <opaque_fragment>
-    gl_FragColor.a*=1.0-.84*bridgeRegion;
-   `);
-  };
-  ghost.customProgramCacheKey=()=>key+'-local-bridge-alpha-v2';ghost.needsUpdate=true;materials.set(m,ghost);return ghost;
+ uniforms.dmBridgeLimits.value.set(minX,minY,maxX,maxY);
  }
- for(const o of originals){const part=partition(o,fadeMaterial(o.material));if(part)pieces.push({...part,isDeck:deck.test(o.material.name)});}
- const candidates=pieces.filter(p=>p.isDeck).map(p=>p.proxy);
- function inspect(camera,player){
-  target.set(player.x,player.y+.76,player.z);
-  if(!bridgeCandidate(track,camera.position,target,player.y))return false;
-  direction.copy(target).sub(camera.position);const d=direction.length();
-  if(d<.25)return false;ray.set(camera.position,direction.normalize());ray.near=.10;ray.far=d-.12;
-  state.tests++;const obstruction=ray.intersectObjects(candidates,false).find(h=>h.point.y>player.y+1.15);
-  if(!obstruction)return false;hit.copy(obstruction.point);return true;
- }
- function update(camera,player,dt){
-  uniforms.bridgePlayerY.value=player.y;elapsed+=dt;hold=Math.max(0,hold-dt);
-  if(elapsed>.09){elapsed=0;if(inspect(camera,player)){hold=.16;centerGoal.copy(hit);state.hit=hit.toArray();if(!initialized||state.fade<.03){uniforms.bridgeCenter.value.copy(hit);initialized=true;}}}
-  state.blocked=hold>0;state.fade=fadeStep(state.fade,state.blocked?1:0,dt);
-  if(state.fade<.003&&!state.blocked)state.fade=0;
-  uniforms.bridgeFade.value=state.fade;
-  uniforms.bridgeCenter.value.lerp(centerGoal,1-Math.exp(-dt*16));
-  for(const part of pieces)part.select(uniforms.bridgeCenter.value,player.y,uniforms.bridgeRadius.value,state.fade>.003);
- }
- return {update,state,get opacity(){return state.fade},overlayCount:pieces.length};
+ return {update,state:s,get opacity(){return s.fade},overlayCount:0,get materialCount(){return count}};
 }

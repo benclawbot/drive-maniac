@@ -1,0 +1,54 @@
+{
+  "rain": {
+    "output": [
+      1920,
+      1080
+    ],
+    "buffer": [
+      1440,
+      810
+    ],
+    "carWorldAndYaw": [
+      20.390501653552416,
+      8.479707504480919,
+      26.756224337317505,
+      -0.8807401589412739
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "v9": {
+      "tris": 673539,
+      "draws": 83
+    },
+    "v10": {
+      "tris": 673539,
+      "draws": 83
+    },
+    "errors": []
+  },
+  "snow": {
+    "output": [
+      900,
+      600
+    ],
+    "buffer": [
+      675,
+      450
+    ],
+    "carWorldAndYaw": [
+      36.467948657170076,
+      14.288559430494978,
+      2.857633256888787,
+      -2.720610533724662
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "v9": {
+      "tris": 732303,
+      "draws": 96
+    },
+    "v10": {
+      "tris": 732303,
+      "draws": 96
+    },
+    "errors": []
+  }
+}

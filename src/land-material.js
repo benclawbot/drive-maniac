@@ -18,16 +18,50 @@ export function naturalMaterial(m,textures,terrain){
  naturalWorld=(modelMatrix*nw).xyz;terrainNormal=normalize(mat3(modelMatrix)*normal);`);
   s.fragmentShader='varying vec3 naturalWorld; varying vec3 terrainNormal; uniform sampler2D rockTex; uniform sampler2D grassTex; uniform sampler2D sandTex;\n'+s.fragmentShader;
   s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- vec3 wn=${terrain?'normalize(terrainNormal)':'normalize(cross(dFdx(naturalWorld),dFdy(naturalWorld)))'};
+ vec3 faceN=normalize(cross(dFdx(naturalWorld),dFdy(naturalWorld)));
+ if(faceN.y<0.)faceN=-faceN;
+ vec3 smoothN=${terrain?'normalize(terrainNormal)':'faceN'};
+ vec3 wn=normalize(mix(smoothN,faceN,${terrain?'.35':'1.'}));
+ // Slope on the actual rendered geometric surface prevents turf projected on vertical
+ // wedges even where one endpoint has an upward-facing interpolated vertex normal.
+ float slopeUp=min(smoothN.y+.045,faceN.y+.07);
  vec3 tw=pow(abs(wn),vec3(4.0));tw/=max(.001,tw.x+tw.y+tw.z);
- vec3 rp=naturalWorld*.51+vec3(sin(naturalWorld.z*.37)*.11,sin(naturalWorld.x*.41)*.11,cos(naturalWorld.y*.39)*.11);
+ vec3 wp=naturalWorld;
+ float outcrop=.5+.5*sin(wp.x*.181+wp.z*.13+sin(wp.x*.36-wp.z*.07));
+ vec3 rp=wp*vec3(.38,.49,.39)+vec3(sin(wp.z*.37)*.15,wp.x*.031+wp.z*.014+sin(wp.x*.17)*.15,cos(wp.y*.39)*.11);
  vec3 stone=texture2D(rockTex,rp.zy).rgb*tw.x+texture2D(rockTex,rp.xz).rgb*tw.y+texture2D(rockTex,rp.xy).rgb*tw.z;
- vec3 meadow=texture2D(grassTex,naturalWorld.xz*.72).rgb;
- float slope=smoothstep(.25,.74,wn.y);
- float macro=.86+.14*sin(naturalWorld.x*.6+sin(naturalWorld.z*.51))*sin(naturalWorld.z*.37);
- float wet=1.0-smoothstep(.08,.84,naturalWorld.y);
- vec3 moss=mix(stone,meadow*1.05,slope*.72*macro);
- ${terrain?`vec3 sand=texture2D(sandTex,naturalWorld.xz*.83).rgb;float beach=1.0-smoothstep(.38,1.9,naturalWorld.y);float ao=clamp(length(diffuseColor.rgb)*2.15,.44,1.0);float mossPatch=smoothstep(.1,.45,macro-.7)*smoothstep(.12,.52,wn.y)*.35;vec3 ground=mix(stone*.76,meadow*1.55+vec3(.022,.035,.007),clamp(slope+mossPatch,0.0,1.0));diffuseColor.rgb=mix(ground,sand*.86,beach)*macro*ao*mix(1.0,.58,wet);`:`diffuseColor.rgb=moss*.63*macro*mix(1.0,.53,wet);`}
+ // The tiny blades are baked once into a mipmapped original tile. The second rotated
+ // sample works at meadow-patch scale; no per-pixel noise loops or postprocess grain.
+ vec2 meadowUV=wp.xz*.63+vec2(sin(wp.z*.42)*.12,cos(wp.x*.33)*.11);
+ vec3 turf=texture2D(grassTex,meadowUV).rgb;
+ vec2 largeUV=mat2(.85,-.53,.53,.85)*wp.xz*.115+vec2(.17,.41);
+ vec3 broad=texture2D(grassTex,largeUV).rgb;
+ float swale=clamp(dot(broad,vec3(.35,2.35,.11)),.08,.84);
+ // Moss lives in rock recesses on moderately steep faces, not projected vertical blades.
+ float moss=smoothstep(.48,.89,slopeUp)*(.17+.29*swale)*outcrop;
+ float lithicMoss=smoothstep(.20,.72,slopeUp)*smoothstep(.60,.81,outcrop)*.28;
+ vec3 meadow=turf*mix(vec3(.87,1.03,.80),vec3(1.32,1.07,.71),swale);
+ float wet=1.0-smoothstep(.10,.97,wp.y);
+ float slope=smoothstep(.54,.87,slopeUp+(.5-swale)*.07);
+ float macro=.84+.12*outcrop+.15*swale;
+ // Non-periodic levels: bedding follows a tilted geological datum shared across crags
+ // and terrain. Break up each fissure with exposure/lichen instead of drawing stacked rings.
+ float faults=.44*sin(wp.x*.27-wp.z*.17)+.20*sin(wp.z*.66+wp.x*.25);
+ float hbed=wp.y*.83+wp.x*.12+wp.z*.063+faults;
+ float angle=hbed*6.283185+1.5*sin(hbed*2.14);
+ float fissure=(1.0-smoothstep(.032,.18+fwidth(angle)*.58,abs(sin(angle))))*(.45+.55*outcrop);
+ float ledge=(.5+.5*cos(angle-.3));
+ float exposed=(1.0-smoothstep(.49,.85,slopeUp));
+ vec3 slate=stone*mix(vec3(.88,.93,.97),vec3(1.04,.96,.82),outcrop);
+ slate*=1.+exposed*(.24*(ledge-.42)-.42*fissure);
+ slate+=exposed*ledge*ledge*.010*vec3(1.0,.93,.84);
+ ${terrain?`vec3 sand=texture2D(sandTex,wp.xz*.79).rgb;
+ float beach=1.0-smoothstep(.46+swale*.44,1.85+swale*.52,wp.y);
+ float ao=clamp(length(diffuseColor.rgb)*2.25,.47,1.0);
+ vec3 lichen=slate*vec3(.72,1.01,.56);
+ vec3 fernDust=mix(mix(slate*.85,lichen,lithicMoss),meadow*1.25+vec3(.005,.009,.002),moss);
+ vec3 ground=mix(fernDust,meadow*1.45+vec3(.005,.009,.002),slope);
+ diffuseColor.rgb=mix(ground,sand*.88,beach)*macro*ao*mix(1.0,.60,wet);`:`diffuseColor.rgb=mix(mix(slate*.74,slate*vec3(.67,.92,.48),lithicMoss),meadow*1.00,moss*.85)*macro*mix(1.0,.49,wet);`}
  float surfaceHeight=dot(diffuseColor.rgb,vec3(.299,.587,.114));
  `);
   s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
@@ -36,9 +70,9 @@ export function naturalMaterial(m,textures,terrain){
  vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
  vec3 r1=cross(dy,normal),r2=cross(normal,dx);float det=dot(dx,r1);
  vec3 grad=sign(det)*(dFdx(surfaceHeight)*r1+dFdy(surfaceHeight)*r2);
- normal=normalize(abs(det)*normal-grad*.085);`);
+ normal=normalize(max(abs(det),.00000001)*normal-grad*mix(.075,.16,1.0-slope));`);
  };
- m.customProgramCacheKey=()=>terrain?'terrain-triplanar-ao-v1':'stone-triplanar-moss-v1';m.needsUpdate=true;
+ m.customProgramCacheKey=()=>terrain?'terrain-meadow-bed-actual-slope-v10':'stone-lichen-split-actual-slope-v10';m.needsUpdate=true;
 }
 export function replaceRockGeometry(props,variants){
  const proto=[];variants.traverse(o=>{if(o.isMesh)proto.push(o.geometry);});const remap=new Map();

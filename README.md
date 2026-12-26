@@ -2,11 +2,11 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V9**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V10**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
-![Current gameplay on landscape mobile](docs/camera-follow-qa/Drive-Maniac-V9-camera-landscape.png)
+![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
-A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V9 is a public hardware-testing release with 72 passing automated tests.
+A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V10 is a public hardware-testing release with 96 passing automated tests.
 
 - Fixed-step race simulation, real forward/backward lap accounting, grade-separated projection, AI rivals, drift, collisions, launches and landings.
 - Authentic provided GT3 source shape at close range; independent wheel pivots and distance-only LOD.
@@ -86,3 +86,15 @@ A curb brush now keeps the along-road component of velocity, redirects outward m
 - Camera perspective and user zoom remain adjustable in both orientations. The 2D compatibility view also follows the player.
 - 72 automated tests pass, including a 1,440-pose 3D projection/centering sweep, fixed-step pose interpolation, shortest-angle orbit, recovery and frame-rate invariance at 30/60/90/120 FPS.
 - Actual mobile-emulated WebGL integration: 111 rendered frames, 29 moving frames, peak 41.3 km/h, centered target error below 2e-15 normalized screen coordinates, smooth orbit lag during the touch gesture, zero page errors; rotated portrait → landscape → portrait in the same running race. Software-renderer FPS is not a physical-device measurement.
+
+## V10: reference-led miniature track refinement
+- Corrected underpass occlusion at the camera level. A branch-locked, smoothly opening window follows the actual lower racing line for 8 m behind and 17.5 m ahead, with full-width road visibility. It cuts away obstructing upper asphalt, cliff/terrain, piers, barriers and upper cars in the sightline, without relocating geometry or changing collision/physics. Upper roadway restores when the view is clear.
+- Redesigned asphalt with a unique cyclic, track-space field derived from curvature, grade and banking for worn tire paths, road repairs, drainage, edge details, snow compaction and local puddles. Retains scan-based aggregate/normal/roughness maps, including the real jump surface.
+- Improved grass, layered rock silhouettes, matte-rubber segmented tire stacks, curb joints and weather-aware dense autumn foliage with original textures, Blender-generated assets and GPU-instanced detail.
+- Rain and snow modify the scenery and road, in addition to existing grip. Rain has cool overcast lighting, fine streaks, transparent wheel-root spray and tracks; snow coats exposed terrain, rocks, foliage, curbs and tire barriers with rutted tire paths and powder. Original GT3 meshes retained with clearcoat, subtle weather-dependent lower-body wear, lens detail and road-aligned contact shadows.
+- The waterfall uses a baked, original tileable flowing texture and independent moving water normals, organic shoreline foam, spray and mist sprites. No ray tracing, SSR or volumetric effects.
+- Manual terminal speed is now 105.1 km/h on a flat straight (29.2 m/s); full-pad travel continues to command throttle without automatic corner braking.
+- 96 automated tests passed at final integration, including fixed-step races, orientation, centered camera, actual grade-separated geometry, weather and rendering-material checks. Matching real-time captures are under `docs/bridge-v10`, `docs/scenery-v10`, `docs/road-v10` and `docs/weather-v10`. Software-rendered GPU statistics are diagnostic only, not a claim of physical device FPS.
+- Independent integrated underpass QA retained 99.95% red-car and 98.57% lower-lane probe contrast in the primary formerly invisible landscape view (V9: 0% both). A second view and portrait also restored visibility; upper-deck and exit controls reported zero cutaway. The final cliff refinement removed vertical grass stretching at the same camera without a geometry or draw-count change. See `docs/qa-v10` and `docs/scenery-v10/cliff-before-after.webp`.
+- A genuine mobile-emulated five-car rain race loaded in 3D and reached 48.3 km/h with throttle 1 / brake 0, the red car centered to floating-point precision. Mid-race landscape-to-portrait rotation retained game time and released the touch pointer safely. Physical phone frame rate remains a hardware testing task.
+- At the independently sampled five-car wet desktop fixture, 1920×1080 output at 75% render scale (1440×810 framebuffer) submitted 976,388 triangles / 149 draws, versus 986,986 / 136 in V9. These are matched software-WebGL render-budget counters, not a measured real GPU 60 FPS guarantee. Underpass primary 604,081 triangles / 116 draws.

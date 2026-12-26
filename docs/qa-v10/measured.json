@@ -1,0 +1,1320 @@
+{
+ "v9": {
+  "desktop-1080": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    1440,
+    810
+   ],
+   "mode": "3d",
+   "touch": false,
+   "pose": [
+    -1.7399,
+    18.97299,
+    2.47116,
+    2.510704123816246
+   ],
+   "camera": [
+    -10.73534523239503,
+    37.05268371299795,
+    13.985749647873735
+   ],
+   "bridge": {
+    "fade": 0,
+    "blocked": false,
+    "tests": 0,
+    "hit": null,
+    "overlayCount": 31
+   },
+   "visibleCars": 5,
+   "occlusion": null,
+   "triangles": 986986,
+   "draws": 136,
+   "fixture": {
+    "sample": 993,
+    "yaw": 5.62,
+    "elev": 0.87,
+    "zoom": 1.03,
+    "weather": "rain",
+    "racers": 5
+   },
+   "css": [
+    1920,
+    1080
+   ],
+   "completedStaticRenderMs": [
+    5847.4,
+    6627.7,
+    5970.7
+   ],
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "dry-corner": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    675,
+    421
+   ],
+   "mode": "3d",
+   "touch": false,
+   "pose": [
+    32.49559,
+    13.62459,
+    -0.80293,
+    -2.1879147610166543
+   ],
+   "camera": [
+    45.242069971982616,
+    41.96876825403777,
+    13.156796300086116
+   ],
+   "bridge": {
+    "fade": 0,
+    "blocked": false,
+    "tests": 0,
+    "hit": null,
+    "overlayCount": 31
+   },
+   "visibleCars": 1,
+   "occlusion": null,
+   "triangles": 632737,
+   "draws": 116,
+   "fixture": {
+    "sample": 323,
+    "yaw": 0.74,
+    "elev": 0.97,
+    "zoom": 1.52,
+    "weather": "sun",
+    "racers": 5
+   },
+   "css": [
+    900,
+    562
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "exit-control": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    633,
+    294
+   ],
+   "mode": "3d",
+   "touch": true,
+   "pose": [
+    -16.60249,
+    8.27115,
+    -18.41701,
+    -2.257583040856628
+   ],
+   "camera": [
+    -12.687252774901122,
+    27.14467579007355,
+    -12.815162008172628
+   ],
+   "bridge": {
+    "fade": 0,
+    "blocked": false,
+    "tests": 32,
+    "hit": [
+     0.10004177484179189,
+     19.051679173528743,
+     2.3740466974095282
+    ],
+    "overlayCount": 31
+   },
+   "visibleCars": 1,
+   "occlusion": null,
+   "triangles": 545131,
+   "draws": 87,
+   "fixture": {
+    "sample": 580,
+    "yaw": 0.61,
+    "elev": 1.21,
+    "zoom": 0.88,
+    "weather": "sun",
+    "racers": 1
+   },
+   "css": [
+    845,
+    392
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "snow-corner": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    675,
+    421
+   ],
+   "mode": "3d",
+   "touch": false,
+   "pose": [
+    32.49559,
+    13.62459,
+    -0.80293,
+    -2.1879147610166543
+   ],
+   "camera": [
+    45.242069971982616,
+    41.96876825403777,
+    13.156796300086116
+   ],
+   "bridge": {
+    "fade": 0,
+    "blocked": false,
+    "tests": 0,
+    "hit": null,
+    "overlayCount": 31
+   },
+   "visibleCars": 1,
+   "occlusion": null,
+   "triangles": 632737,
+   "draws": 117,
+   "fixture": {
+    "sample": 323,
+    "yaw": 0.74,
+    "elev": 0.97,
+    "zoom": 1.52,
+    "weather": "snow",
+    "racers": 5
+   },
+   "css": [
+    900,
+    562
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "under-cliff": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    633,
+    294
+   ],
+   "mode": "3d",
+   "touch": true,
+   "pose": [
+    -0.66484,
+    7.0353,
+    0.97394,
+    -2.832532145658614
+   ],
+   "camera": [
+    17.767239552331123,
+    17.278847427837533,
+    9.5689601605635
+   ],
+   "bridge": {
+    "fade": 0,
+    "blocked": false,
+    "tests": 0,
+    "hit": null,
+    "overlayCount": 31
+   },
+   "visibleCars": 1,
+   "occlusion": {
+    "car": {
+     "potentialPixels": 949,
+     "contrastRetained": 0,
+     "overHalfContrast": 0
+    },
+    "lowerRoad": {
+     "potentialPixels": 412,
+     "contrastRetained": 0,
+     "overHalfContrast": 0
+    },
+    "note": "Conditional on these visible-in-isolation points; true geometrical coverage can include occlusion by the player car."
+   },
+   "triangles": 607163,
+   "draws": 109,
+   "fixture": {
+    "sample": 521,
+    "yaw": 1.134464,
+    "elev": 0.436332,
+    "zoom": 1.02,
+    "weather": "sun",
+    "racers": 1
+   },
+   "css": [
+    845,
+    392
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "under-landscape": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    648,
+    309
+   ],
+   "mode": "3d",
+   "touch": true,
+   "pose": [
+    -0.66484,
+    7.0353,
+    0.97394,
+    -2.832532145658614
+   ],
+   "camera": [
+    6.167673817460838,
+    18.855928009600746,
+    13.480772651292739
+   ],
+   "bridge": {
+    "fade": 0,
+    "blocked": false,
+    "tests": 0,
+    "hit": null,
+    "overlayCount": 31
+   },
+   "visibleCars": 1,
+   "occlusion": {
+    "car": {
+     "potentialPixels": 1526,
+     "contrastRetained": 0.9996,
+     "overHalfContrast": 1
+    },
+    "lowerRoad": {
+     "potentialPixels": 778,
+     "contrastRetained": 0.981,
+     "overHalfContrast": 0.9846
+    },
+    "note": "Conditional on these visible-in-isolation points; true geometrical coverage can include occlusion by the player car."
+   },
+   "fixture": {
+    "qa": "follow",
+    "sample": 521,
+    "yaw": 0.5,
+    "elev": 0.66,
+    "zoom": 0.82,
+    "weather": "sun",
+    "racers": 1,
+    "frames": 28
+   },
+   "css": [
+    864,
+    412
+   ],
+   "warmupFrames": 9,
+   "measuredFrames": 19,
+   "frameMsP50": 16.7,
+   "frameMsP95": 3183.2,
+   "p50FPS": 59.88,
+   "triRange": [
+    568971,
+    568971
+   ],
+   "drawRange": [
+    92,
+    92
+   ],
+   "jsErrors": [],
+   "rawFrameMs": [
+    1,
+    16.62,
+    16.6,
+    16.7,
+    16.7,
+    16.7,
+    16.6,
+    16.7,
+    16.7,
+    16.6,
+    16.6,
+    16.7,
+    16.7,
+    16.6,
+    16.7,
+    16.7,
+    16.7,
+    16.7,
+    16.6,
+    16.7,
+    16.6,
+    16.7,
+    3016.6,
+    283.3,
+    683.2,
+    333.4,
+    3183.2,
+    1183.3
+   ]
+  },
+  "under-pier": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    633,
+    294
+   ],
+   "mode": "3d",
+   "touch": true,
+   "pose": [
+    0.09764,
+    6.98233,
+    4.77299,
+    -3.023111467126205
+   ],
+   "camera": [
+    16.541418370696427,
+    22.38481593830482,
+    -23.70847763157338
+   ],
+   "bridge": {
+    "fade": 0.9999992383860881,
+    "blocked": true,
+    "tests": 16,
+    "hit": [
+     14.974242965424018,
+     20.98931282963658,
+     -20.994049440434146
+    ],
+    "overlayCount": 31
+   },
+   "visibleCars": 1,
+   "occlusion": {
+    "car": {
+     "potentialPixels": 380,
+     "contrastRetained": 0,
+     "overHalfContrast": 0
+    },
+    "lowerRoad": {
+     "potentialPixels": 219,
+     "contrastRetained": 0,
+     "overHalfContrast": 0
+    },
+    "note": "Conditional on these visible-in-isolation points; true geometrical coverage can include occlusion by the player car."
+   },
+   "triangles": 607015,
+   "draws": 204,
+   "fixture": {
+    "sample": 512,
+    "yaw": 2.617994,
+    "elev": 0.418879,
+    "zoom": 1.63636,
+    "weather": "sun",
+    "racers": 1
+   },
+   "css": [
+    845,
+    392
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "under-portrait": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    309,
+    648
+   ],
+   "mode": "3d",
+   "touch": true,
+   "pose": [
+    -0.66484,
+    7.0353,
+    0.97394,
+    -2.832532145658614
+   ],
+   "camera": [
+    16.58252908830664,
+    29.49930682979498,
+    -3.9707487732128843
+   ],
+   "bridge": {
+    "fade": 0.9999305416043719,
+    "blocked": true,
+    "tests": 11,
+    "hit": [
+     9.114921304582936,
+     20.102104884945646,
+     -1.829842749698253
+    ],
+    "overlayCount": 31
+   },
+   "visibleCars": 1,
+   "occlusion": {
+    "car": {
+     "potentialPixels": 3876,
+     "contrastRetained": 0.4765,
+     "overHalfContrast": 0.249
+    },
+    "lowerRoad": {
+     "potentialPixels": 1278,
+     "contrastRetained": 0.6527,
+     "overHalfContrast": 0.7707
+    },
+    "note": "Conditional on these visible-in-isolation points; true geometrical coverage can include occlusion by the player car."
+   },
+   "fixture": {
+    "qa": "follow",
+    "sample": 521,
+    "yaw": 1.85,
+    "elev": 0.88,
+    "zoom": 1.28,
+    "weather": "sun",
+    "racers": 1,
+    "frames": 28
+   },
+   "css": [
+    412,
+    864
+   ],
+   "warmupFrames": 9,
+   "measuredFrames": 19,
+   "frameMsP50": 16.7,
+   "frameMsP95": 3183.2,
+   "p50FPS": 59.88,
+   "triRange": [
+    546716,
+    546716
+   ],
+   "drawRange": [
+    121,
+    121
+   ],
+   "jsErrors": [],
+   "rawFrameMs": [
+    1,
+    516.52,
+    16.7,
+    50,
+    16.7,
+    16.7,
+    33.3,
+    16.6,
+    16.7,
+    16.7,
+    33.3,
+    16.6,
+    16.7,
+    16.7,
+    16.6,
+    33.4,
+    16.7,
+    16.6,
+    16.7,
+    16.7,
+    33.3,
+    16.7,
+    983.2,
+    416.7,
+    400,
+    1849.9,
+    3183.2,
+    66.7
+   ]
+  },
+  "under-steep": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    648,
+    309
+   ],
+   "mode": "3d",
+   "touch": true,
+   "pose": [
+    -0.66484,
+    7.0353,
+    0.97394,
+    -2.832532145658614
+   ],
+   "camera": [
+    1.3333331047730552,
+    37.201405442014185,
+    4.631571334143127
+   ],
+   "bridge": {
+    "fade": 0.9999999999994199,
+    "blocked": true,
+    "tests": 32,
+    "hit": [
+     0.10004177484179189,
+     19.051679173528743,
+     2.3740466974095282
+    ],
+    "overlayCount": 31
+   },
+   "visibleCars": 1,
+   "occlusion": {
+    "car": {
+     "potentialPixels": 782,
+     "contrastRetained": 0.7041,
+     "overHalfContrast": 1
+    },
+    "lowerRoad": {
+     "potentialPixels": 456,
+     "contrastRetained": 0.5712,
+     "overHalfContrast": 0.8004
+    },
+    "note": "Conditional on these visible-in-isolation points; true geometrical coverage can include occlusion by the player car."
+   },
+   "triangles": 529517,
+   "draws": 154,
+   "fixture": {
+    "sample": 521,
+    "yaw": 0.5,
+    "elev": 1.43,
+    "zoom": 1.35,
+    "weather": "sun",
+    "racers": 1
+   },
+   "css": [
+    864,
+    412
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "upper-control": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    648,
+    309
+   ],
+   "mode": "3d",
+   "touch": true,
+   "pose": [
+    0.34389,
+    19.05073,
+    -0.27692,
+    2.4721340795373785
+   ],
+   "camera": [
+    -8.40706493763635,
+    33.594207724821665,
+    10.924710662042154
+   ],
+   "bridge": {
+    "fade": 0,
+    "blocked": false,
+    "tests": 32,
+    "hit": [
+     0.10004177484179189,
+     19.051679173528743,
+     2.3740466974095282
+    ],
+    "overlayCount": 31
+   },
+   "visibleCars": 1,
+   "occlusion": {
+    "car": {
+     "potentialPixels": 1356,
+     "contrastRetained": 0.9993,
+     "overHalfContrast": 1
+    },
+    "lowerRoad": {
+     "potentialPixels": 679,
+     "contrastRetained": 0.8872,
+     "overHalfContrast": 0.894
+    },
+    "note": "Conditional on these visible-in-isolation points; true geometrical coverage can include occlusion by the player car."
+   },
+   "triangles": 576443,
+   "draws": 131,
+   "fixture": {
+    "sample": 1,
+    "yaw": 5.62,
+    "elev": 0.77,
+    "zoom": 0.9,
+    "weather": "sun",
+    "racers": 1
+   },
+   "css": [
+    864,
+    412
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "wet-corner": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    675,
+    421
+   ],
+   "mode": "3d",
+   "touch": false,
+   "pose": [
+    32.49559,
+    13.62459,
+    -0.80293,
+    -2.1879147610166543
+   ],
+   "camera": [
+    45.242069971982616,
+    41.96876825403777,
+    13.156796300086116
+   ],
+   "bridge": {
+    "fade": 0,
+    "blocked": false,
+    "tests": 0,
+    "hit": null,
+    "overlayCount": 31
+   },
+   "visibleCars": 1,
+   "occlusion": null,
+   "triangles": 632737,
+   "draws": 117,
+   "fixture": {
+    "sample": 323,
+    "yaw": 0.74,
+    "elev": 0.97,
+    "zoom": 1.52,
+    "weather": "rain",
+    "racers": 5
+   },
+   "css": [
+    900,
+    562
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  }
+ },
+ "v10": {
+  "desktop-1080": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    1440,
+    810
+   ],
+   "mode": "3d",
+   "touch": false,
+   "pose": [
+    -1.7399,
+    18.97299,
+    2.47116,
+    2.510704123816246
+   ],
+   "camera": [
+    -10.73534523239503,
+    37.05268371299795,
+    13.985749647873735
+   ],
+   "bridge": {
+    "fade": 0,
+    "blocked": false,
+    "tests": 77,
+    "hit": null,
+    "reason": "none",
+    "protectedMetres": 25.5,
+    "overlayCount": 0
+   },
+   "visibleCars": 5,
+   "occlusion": null,
+   "triangles": 976388,
+   "draws": 149,
+   "fixture": {
+    "sample": 993,
+    "yaw": 5.62,
+    "elev": 0.87,
+    "zoom": 1.03,
+    "weather": "rain",
+    "racers": 5
+   },
+   "css": [
+    1920,
+    1080
+   ],
+   "completedStaticRenderMs": [
+    5848.8,
+    6211,
+    5874.3,
+    3996,
+    3599.9
+   ],
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "dry-corner": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    675,
+    421
+   ],
+   "mode": "3d",
+   "touch": false,
+   "pose": [
+    32.49559,
+    13.62459,
+    -0.80293,
+    -2.1879147610166543
+   ],
+   "camera": [
+    45.242069971982616,
+    41.96876825403777,
+    13.156796300086116
+   ],
+   "bridge": {
+    "fade": 0,
+    "blocked": false,
+    "tests": 58,
+    "hit": null,
+    "reason": "none",
+    "protectedMetres": 25.5,
+    "overlayCount": 0
+   },
+   "visibleCars": 1,
+   "occlusion": null,
+   "triangles": 620737,
+   "draws": 118,
+   "fixture": {
+    "sample": 323,
+    "yaw": 0.74,
+    "elev": 0.97,
+    "zoom": 1.52,
+    "weather": "sun",
+    "racers": 5
+   },
+   "css": [
+    900,
+    562
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "exit-control": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    633,
+    294
+   ],
+   "mode": "3d",
+   "touch": true,
+   "pose": [
+    -16.60249,
+    8.27115,
+    -18.41701,
+    -2.257583040856628
+   ],
+   "camera": [
+    -12.687252774901122,
+    27.14467579007355,
+    -12.815162008172628
+   ],
+   "bridge": {
+    "fade": 0,
+    "blocked": false,
+    "tests": 20,
+    "hit": null,
+    "reason": "none",
+    "protectedMetres": 25.5,
+    "overlayCount": 0
+   },
+   "visibleCars": 1,
+   "occlusion": null,
+   "triangles": 520647,
+   "draws": 84,
+   "fixture": {
+    "sample": 580,
+    "yaw": 0.61,
+    "elev": 1.21,
+    "zoom": 0.88,
+    "weather": "sun",
+    "racers": 1
+   },
+   "css": [
+    845,
+    392
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "snow-corner": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    675,
+    421
+   ],
+   "mode": "3d",
+   "touch": false,
+   "pose": [
+    32.49559,
+    13.62459,
+    -0.80293,
+    -2.1879147610166543
+   ],
+   "camera": [
+    45.242069971982616,
+    41.96876825403777,
+    13.156796300086116
+   ],
+   "bridge": {
+    "fade": 0,
+    "blocked": false,
+    "tests": 39,
+    "hit": null,
+    "reason": "none",
+    "protectedMetres": 25.5,
+    "overlayCount": 0
+   },
+   "visibleCars": 1,
+   "occlusion": null,
+   "triangles": 622117,
+   "draws": 119,
+   "fixture": {
+    "sample": 323,
+    "yaw": 0.74,
+    "elev": 0.97,
+    "zoom": 1.52,
+    "weather": "snow",
+    "racers": 5
+   },
+   "css": [
+    900,
+    562
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "under-cliff": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    633,
+    294
+   ],
+   "mode": "3d",
+   "touch": true,
+   "pose": [
+    -0.66484,
+    7.0353,
+    0.97394,
+    -2.832532145658614
+   ],
+   "camera": [
+    17.767239552331123,
+    17.278847427837533,
+    9.5689601605635
+   ],
+   "bridge": {
+    "fade": 0.9999998009129776,
+    "blocked": true,
+    "tests": 20,
+    "hit": [
+     0.33984687151800835,
+     7.549301411776709,
+     8.883568716006826
+    ],
+    "reason": "foreground terrain/structure",
+    "protectedMetres": 25.5,
+    "overlayCount": 0
+   },
+   "visibleCars": 1,
+   "occlusion": {
+    "car": {
+     "potentialPixels": 949,
+     "contrastRetained": 0.9995,
+     "overHalfContrast": 1
+    },
+    "lowerRoad": {
+     "potentialPixels": 412,
+     "contrastRetained": 0.9857,
+     "overHalfContrast": 0.9879
+    },
+    "note": "Conditional on these visible-in-isolation points; true geometrical coverage can include occlusion by the player car."
+   },
+   "triangles": 604081,
+   "draws": 116,
+   "fixture": {
+    "sample": 521,
+    "yaw": 1.134464,
+    "elev": 0.436332,
+    "zoom": 1.02,
+    "weather": "sun",
+    "racers": 1
+   },
+   "css": [
+    845,
+    392
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "under-landscape": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    648,
+    309
+   ],
+   "mode": "3d",
+   "touch": true,
+   "pose": [
+    -0.66484,
+    7.0353,
+    0.97394,
+    -2.832532145658614
+   ],
+   "camera": [
+    6.167673817460838,
+    18.855928009600746,
+    13.480772651292739
+   ],
+   "bridge": {
+    "fade": 0.9999999999999999,
+    "blocked": true,
+    "tests": 96,
+    "hit": [
+     0.33984687151800835,
+     7.549301411776709,
+     8.883568716006826
+    ],
+    "reason": "upper road",
+    "protectedMetres": 25.5,
+    "overlayCount": 0
+   },
+   "visibleCars": 1,
+   "occlusion": {
+    "car": {
+     "potentialPixels": 1526,
+     "contrastRetained": 0.9995,
+     "overHalfContrast": 1
+    },
+    "lowerRoad": {
+     "potentialPixels": 778,
+     "contrastRetained": 0.9812,
+     "overHalfContrast": 0.9833
+    },
+    "note": "Conditional on these visible-in-isolation points; true geometrical coverage can include occlusion by the player car."
+   },
+   "triangles": 560637,
+   "draws": 93,
+   "fixture": {
+    "sample": 521,
+    "yaw": 0.5,
+    "elev": 0.66,
+    "zoom": 0.82,
+    "weather": "sun",
+    "racers": 1
+   },
+   "css": [
+    864,
+    412
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "under-pier": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    633,
+    294
+   ],
+   "mode": "3d",
+   "touch": true,
+   "pose": [
+    0.09764,
+    6.98233,
+    4.77299,
+    -3.023111467126205
+   ],
+   "camera": [
+    16.541418370696427,
+    22.38481593830482,
+    -23.70847763157338
+   ],
+   "bridge": {
+    "fade": 0.9999999999999604,
+    "blocked": true,
+    "tests": 39,
+    "hit": [
+     0.5348048678449293,
+     7.550585512603327,
+     12.759329640590922
+    ],
+    "reason": "upper road",
+    "protectedMetres": 25.5,
+    "overlayCount": 0
+   },
+   "visibleCars": 1,
+   "occlusion": {
+    "car": {
+     "potentialPixels": 380,
+     "contrastRetained": 0.9992,
+     "overHalfContrast": 1
+    },
+    "lowerRoad": {
+     "potentialPixels": 219,
+     "contrastRetained": 0.9767,
+     "overHalfContrast": 0.9817
+    },
+    "note": "Conditional on these visible-in-isolation points; true geometrical coverage can include occlusion by the player car."
+   },
+   "triangles": 592854,
+   "draws": 203,
+   "fixture": {
+    "sample": 512,
+    "yaw": 2.617994,
+    "elev": 0.418879,
+    "zoom": 1.63636,
+    "weather": "sun",
+    "racers": 1
+   },
+   "css": [
+    845,
+    392
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "under-portrait": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    309,
+    648
+   ],
+   "mode": "3d",
+   "touch": true,
+   "pose": [
+    -0.66484,
+    7.0353,
+    0.97394,
+    -2.832532145658614
+   ],
+   "camera": [
+    16.58252908830664,
+    29.49930682979498,
+    -3.9707487732128843
+   ],
+   "bridge": {
+    "fade": 0.9999998009129776,
+    "blocked": true,
+    "tests": 20,
+    "hit": [
+     0.33984687151800835,
+     7.549301411776709,
+     8.883568716006826
+    ],
+    "reason": "upper road",
+    "protectedMetres": 25.5,
+    "overlayCount": 0
+   },
+   "visibleCars": 1,
+   "occlusion": {
+    "car": {
+     "potentialPixels": 3876,
+     "contrastRetained": 0.9991,
+     "overHalfContrast": 0.9995
+    },
+    "lowerRoad": {
+     "potentialPixels": 1278,
+     "contrastRetained": 0.9886,
+     "overHalfContrast": 0.989
+    },
+    "note": "Conditional on these visible-in-isolation points; true geometrical coverage can include occlusion by the player car."
+   },
+   "triangles": 533617,
+   "draws": 116,
+   "fixture": {
+    "sample": 521,
+    "yaw": 1.85,
+    "elev": 0.88,
+    "zoom": 1.28,
+    "weather": "sun",
+    "racers": 1
+   },
+   "css": [
+    412,
+    864
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "under-steep": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    648,
+    309
+   ],
+   "mode": "3d",
+   "touch": true,
+   "pose": [
+    -0.66484,
+    7.0353,
+    0.97394,
+    -2.832532145658614
+   ],
+   "camera": [
+    1.3333331047730552,
+    37.201405442014185,
+    4.631571334143127
+   ],
+   "bridge": {
+    "fade": 0.9999999999999999,
+    "blocked": true,
+    "tests": 77,
+    "hit": [
+     0.33984687151800835,
+     7.549301411776709,
+     8.883568716006826
+    ],
+    "reason": "upper road",
+    "protectedMetres": 25.5,
+    "overlayCount": 0
+   },
+   "visibleCars": 1,
+   "occlusion": {
+    "car": {
+     "potentialPixels": 782,
+     "contrastRetained": 0.9993,
+     "overHalfContrast": 1
+    },
+    "lowerRoad": {
+     "potentialPixels": 456,
+     "contrastRetained": 0.9685,
+     "overHalfContrast": 0.9693
+    },
+    "note": "Conditional on these visible-in-isolation points; true geometrical coverage can include occlusion by the player car."
+   },
+   "triangles": 514553,
+   "draws": 127,
+   "fixture": {
+    "sample": 521,
+    "yaw": 0.5,
+    "elev": 1.43,
+    "zoom": 1.35,
+    "weather": "sun",
+    "racers": 1
+   },
+   "css": [
+    864,
+    412
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "upper-control": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    648,
+    309
+   ],
+   "mode": "3d",
+   "touch": true,
+   "pose": [
+    0.34389,
+    19.05073,
+    -0.27692,
+    2.4721340795373785
+   ],
+   "camera": [
+    -8.40706493763635,
+    33.594207724821665,
+    10.924710662042154
+   ],
+   "bridge": {
+    "fade": 0,
+    "blocked": false,
+    "tests": 115,
+    "hit": [
+     0.33984687151800835,
+     7.549301411776709,
+     8.883568716006826
+    ],
+    "reason": "none",
+    "protectedMetres": 25.5,
+    "overlayCount": 0
+   },
+   "visibleCars": 1,
+   "occlusion": {
+    "car": {
+     "potentialPixels": 1356,
+     "contrastRetained": 0.9992,
+     "overHalfContrast": 1
+    },
+    "lowerRoad": {
+     "potentialPixels": 679,
+     "contrastRetained": 0.8859,
+     "overHalfContrast": 0.891
+    },
+    "note": "Conditional on these visible-in-isolation points; true geometrical coverage can include occlusion by the player car."
+   },
+   "triangles": 564465,
+   "draws": 144,
+   "fixture": {
+    "sample": 1,
+    "yaw": 5.62,
+    "elev": 0.77,
+    "zoom": 0.9,
+    "weather": "sun",
+    "racers": 1
+   },
+   "css": [
+    864,
+    412
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  },
+  "wet-corner": {
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "buffer": [
+    675,
+    421
+   ],
+   "mode": "3d",
+   "touch": false,
+   "pose": [
+    32.49559,
+    13.62459,
+    -0.80293,
+    -2.1879147610166543
+   ],
+   "camera": [
+    45.242069971982616,
+    41.96876825403777,
+    13.156796300086116
+   ],
+   "bridge": {
+    "fade": 0,
+    "blocked": false,
+    "tests": 20,
+    "hit": null,
+    "reason": "none",
+    "protectedMetres": 25.5,
+    "overlayCount": 0
+   },
+   "visibleCars": 1,
+   "occlusion": null,
+   "triangles": 622117,
+   "draws": 119,
+   "fixture": {
+    "sample": 323,
+    "yaw": 0.74,
+    "elev": 0.97,
+    "zoom": 1.52,
+    "weather": "rain",
+    "racers": 5
+   },
+   "css": [
+    900,
+    562
+   ],
+   "completedStaticRenderMs": null,
+   "jsErrors": [],
+   "timingNote": "Fixed photographic fixture; no frame-rate claim. Separate GPU-fenced runs time the actual static scene render only."
+  }
+ }
+}
