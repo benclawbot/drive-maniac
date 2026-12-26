@@ -6,7 +6,7 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {BokehPass} from 'three/addons/postprocessing/BokehPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {prepareHeroRoute} from './hero-route.js';
-import {createRace,stepRace,recoverCar,routePose,RAMP,rampElevation,mobileCornerLimit} from './race-engine.js';
+import {createRace,stepRace,recoverCar,routePose,RAMP,rampElevation,mobileCornerLimit,AI_DIFFICULTIES,DEFAULT_OPPONENT_DIFFICULTY,setRaceDifficulty} from './race-engine.js';
 import {makeNatureMotion,waterfallTexture,waterNormalSample} from './nature-motion.js';
 import {loadLandMaterials,naturalMaterial,replaceRockGeometry} from './land-material.js';
 import {tuneRoadSurface,surfaceWeather,loadRoadProbe} from './road-surface.js';
@@ -28,7 +28,8 @@ const qa=new URLSearchParams(location.search).get('qa'),qaSamples=[];
 const mobile=isHandheld(navigator,matchMedia('(pointer:coarse)').matches);document.body.dataset.handheld=String(mobile);let renderer,scene,camera,composer,bokeh,render3d=true;
 const v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),mat=(c,r=.75)=>new T.MeshStandardMaterial({color:c,roughness:r});
 let track,race,playing=false,countdown=0,finishShown=false,profile='auto',weather='sun',yaw=.52,elev=1.03,distance=1,overview=true,tilt=false,last=performance.now(),acc=0,frameMs=16.7,hudClock=0,detailClock=1,shadowClock=0,lastR3=false,camMode=0;
-let racerCount=5,opponentDifficulty='normal';const colors=[0xe91d20,0x185fdd,0xf8c416,0x77e61a,0xff9e15,0x9436d8,0x19c6d4,0xf4f5e9,0x222831,0x18ac66];
+function savedOpponentDifficulty(){try{const d=localStorage.getItem('drive-maniac-opponent-difficulty-v13');if(Object.prototype.hasOwnProperty.call(AI_DIFFICULTIES,d))return d;}catch{}return DEFAULT_OPPONENT_DIFFICULTY;}
+let racerCount=5,opponentDifficulty=savedOpponentDifficulty();const colors=[0xe91d20,0x185fdd,0xf8c416,0x77e61a,0xff9e15,0x9436d8,0x19c6d4,0xf4f5e9,0x222831,0x18ac66];
 const audio=makeAudio(),nature=makeNatureMotion(),keys={};let joystick=null;
 const presentation=new PresentationPoses(),orbit=new SmoothOrbit(),cameraCenter=v(),cameraOffset={};let renderCars=null;
 let drag=null,pinch=0,viewBox=viewportSize(window,document),viewAspect=viewBox.aspect;const fingers=new Map();
@@ -234,7 +235,7 @@ function configureWeather(w){weather=w;setVehicleWeather(w);surfaceWeather.value
  scene.traverse(o=>{if(o.isMesh)for(const m of materialArray(o.material))if(m.name.includes('Scanned asphalt')){m.roughness=w==='rain'?.77:w==='snow'?.84:.78;m.envMapIntensity=w==='rain'?1.5:.75;m.map=m.userData.roadMap;m.color.setScalar(1.38);m.needsUpdate=true;}});weatherFx?.setWeather?.(w);headlights?.setNight(w==='night',race.cars);renderer.shadowMap.needsUpdate=true;}
 function toggleTilt(value){tilt=value;if(!renderer)return;if(value&&!composer){composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));bokeh=new BokehPass(scene,camera,{focus:54,aperture:.00015,maxblur:.012});composer.addPass(bokeh);composer.addPass(new OutputPass());} }
 function fullscreen(){void enforceFullscreenPolicy(document,window.screen,mobile,true);}
-function start(){if(!race)return;if(finishShown||race.done){reset();}if(!playing){if(race.time===0){const pose=startingCameraPose(race.cars[race.playerIndex],viewAspect);yaw=pose.yaw;elev=pose.elevation;distance=pose.distance;acc=0;presentation.reset();orbit.reset(yaw,elev,distance);if(render3d&&camera){cameraCenter.set(pose.center.x,race.cars[race.playerIndex].y+CAMERA_TARGET_HEIGHT,pose.center.z);const pos=orbit.position(cameraCenter,CHASE_DISTANCE,cameraOffset);camera.position.set(pos.x,pos.y,pos.z);camera.lookAt(cameraCenter);camera.updateMatrixWorld();}}playing=true;$('racers').disabled=true;$('difficulty').disabled=true;joystick?.setEnabled(mobile);overview=false;countdown=race.time===0?3:0;finishShown=false;$('menu').hidden=true;$('result').hidden=true;$('countdown').hidden=countdown===0;fullscreen();audio.start();}}
+function start(){if(!race)return;if(finishShown||race.done){reset();}if(!playing){if(race.time===0){const pose=startingCameraPose(race.cars[race.playerIndex],viewAspect);yaw=pose.yaw;elev=pose.elevation;distance=pose.distance;acc=0;presentation.reset();orbit.reset(yaw,elev,distance);if(render3d&&camera){cameraCenter.set(pose.center.x,race.cars[race.playerIndex].y+CAMERA_TARGET_HEIGHT,pose.center.z);const pos=orbit.position(cameraCenter,CHASE_DISTANCE,cameraOffset);camera.position.set(pos.x,pos.y,pos.z);camera.lookAt(cameraCenter);camera.updateMatrixWorld();}}playing=true;$('racers').disabled=true;$('difficulty').disabled=false;joystick?.setEnabled(mobile);overview=false;countdown=race.time===0?3:0;finishShown=false;$('menu').hidden=true;$('result').hidden=true;$('countdown').hidden=countdown===0;fullscreen();audio.start();}}
 function pause(){if(!race)return;playing=false;joystick?.setEnabled(false);$('menu').hidden=false;$('start').textContent=race.time>0?'Resume race':'Start race';audio.pause();}
 function reset(){presentation.reset();orbit.ready=false;acc=0;$('racers').disabled=false;$('difficulty').disabled=false;raceFx?.reset();race=createRace(track,{count:racerCount,difficulty:opponentDifficulty});race.grip=weather==='rain'?.76:weather==='snow'?.52:1;playing=false;joystick?.setEnabled(false);countdown=0;finishShown=false;overview=true;$('result').hidden=true;$('menu').hidden=false;$('start').textContent=racerCount===1?'Start time trial':'Start race';$('countdown').hidden=true;audio.pause();}
 function gamepadCamera(dt,g){
@@ -258,7 +259,7 @@ function input(g=navigator.getGamepads?.()[0]){
  const steer=conventionalSteer(direct);
  return{steer,throttle:Math.max(gas,$('autoThrottle').checked&&playing&&brake<.05&&hb<.05?1:0),brake,handbrake:hb};
 }
-function onFinish(){if(finishShown)return;finishShown=true;playing=false;joystick?.setEnabled(false);audio.pause();const c=race.cars[race.playerIndex];$('place').textContent=racerCount===1?'SOLO':c.rank+' / '+race.cars.length;$('racers').disabled=false;$('difficulty').disabled=false;$('finishTime').textContent=formatTime(c.finishTime);$('result').hidden=false;let old=+localStorage.getItem('drive-maniac-best-'+racerCount+'-'+weather+'-'+opponentDifficulty)||Infinity;if(c.finishTime<old){localStorage.setItem('drive-maniac-best-'+racerCount+'-'+weather+'-'+opponentDifficulty,String(c.finishTime));$('record').textContent='NEW PERSONAL BEST';}else $('record').textContent='Personal best '+formatTime(old);}
+function onFinish(){if(finishShown)return;finishShown=true;playing=false;joystick?.setEnabled(false);audio.pause();const c=race.cars[race.playerIndex];$('place').textContent=racerCount===1?'SOLO':c.rank+' / '+race.cars.length;$('racers').disabled=false;$('difficulty').disabled=false;$('finishTime').textContent=formatTime(c.finishTime);$('result').hidden=false;if(race.mixedDifficulty){$('record').textContent='Difficulty changed during race · no fixed-difficulty record';return;}let old=+localStorage.getItem('drive-maniac-best-'+racerCount+'-'+weather+'-'+opponentDifficulty)||Infinity;if(c.finishTime<old){localStorage.setItem('drive-maniac-best-'+racerCount+'-'+weather+'-'+opponentDifficulty,String(c.finishTime));$('record').textContent='NEW PERSONAL BEST';}else $('record').textContent='Personal best '+formatTime(old);}
 const formatTime=s=>{s=Number(s)||0;return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 let adaptiveFast=0,adaptiveSlow=0,adaptiveWarm=0;
 let qaFrames=0;const qaLimit=Number(new URLSearchParams(location.search).get('frames'))||0;
@@ -294,7 +295,7 @@ function frame(t){if(!qaLimit||++qaFrames<qaLimit)requestAnimationFrame(frame);e
 }
 function setupControls(){
  if(mobile)$('autoThrottle').checked=false;
- $('difficulty').value=opponentDifficulty;$('difficulty').onchange=()=>{opponentDifficulty=$('difficulty').value;reset();};
+ $('difficulty').value=opponentDifficulty;$('difficulty').disabled=false;$('difficulty').onchange=()=>{const value=$('difficulty').value;if(!setRaceDifficulty(race,value))return;opponentDifficulty=value;try{localStorage.setItem('drive-maniac-opponent-difficulty-v13',value);}catch{}};
  $('racers').value=String(racerCount);$('racers').onchange=()=>{racerCount=clamp(Math.round(Number($('racers').value)||5),1,10);$('racerBadge').textContent=racerCount===1?'Solo':racerCount+' racers';$('posTotal').textContent='/'+racerCount;reset();};$('racerBadge').textContent=racerCount===1?'Solo':racerCount+' racers';$('posTotal').textContent='/'+racerCount;
  joystick=new FloatingJoystick({zone:$('joystickZone'),base:$('joystickBase'),knob:$('joystickKnob'),onCamera:({dx,dy,zoom,rotation})=>{distance=clamp(distance*zoom,.40,2.2);yaw+=dx*.005+rotation;elev=clamp(elev+dy*.004,.38,1.53);}});
  joystick.setEnabled(false);

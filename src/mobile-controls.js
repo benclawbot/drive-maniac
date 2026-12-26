@@ -41,7 +41,7 @@ export function conventionalSteer(stick){return -clamp(stick||0,-1,1);}
 export function directionalInput(vector,car,azimuth,elevation,grip=1,cornerLimit=Infinity){
  const mag=Math.min(1,Math.hypot(vector.x,vector.y));
  const speed=Math.hypot(car.vx,car.vz);
- if(mag<=DEADZONE)return {steer:0,throttle:0,brake:clamp(speed*.13,0,.85),handbrake:0,noReverse:true};
+ if(mag<=DEADZONE)return {steer:0,throttle:0,brake:clamp(speed*.13,0,.85),handbrake:0,noReverse:true,agileSteering:true};
  const heading=worldHeading(vector.x,vector.y,azimuth,elevation);
  const error=wrap(heading-car.yaw);
  const demand=exponentialResponse(mag),authority=.15+.85*demand;
@@ -56,8 +56,8 @@ export function directionalInput(vector,car,azimuth,elevation,grip=1,cornerLimit
  let throttle=Math.min(clamp((wanted-speed)*.40,0,1),authority);
  let brake=clamp((speed-wanted)*.36,0,1);
  if(!assist&&mag>=.985){throttle=1;brake=0;}
- const steerRaw=clamp(error*2.5,-1,1);
- return {steer:Math.sign(steerRaw)*Math.pow(Math.abs(steerRaw),1+(STEERING_EXPONENT-1)*(1-demand))*authority,throttle,brake,handbrake:0,noReverse:true,headingTarget:heading,headingStrength:authority,fastDrive:!assist};
+ const steerRaw=clamp(error*2.9,-1,1);
+ return {steer:Math.sign(steerRaw)*Math.pow(Math.abs(steerRaw),1+(STEERING_EXPONENT-1)*(1-demand))*authority,throttle,brake,handbrake:0,noReverse:true,headingTarget:heading,headingStrength:authority,fastDrive:!assist,agileSteering:true};
 }
 export class FloatingJoystick{
  constructor({zone,base,knob,onCamera=()=>{}}){

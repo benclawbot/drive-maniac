@@ -17,11 +17,17 @@ export function routePose(track,progress,lateral=0){
  return {x:a.x+dx*u+nx*lateral,z:a.z+dz*u+nz*lateral,y:a.y+ny*u+lateral*bank,yaw,grade,surfaceGrade,roadYaw:yaw,bank,nx,nz};
 }
 export const AI_DIFFICULTIES=Object.freeze({
- easy:{pace:.78,top:17.2,look:.27,turn:2.25},
- normal:{pace:1,top:22.2,look:.31,turn:2.45},
- hard:{pace:1.08,top:25.5,look:.35,turn:2.6},
- expert:{pace:1.19,top:30.5,look:.36,turn:2.5}
+ easy:{pace:1.13,top:23.2,look:.28,turn:2.55,heading:.58},
+ normal:{pace:1.48,top:26.4,look:.31,turn:2.75,heading:.78},
+ hard:{pace:1.66,top:26.4,look:.33,turn:2.9,heading:.90},
+ expert:{pace:1.84,top:26.4,look:.35,turn:3.0,heading:1}
 });
+export const DEFAULT_OPPONENT_DIFFICULTY='hard';
+export function setRaceDifficulty(race,level){
+ if(!race||!Object.prototype.hasOwnProperty.call(AI_DIFFICULTIES,level))return false;
+ if(race.difficulty!==level&&race.time>0&&race.cars.length>1)race.mixedDifficulty=true;
+ race.difficulty=level;return true;
+}
 export function createRace(track,{count=5,laps=5,player=0,difficulty='normal'}={}){
  const cars=[];const spacing=track.n/track.length*4.6;
  for(let i=0;i<count;i++){
@@ -29,7 +35,7 @@ export function createRace(track,{count=5,laps=5,player=0,difficulty='normal'}={
   const c=carState(q.x,q.z,q.yaw,p);Object.assign(c,{id:i,progress:p,distance:-before,lap:0,y:q.y,grade:q.grade,surfaceGrade:q.surfaceGrade,roadYaw:q.roadYaw,bank:q.bank,lateral:side,lane:side*(.75+(i%3)*.08),finished:false,finishTime:null,rank:0,collisionCount:0,checkpointMask:0,maxForward:-before,respawns:0,stuckTime:0,verticalV:0,jumps:0,landings:0,aiSkill:.92+(i%5)*.025});
   cars.push(c);
  }
- return {track,cars,time:0,lapGoal:laps,playerIndex:player,difficulty:AI_DIFFICULTIES[difficulty]?difficulty:'normal',done:false,grip:1,events:[]};
+ return {track,cars,time:0,lapGoal:laps,playerIndex:player,difficulty:AI_DIFFICULTIES[difficulty]?difficulty:'normal',mixedDifficulty:false,done:false,grip:1,events:[]};
 }
 function curvature(r,p){
  const step=r.n/r.length, q=routePose(r,p),q1=routePose(r,p+step*4),q2=routePose(r,p+step*8),q3=routePose(r,p+step*12);
@@ -40,14 +46,14 @@ export function mobileCornerLimit(r,c,grip=1){return clamp(Math.sqrt(5.9*grip/Ma
 export function raceAI(r,c,grip=1,others=[],difficulty='normal'){
  const tune=AI_DIFFICULTIES[difficulty]||AI_DIFFICULTIES.normal;
  const speed=Math.hypot(c.vx,c.vz),step=r.n/r.length;
- const bend=curvature(r,c.progress),look=clamp(3.7+speed*tune.look,4,difficulty==='normal'?10.5:13), future=c.progress+look*step;
+ const bend=curvature(r,c.progress),look=clamp((3.7+speed*tune.look)*(1-.20*clamp(bend/.18,0,1)),4,13), future=c.progress+look*step;
  // Opponents have independent lanes and slow for a car occupying the same lane.
  let lane=c.lane,trafficLimit=Infinity;
- if(difficulty==='hard'||difficulty==='expert'){
+ if(others.length>1){
   // Faster opponents anticipate traffic and choose a genuinely clear lane
   // rather than all swerving into the same occupied space.
   const rivals=others.filter(o=>o!==c&&!o.finished&&Math.abs(o.y-c.y)<1.4).map(o=>({o,gap:signedDelta(o.progress,c.progress,r.n)/step}));
-  const options=[c.lane,-Math.sign(c.lane||1)*1.7];let best=Infinity;
+  const options=[c.lane,-Math.sign(c.lane||1)*1.9,0];let best=Infinity;
   for(const candidate of options){let cost=Math.abs(candidate-c.lateral)*.40+Math.abs(candidate-c.lane)*.15;
    for(const {o,gap} of rivals)if(gap>-3.8&&gap<12&&Math.abs(o.lateral-candidate)<1.85)cost+=gap<3.8?13:(12-gap)*.65;
    if(cost<best){best=cost;lane=candidate;}
@@ -55,17 +61,13 @@ export function raceAI(r,c,grip=1,others=[],difficulty='normal'){
   for(const {o,gap} of rivals)if(gap>0&&gap<12&&Math.abs(o.lateral-lane)<1.75){
    const lead=Math.hypot(o.vx,o.vz);trafficLimit=Math.min(trafficLimit,Math.max(2.5,lead+Math.max(0,gap-4.1)*.85));
   }
- }else for(const other of others){
-  if(other===c||other.finished)continue;
-  const ahead=signedDelta(other.progress,c.progress,r.n)/step;
-  if(ahead>0&&ahead<7.5&&Math.abs(other.lateral-c.lateral)<1.7&&Math.abs(other.y-c.y)<2.5){lane=other.lateral>0?-1.7:1.7;break;}
  }
  let q=routePose(r,future,lane),target=Math.atan2(q.x-c.x,q.z-c.z),err=wrap(target-c.yaw);
  const gripAccel=5.9*grip;
  let desired=clamp(Math.sqrt(gripAccel/Math.max(.010,bend))*c.aiSkill*tune.pace,6.1*tune.pace,tune.top);
  // Stronger brake anticipation, avoid driving straight into hairpins.
- desired*=1-.19*Math.min(1,Math.abs(err));desired=Math.min(desired,trafficLimit);
- return {steer:clamp(err*tune.turn,-1,1),throttle:clamp((desired-speed)*.30,0,1),brake:clamp((speed-desired)*.32,0,1),handbrake:Math.abs(err)>.77&&speed>8.5?.18:0};
+ desired*=1-.12*Math.min(1,Math.abs(err));desired=Math.min(desired,trafficLimit);
+ return {steer:clamp(err*tune.turn,-1,1),throttle:clamp((desired-speed)*.43,0,1),brake:clamp((speed-desired)*.34,0,1),handbrake:Math.abs(err)>.77&&speed>8.5?.15:0,headingTarget:target,headingStrength:tune.heading};
 }
 // Arcade curb response: the track boundary remains solid, but a brush is a
 // guided deflection instead of a repeated 14% speed penalty. Preserve road
@@ -126,7 +128,7 @@ export function stepRace(race,input={},dt=DT,{autopilot=false}={}){
  race.time+=dt;race.events.length=0;
  for(const c of race.cars){
   if(c.finished){c.vx*=Math.max(0,1-dt*3);c.vz*=Math.max(0,1-dt*3);continue;}
-  const isAI=autopilot||c.id!==race.playerIndex;const cmd=isAI?raceAI(race.track,c,race.grip,race.cars,race.difficulty):{...input,fastDrive:input.fastDrive??true};if(isAI)cmd.fastDrive=race.difficulty==='hard'||race.difficulty==='expert';
+  const isAI=autopilot||c.id!==race.playerIndex;const cmd=isAI?raceAI(race.track,c,race.grip,race.cars,race.difficulty):{...input,fastDrive:input.fastDrive??true,agileSteering:true};if(isAI){cmd.fastDrive=true;cmd.agileSteering=true;}
   stepCar(c,cmd,c.air?race.grip*.18:race.grip,dt);
   const gradeForce=-Math.sin(c.grade)*9.81*.38;const p=routePose(race.track,c.progress);
   c.vx+=Math.sin(p.yaw)*gradeForce*dt;c.vz+=Math.cos(p.yaw)*gradeForce*dt;

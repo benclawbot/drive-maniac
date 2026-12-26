@@ -2,11 +2,11 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V12**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V13**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
-A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V12 is a public hardware-testing release with 111 passing automated tests.
+A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V13 is a public hardware-testing release with 117 passing automated tests.
 
 - Fixed-step race simulation, real forward/backward lap accounting, grade-separated projection, AI rivals, drift, collisions, launches and landings.
 - Authentic provided GT3 source shape at close range; independent wheel pivots and distance-only LOD.
@@ -112,3 +112,9 @@ A curb brush now keeps the along-road component of velocity, redirects outward m
 - Wheels and body now align to the authored road's **world-space** normal, independent of the GT3's yaw. Banked turns, steep grades and the jump ramp no longer inherit the wrong sideways pitch when the car drifts. Sprung roll, headlights and contact shadows use the same frame. Existing camera, physics and car geometry retained.
 - In the actual matched night WebGL scene, lamps illuminate the forward road over tenfold compared with lamp intensity off (same camera, lighting and materials). Default five-car night view submits 569,582 triangles / 142 draws, compared with 569,514 / 141 in V11. This is a rendering-budget comparison, not a physical device FPS claim.
 - 111 tests pass, including 3,000 route/heading combinations and paired-light coverage for all racer counts. The [night comparison](docs/night-ground-v12/night-before-after.jpg) and [same-camera slope comparison](docs/night-ground-v12/road-angle-before-after.jpg) are real in-game images.
+
+## V13: bridge-only cutaway and more responsive racing
+- Transparency is restricted to the exact banked footprint of a physically higher, non-adjacent road above the player's car. No terrain cutaway on open road or the upper bridge deck, including the exposed waterfall turn. Within the bridge edge, the existing smooth view-dependent lower-road cutaway still works.
+- More agile player steering, with faster left/right response and less delay reversing yaw while preserving suspension limits and precision at small joystick movements. Full travel remains unassisted. Straight-line manual maximum is now 95 km/h (26.4 m/s).
+- Stronger opponents use the same car physics and a better traffic-aware racing line. Hard is now default, and all four difficulty levels are selectable without restarting a paused race; settings persist. Mixed-difficulty runs do not overwrite fixed-difficulty personal records.
+- All 117 tests pass. In deterministic five-car races, new winning times were Easy 225s, Normal 188s, Hard 177s, Expert 167s (previous Normal 248s). Verified actual WebGL exposed/bridge/upper views and a real paused Hard → Expert change without resetting progress; see [V13 QA](docs/bridge-steering-v13/README.md).

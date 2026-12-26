@@ -17,6 +17,50 @@ function nearestIndex(track,p){
  if(Number.isFinite(p.progress))return mod(p.progress,track.n);
  let best=Infinity,at=0;for(let i=0;i<track.n;i++){const a=track.samples[i],d=(a.x-p.x)**2+(a.y-p.y)**2*2+(a.z-p.z)**2;if(d<best){best=d;at=i;}}return at;
 }
+// Exact plan-view elevated road strip, not a proximity circle or a camera
+// ray alone. Each authored cross-section has the true width and banking.
+// The cutaway may be used only when the player's position is physically
+// below a non-adjacent road quad. Indexed cells keep this cheap each frame.
+export function createBridgeFootprint(track){
+ const half=track.width*.5,cell=5,grid=new Map(),n=track.n,separation=n*28/track.length;
+ const key=(x,z)=>x+','+z;
+ const point=(s,offset)=>({x:s.x+s.nx*offset,z:s.z+s.nz*offset,y:s.y+(s.bank||0)*offset});
+ function heightInTriangle(x,z,a,b,c){
+  const ux=b.x-a.x,uz=b.z-a.z,vx=c.x-a.x,vz=c.z-a.z,px=x-a.x,pz=z-a.z;
+  const det=ux*vz-uz*vx;if(Math.abs(det)<1e-8)return null;
+  const u=(px*vz-pz*vx)/det,v=(ux*pz-uz*px)/det;
+  if(u< -1e-6||v< -1e-6||u+v>1+1e-6)return null;
+  return a.y+u*(b.y-a.y)+v*(c.y-a.y);
+ }
+ for(let i=0;i<n;i++){
+  const a=track.samples[i],b=track.samples[(i+1)%n],q=[point(a,-half),point(a,half),point(b,half),point(b,-half)];
+  const xmin=Math.min(...q.map(p=>p.x)),xmax=Math.max(...q.map(p=>p.x)),zmin=Math.min(...q.map(p=>p.z)),zmax=Math.max(...q.map(p=>p.z));
+  const seg={i,a,b,q,xmin,xmax,zmin,zmax};
+  for(let x=Math.floor(xmin/cell);x<=Math.floor(xmax/cell);x++)for(let z=Math.floor(zmin/cell);z<=Math.floor(zmax/cell);z++){
+   const k=key(x,z),list=grid.get(k);if(list)list.push(seg);else grid.set(k,[seg]);
+  }
+ }
+ function above(player,progress=nearestIndex(track,player)){
+  let best=null;const x=player.x,z=player.z,y=player.y;
+  for(const seg of grid.get(key(Math.floor(x/cell),Math.floor(z/cell)))||[]){
+   const {i,a,b,q,xmin,xmax,zmin,zmax}=seg;
+   if(x<xmin-1e-6||x>xmax+1e-6||z<zmin-1e-6||z>zmax+1e-6)continue;
+   const dx=b.x-a.x,dz=b.z-a.z,den=dx*dx+dz*dz;
+   const t=sat(((x-a.x)*dx+(z-a.z)*dz)/Math.max(1e-8,den)),distance=Math.abs(mod(i+t,n)-mod(progress,n));
+   if(Math.min(distance,n-distance)<separation)continue;
+   const deckY=heightInTriangle(x,z,q[0],q[1],q[2])??heightInTriangle(x,z,q[0],q[2],q[3]);
+   if(deckY===null||deckY-y<3.15)continue;
+   let nx=a.nx+(b.nx-a.nx)*t,nz=a.nz+(b.nz-a.nz)*t,nl=Math.hypot(nx,nz)||1;nx/=nl;nz/=nl;
+   const lateral=(x-a.x-dx*t)*nx+(z-a.z-dz*t)*nz;
+   // The only fade rim exists INSIDE the physical bridge edge. No hysteresis
+   // or proximity can keep a cliff transparent outside the deck footprint.
+   const clearance=Math.max(0,half-Math.abs(lateral));
+   if(!best||deckY<best.height)best={index:i,height:deckY,clearance};
+  }
+  return best;
+ }
+ return {above};
+}
 function poseAt(track,i,out){
  const k=Math.floor(i),t=i-k,a=track.samples[mod(k,track.n)],b=track.samples[mod(k+1,track.n)];
  return out.set(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t+.58,a.z+(b.z-a.z)*t);
@@ -47,9 +91,7 @@ function survey(root,track){
  for(let j=0;j<num;j++){if(o.isInstancedMesh){o.getMatrixAt(j,mm);mx.multiplyMatrices(o.matrixWorld,mm);}else mx.copy(o.matrixWorld);
  bb.copy(g.boundingBox).applyMatrix4(mx);if(bb.max.x-bb.min.x<24&&bb.max.z-bb.min.z<24)stamp(terrain,bb.min.x,bb.min.z,bb.max.x,bb.max.z,bb.max.y);}
  }});
- const remote=new Uint8Array(track.n),n=track.n,delta=n*28/track.length,range=(track.width*2.6)**2;
- for(let i=0;i<n;i+=3){const a=samples[i];for(let j=0;j<n;j+=6){const dd=Math.abs(i-j),b=samples[j];if(Math.min(dd,n-dd)<delta||b.y-a.y<3.15)continue;
- if((a.x-b.x)**2+(a.z-b.z)**2<range){for(let k=i;k<Math.min(i+3,n);k++)remote[k]=1;break;}}}
+ const n=track.n,delta=n*28/track.length;
  function ray(e,tx,ty,tz,localP,nearCross){
  const dx=tx-e.x,dy=ty-e.y,dz=tz-e.z,len=Math.hypot(dx,dy,dz),steps=Math.max(2,Math.min(85,Math.ceil(len/1.22)));
  for(let s=0;s<steps;s++){const t=(s+.18)/steps,x=Math.floor((e.x+dx*t-xmin)/gran),z=Math.floor((e.z+dz*t-zmin)/gran);
@@ -57,7 +99,7 @@ function survey(root,track){
  if(idx[k]>=0&&Math.min(dif,n-dif)>delta&&deck[k]>ty+1.55&&deck[k]>=y-.55)return 1;
  if(nearCross&&terrain[k]>ty+.42&&terrain[k]>=y-.65)return 2;
  }return 0;}
- return {ray,remote};
+ return {ray};
 }
 // Project only six endpoints on the CPU. Reciprocal depth & height/depth
 // interpolate linearly in screen space. No raycasts, sqrt or long march per
@@ -125,7 +167,7 @@ function install(material,car,uniforms){
 export function createBridgeVisibility(root,track){
  const pts=stops.map(()=>new T.Vector3()),anchors=stops.map(()=>new T.Vector4()),segs=stops.slice(1).map(()=>new T.Vector4()),deltas=stops.slice(1).map(()=>new T.Vector4()),atk=new T.Vector4(),btk=new T.Vector4(),at=new T.Vector3(),lastEye=new T.Vector3(Infinity,0,0);
  const uniforms={dmBridgeSeg:{value:segs},dmBridgeDelta:{value:deltas},dmBridgeInv:{value:new T.Vector3()},dmBridgeLower:{value:0},dmBridgeOpen:{value:0},dmBridgeWidth:{value:track.width*.56+1.02},dmBridgeLimits:{value:new T.Vector4()},dmBridgeProgress:{value:new T.Vector2(0,track.length)},dmBridgePhase:{value:new T.Vector3(1,0,Math.cos(23/track.length*2*Math.PI))}};
- const grid=survey(root,track),s={fade:0,blocked:false,tests:0,hit:null,reason:'none',protectedMetres:25.5};
+ const grid=survey(root,track),footprint=createBridgeFootprint(track),s={fade:0,blocked:false,tests:0,hit:null,reason:'none',protectedMetres:25.5,underBridge:false,deckIndex:null,deckClearance:0};
  let count=0,elapsed=.20,hold=0,previous=-1,blending=false;const blended=[];
  root.traverseVisible(o=>{if(!o.isMesh||!o.geometry?.attributes?.position)return;
  // Water particles/lens effects and skies are never bridge occluders.
@@ -142,16 +184,24 @@ export function createBridgeVisibility(root,track){
  pts[1].x=player.x;pts[1].z=player.z;pts[1].y=Math.max(pts[1].y,player.y+.58);
  const eye=camera.position;
  elapsed+=dt;hold=Math.max(0,hold-dt);
- const inspected=enabled&&(elapsed>=.07||lastEye.distanceToSquared(eye)>2.4||previous<0||Math.min(Math.abs(progress-previous),track.n-Math.abs(progress-previous))>6);
+ const deck=enabled?footprint.above(player,progress):null;
+ s.underBridge=Boolean(deck);s.deckIndex=deck?.index??null;s.deckClearance=deck?.clearance??0;
+ const inspected=Boolean(deck)&&(elapsed>=.07||lastEye.distanceToSquared(eye)>2.4||previous<0||Math.min(Math.abs(progress-previous),track.n-Math.abs(progress-previous))>6);
  if(inspected){s.tests++;previous=progress;lastEye.copy(eye);elapsed=0;let found=0;
- const nearCross=Boolean(grid.remote[Math.floor(progress)]);
+ // Foreground terrain is eligible ONLY while the actual car is underneath a deck.
+ const nearCross=true;
  for(let i=0;i<4&&!found;i++){const q=pts[i],local=mod(Math.floor(progress+stops[i]*pPerMetre*heading),track.n),r=track.samples[local];
  for(const factor of offsets){const off=factor*track.width,x=q.x+(r.nx||0)*off,z=q.z+(r.nz||0)*off;
  const code=grid.ray(eye,x,q.y,z,progress,nearCross);if(code){found=code;s.hit=[x,q.y,z];break;}}}
  if(found){hold=.17;s.reason=found===1?'upper road':'foreground terrain/structure';}
  }
- if(!enabled)hold=0;
- s.blocked=hold>0;s.fade=fadeStep(s.fade,s.blocked?1:0,dt);if(!s.blocked&&s.fade<.003){s.fade=0;s.reason='none';}
+ if(!deck){hold=0;previous=-1;s.hit=null;s.reason='none';}
+ s.blocked=Boolean(deck)&&hold>0;
+ // Smooth the opening as usual, but taper the rim within the last metre
+ // of the real deck. Once outside the footprint it is strictly opaque.
+ const edge=deck?sm(0,1.0,deck.clearance):0;
+ s.fade=deck?Math.min(edge,fadeStep(s.fade,s.blocked?1:0,dt)):0;
+ if(!s.blocked&&s.fade<.003){s.fade=0;s.reason='none';}
  uniforms.dmBridgeOpen.value=s.fade;const active=s.fade>0;if(active!==blending){blending=active;for(const m of blended)m.blending=active?T.CustomBlending:T.NormalBlending;}if(!active)return;
  uniforms.dmBridgeProgress.value.x=progress/pPerMetre;const ph=progress/track.n*(Math.PI*2);uniforms.dmBridgePhase.value.x=Math.cos(ph);uniforms.dmBridgePhase.value.y=Math.sin(ph);
  uniforms.dmBridgeLower.value=player.y;
