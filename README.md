@@ -2,11 +2,11 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V8**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V9**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
-![Current gameplay on landscape mobile](docs/speed-orientation-qa/Drive-Maniac-landscape-qa.png)
+![Current gameplay on landscape mobile](docs/camera-follow-qa/Drive-Maniac-V9-camera-landscape.png)
 
-A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V8 is a public hardware-testing release with 66 passing automated tests.
+A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V9 is a public hardware-testing release with 72 passing automated tests.
 
 - Fixed-step race simulation, real forward/backward lap accounting, grade-separated projection, AI rivals, drift, collisions, launches and landings.
 - Authentic provided GT3 source shape at close range; independent wheel pivots and distance-only LOD.
@@ -79,3 +79,10 @@ A curb brush now keeps the along-road component of velocity, redirects outward m
 - Opponent difficulty: Easy, Normal, Hard, Expert. Pace and straight-line targets are distinct, and harder rivals anticipate occupied lanes and traffic rather than being given extra player power. Deterministic five-racer winner times: approximately 297s / 248s / 226s / 220s, respectively. Player input is independent of difficulty.
 - Orientation is unlocked in the install manifest. Real mobile-emulated WebGL test confirmed portrait (411×911) → landscape (844×390) → portrait while running, preserving difficulty, camera yaw/elevation and relative user zoom; active joystick safely resets when rotated.
 - 66 automated tests pass; actual browser full-turn input is throttle 1, brake 0 with optional corner assist off.
+
+## V9: fluid, player-centered camera
+- The follow target is the rendered car's center, not a speed-dependent look-ahead. Both the model and camera use the same interpolated fixed-step pose, keeping the red car centered through accelerations, drifting, landings and contact.
+- Rotate, tilt and zoom with smooth frame-rate-independent damping of the relative orbit. Camera-relative steering uses the actual on-screen angle, including while the orbit is settling. Gamepad camera input uses elapsed time and a stick deadzone.
+- Camera perspective and user zoom remain adjustable in both orientations. The 2D compatibility view also follows the player.
+- 72 automated tests pass, including a 1,440-pose 3D projection/centering sweep, fixed-step pose interpolation, shortest-angle orbit, recovery and frame-rate invariance at 30/60/90/120 FPS.
+- Actual mobile-emulated WebGL integration: 111 rendered frames, 29 moving frames, peak 41.3 km/h, centered target error below 2e-15 normalized screen coordinates, smooth orbit lag during the touch gesture, zero page errors; rotated portrait → landscape → portrait in the same running race. Software-renderer FPS is not a physical-device measurement.
