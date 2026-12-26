@@ -2,11 +2,11 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V13**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V14**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
-A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V13 is a public hardware-testing release with 117 passing automated tests.
+A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V14 is a public hardware-testing release with 122 passing automated tests.
 
 - Fixed-step race simulation, real forward/backward lap accounting, grade-separated projection, AI rivals, drift, collisions, launches and landings.
 - Authentic provided GT3 source shape at close range; independent wheel pivots and distance-only LOD.
@@ -118,3 +118,10 @@ A curb brush now keeps the along-road component of velocity, redirects outward m
 - More agile player steering, with faster left/right response and less delay reversing yaw while preserving suspension limits and precision at small joystick movements. Full travel remains unassisted. Straight-line manual maximum is now 95 km/h (26.4 m/s).
 - Stronger opponents use the same car physics and a better traffic-aware racing line. Hard is now default, and all four difficulty levels are selectable without restarting a paused race; settings persist. Mixed-difficulty runs do not overwrite fixed-difficulty personal records.
 - All 117 tests pass. In deterministic five-car races, new winning times were Easy 225s, Normal 188s, Hard 177s, Expert 167s (previous Normal 248s). Verified actual WebGL exposed/bridge/upper views and a real paused Hard → Expert change without resetting progress; see [V13 QA](docs/bridge-steering-v13/README.md).
+
+## V14: live tilt-shift camera studio
+- Adjustable linear miniature, radial focus and true depth-of-field modes. Tune blur, sharp band/radius, feather, angle and focus position; optical mode exposes depth rather than screen-space angle. Compare the original image without altering saved settings; reset in one tap.
+- Actual 3D race-scene preview renders live at a compact 16:9 size (not concept artwork). The race and mobile viewport remain unchanged when closing the studio; settings persist on the device.
+- Removed Track View, Recover and bottom descriptive text from the menu. Portrait and landscape remain supported.
+- Screen-space modes use separable Gaussian sampling with no extra scene render. Optical mode is a more expensive optional depth pass. The effect is off by default.
+- See [real game preview comparison](docs/tilt-studio-v14/live-preview-comparison.jpg) and [mobile camera studio](docs/tilt-studio-v14/mobile-studio.jpg). 122 automated tests passed.
