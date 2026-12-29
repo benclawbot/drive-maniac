@@ -12,9 +12,9 @@ test('Turning the wheels alone cannot accelerate or pivot a parked vehicle',()=>
  const c=sim(carState(0,0,0),{steer:.7,throttle:1,headingTarget:1.1,agileSteering:true});
  assert.ok(c.yaw>.3&&speed(c)>6,'traction and steering arrive naturally on launch');
 });
-test('Brake distance and deceleration depend on weather grip, with dry braking unchanged',()=>{
+test('Brake distance and deceleration depend on weather grip, with improved dry braking',()=>{
  const states=[1,.76,.52].map(grip=>sim({...carState(0,0,0),vz:20},{brake:1,noReverse:true,fastDrive:true},grip));
- assert.ok(Math.abs(speed(states[0])-7.259195)<.01);
+ assert.ok(speed(states[0])>5.7&&speed(states[0])<6.1);
  assert.ok(speed(states[0])<speed(states[1])&&speed(states[1])<speed(states[2]));
  assert.ok(states[0].z<states[1].z&&states[1].z<states[2].z);
  for(const grip of [1,.76,.52]){
@@ -28,7 +28,7 @@ test('Braking a broadside slide reduces motion without unlimited combined tyre f
  assert.ok(speed(c)<initial-5);
  const one={...carState(0,0,0),vx:18,vz:0};
  stepCar(one,{brake:1,noReverse:true,fastDrive:true},1,DT);
- assert.ok((18-one.vx)/DT<=11.21,'combined braking and lateral grip must share a finite friction budget');
+ assert.ok((18-one.vx)/DT<=12.01,'combined braking and lateral grip must share a finite friction budget');
 });
 test('Airborne throttle, brake and steering cannot pull or pivot a car through empty air',()=>{
  for(const grip of [1,.76,.52]){

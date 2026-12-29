@@ -1,6 +1,7 @@
 import {DT,clamp,wrap,carState,stepCar,suspensionLanding,resetSuspension} from './physics.js';
 import {projectHeroRoute} from './hero-route.js';
 import {resolveCarCollision} from './vehicle-collision.js';
+import {opponentRacecraft} from './opponent-racecraft.js';
 const mod=(x,n)=>((x%n)+n)%n;
 const signedDelta=(a,b,n)=>mod(a-b+n/2,n)-n/2;
 const sample=(r,i)=>r.samples[mod(Math.floor(i),r.n)];
@@ -58,31 +59,7 @@ function curvature(r,p){
 // Soft arcade braking preview for the one-finger interface; no automatic steering.
 export function mobileCornerLimit(r,c,grip=1){return clamp(Math.sqrt(5.9*grip/Math.max(.010,curvature(r,c.progress)))*1.25,6.5,22*Math.sqrt(grip));}
 export function raceAI(r,c,grip=1,others=[],difficulty='normal'){
- const tune=AI_DIFFICULTIES[difficulty]||AI_DIFFICULTIES.normal;
- const speed=Math.hypot(c.vx,c.vz),step=r.n/r.length;
- const bend=curvature(r,c.progress),look=clamp((3.7+speed*tune.look)*(1-.20*clamp(bend/.18,0,1)),4,13), future=c.progress+look*step;
- // Opponents have independent lanes and slow for a car occupying the same lane.
- let lane=c.lane,trafficLimit=Infinity;
- if(others.length>1){
-  // Faster opponents anticipate traffic and choose a genuinely clear lane
-  // rather than all swerving into the same occupied space.
-  const rivals=others.filter(o=>o!==c&&!o.finished&&Math.abs(o.y-c.y)<1.4).map(o=>({o,gap:signedDelta(o.progress,c.progress,r.n)/step}));
-  const options=[c.lane,-Math.sign(c.lane||1)*1.9,0];let best=Infinity;
-  for(const candidate of options){let cost=Math.abs(candidate-c.lateral)*.40+Math.abs(candidate-c.lane)*.15;
-   for(const {o,gap} of rivals)if(gap>-3.8&&gap<12&&Math.abs(o.lateral-candidate)<1.85)cost+=gap<3.8?13:(12-gap)*.65;
-   if(cost<best){best=cost;lane=candidate;}
-  }
-  for(const {o,gap} of rivals)if(gap>0&&gap<12&&Math.abs(o.lateral-lane)<1.75){
-   const lead=Math.hypot(o.vx,o.vz);trafficLimit=Math.min(trafficLimit,Math.max(2.5,lead+Math.max(0,gap-4.1)*.85));
-  }
- }
- if(c.progress>RAMP.start-38||c.progress<JUMP_LANDING.end)lane*=.15;
- let q=routePose(r,future,lane),target=Math.atan2(q.x-c.x,q.z-c.z),err=wrap(target-c.yaw);
- const gripAccel=5.9*grip;
- let desired=clamp(Math.sqrt(gripAccel/Math.max(.010,bend))*c.aiSkill*tune.pace,6.1*tune.pace,tune.top);
- // Stronger brake anticipation, avoid driving straight into hairpins.
- desired*=1-.12*Math.min(1,Math.abs(err));desired=Math.min(desired,trafficLimit);
- return {steer:clamp(err*tune.turn,-1,1),throttle:clamp((desired-speed)*.43,0,1),brake:clamp((speed-desired)*.34,0,1),handbrake:Math.abs(err)>.77&&speed>8.5?.15:0,headingTarget:target,headingStrength:tune.heading};
+ return opponentRacecraft(r,c,grip,others,difficulty,{routePose,curvature,AI_DIFFICULTIES,RAMP,JUMP_LANDING});
 }
 // Arcade curb response: the track boundary remains solid, but a brush is a
 // guided deflection instead of a repeated 14% speed penalty. Preserve road
@@ -99,12 +76,12 @@ export function resolveCurbContact(track,c,q,dt){
   const direction=Math.abs(tangent)>.40?Math.sign(tangent):(facing<-.18?-1:1);
   // Redirection uses existing kinetic energy, never accelerates a stationary
   // car or adds speed; a shallow brush keeps virtually all tangent speed.
-  const inward=Math.min(1.25,speed*.30,.24+outward*.13+excess*3);
+  const inward=Math.min(1.35,speed*.30,.16+outward*.15+excess*2.6);
   const along=Math.min(Math.sqrt(tangent*tangent+outward*outward*.62),Math.sqrt(Math.max(0,speed*speed-inward*inward)));
   c.vx=tx*direction*along-nx*inward;c.vz=tz*direction*along-nz*inward;
-  if(Math.sin(c.yaw)*nx+Math.cos(c.yaw)*nz>.08){
+  if(Math.sin(c.yaw)*nx+Math.cos(c.yaw)*nz>.12&&outward>.6){
    const goal=Math.atan2(tx*direction-nx*.20,tz*direction-nz*.20);
-   c.yaw=wrap(c.yaw+wrap(goal-c.yaw)*Math.min(.16,dt*4.5));
+   c.yaw=wrap(c.yaw+wrap(goal-c.yaw)*Math.min(.14,dt*(2.8+Math.min(2,outward*.18))));
    c.w*=Math.max(0,1-dt*4);
   }
   // Strong impacts are still counted, but grazing a curb is not a crash.

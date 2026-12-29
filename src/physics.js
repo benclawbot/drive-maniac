@@ -2,7 +2,7 @@
 export const MAX_DRIVE_SPEED=26.4;
 export const DT=1/60, clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), lerp=(a,b,t)=>a+(b-a)*t;
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
-export function carState(x,z,heading,progress=0){return {x,z,y:0,vx:0,vz:0,yaw:heading,w:0,roll:0,pitch:0,rollVelocity:0,pitchVelocity:0,heave:0,heaveVelocity:0,steer:0,progress,lap:0,finished:false,finishTime:null,slip:0,air:false};}
+export function carState(x,z,heading,progress=0){return {x,z,y:0,vx:0,vz:0,yaw:heading,w:0,roll:0,pitch:0,rollVelocity:0,pitchVelocity:0,heave:0,heaveVelocity:0,landingLoad:0,steer:0,rearGripFactor:1,progress,lap:0,finished:false,finishTime:null,slip:0,air:false};}
 export const SUSPENSION={maxRoll:2.7*Math.PI/180,maxPitch:1.6*Math.PI/180,maxCompression:.055,maxDroop:.030};
 // Stiff, well-damped GT-style chassis. Relative to the road rather than the
 // world horizon. Semi-implicit spring integration at the game's fixed 60Hz.
@@ -16,14 +16,19 @@ function spring(c,k,v,target,hz,damping,limitLow,limitHigh,dt){
 export function updateSuspension(c,ax,ay,dt=DT){
  // Actual lateral force tips the top of the body opposite turn acceleration.
  // Positive local-X force -> positive local-Z roll -> upper chassis moves -X.
- const roll=c.air?0:clamp(ay*.0047,-SUSPENSION.maxRoll,SUSPENSION.maxRoll);
- const pitch=c.air?0:clamp(ax*.0026,-SUSPENSION.maxPitch,SUSPENSION.maxPitch);
- spring(c,'roll','rollVelocity',roll,2.7,.88,-SUSPENSION.maxRoll,SUSPENSION.maxRoll,dt);
- spring(c,'pitch','pitchVelocity',pitch,3.0,.91,-SUSPENSION.maxPitch,SUSPENSION.maxPitch,dt);
- spring(c,'heave','heaveVelocity',c.air?.022:0,2.8,.82,-SUSPENSION.maxCompression,SUSPENSION.maxDroop,dt);
+ const roll=c.air?0:clamp(ay*.0042,-SUSPENSION.maxRoll,SUSPENSION.maxRoll);
+ const pitch=c.air?0:clamp(ax*.0028,-SUSPENSION.maxPitch,SUSPENSION.maxPitch);
+ spring(c,'roll','rollVelocity',roll,2.9,.94,-SUSPENSION.maxRoll,SUSPENSION.maxRoll,dt);
+ spring(c,'pitch','pitchVelocity',pitch,3.2,.95,-SUSPENSION.maxPitch,SUSPENSION.maxPitch,dt);
+ const load=c.air?0:(c.landingLoad||0);
+ spring(c,'heave','heaveVelocity',c.air?.022:-Math.min(SUSPENSION.maxCompression,Math.min(.012,Math.hypot(ax,ay)*.001)+load),3.1,.88,-SUSPENSION.maxCompression,SUSPENSION.maxDroop,dt);
+ c.landingLoad=load*Math.exp(-dt*7);
 }
-export function suspensionLanding(c,impact){c.heaveVelocity=clamp((c.heaveVelocity||0)-Math.min(1.02,Math.abs(impact)*.24),-1.02,.35);}
-export function resetSuspension(c){Object.assign(c,{roll:0,pitch:0,rollVelocity:0,pitchVelocity:0,heave:0,heaveVelocity:0});}
+export function suspensionLanding(c,impact){
+ c.landingLoad=clamp(Math.abs(impact)*.009,0,SUSPENSION.maxCompression);
+ c.heaveVelocity=clamp((c.heaveVelocity||0)-Math.min(1.24,Math.abs(impact)*.29),-1.24,.35);
+}
+export function resetSuspension(c){Object.assign(c,{roll:0,pitch:0,rollVelocity:0,pitchVelocity:0,heave:0,heaveVelocity:0,landingLoad:0,rearGripFactor:1});}
 export function stepCar(c,input,grip=1,dt=DT){
  const steering=clamp(input.steer||0,-1,1), throttle=clamp(input.throttle||0,0,1),brake=clamp(input.brake||0,0,1),hb=clamp(input.handbrake||0,0,1);
  let f={x:Math.sin(c.yaw),z:Math.cos(c.yaw)},r={x:Math.cos(c.yaw),z:-Math.sin(c.yaw)};
@@ -31,8 +36,9 @@ export function stepCar(c,input,grip=1,dt=DT){
  const speed=Math.hypot(u,v),agile=Boolean(input.agileSteering),speedFraction=clamp(speed/MAX_DRIVE_SPEED,0,1);
  // Faster driver steering, still progressively limited as speed increases.
  // Opponent controller retains its original calibration.
- const sl=agile?clamp(.64-speed*.013,.23,.64):clamp(.62-speed*.014,.19,.62);
- c.steer=lerp(c.steer,steering*sl,Math.min(1,dt*(agile?16.5:11)));
+ const sl=agile?clamp(.65-speed*.013,.24,.65):clamp(.62-speed*.014,.19,.62);
+ const reversing=c.steer*steering<-.004;
+ c.steer=lerp(c.steer,steering*sl,1-Math.exp(-dt*(agile?(reversing?25:19):12)));
  // A free-flight car keeps horizontal momentum. Wheels turning or braking
  // in the air cannot push on the road; preserve a little existing yaw inertia.
  if(c.air){
@@ -46,25 +52,37 @@ export function stepCar(c,input,grip=1,dt=DT){
  const rolling=clamp(speed/2,0,1);
  const frontSlip=Math.atan2(v+1.1*c.w,Math.max(2,Math.abs(u)))-c.steer*Math.sign(u||1);
  const rearSlip=Math.atan2(v-1.1*c.w,Math.max(2,Math.abs(u)));
- const front=-Math.tanh(frontSlip*3.2)*grip*7.5*rolling*(1-.31*brake);
- const rear=-Math.tanh(rearSlip*3.2)*grip*7.5*rolling*(1-.79*hb)*(1-.22*throttle*Math.abs(steering));
+ // Forward load transfer keeps the front tyres steering while trail braking.
+ const front=-Math.tanh(frontSlip*3.2)*grip*7.8*rolling*(1-.13*brake);
+ const signedSlip=Math.atan2(v,Math.max(2,Math.abs(u)));
+ // Power rotation is progressive. Relax the rear contact patch first on a
+ // handbrake pull, then restore grip over a short interval when released.
+ const powerLoss=throttle*Math.abs(steering)*(.17+.12*clamp(Math.abs(signedSlip)/.40,0,1));
+ const rearTarget=clamp((1-.80*hb)*(1-powerLoss)*(1-.10*brake),.16,1);
+ c.rearGripFactor=lerp(c.rearGripFactor??1,rearTarget,1-Math.exp(-dt*(rearTarget<(c.rearGripFactor??1)?20:9)));
+ const rear=-Math.tanh(rearSlip*3.2)*grip*7.8*rolling*c.rearGripFactor;
  // Braking is available only through tyre grip and opposes motion even
  // during a sideways slide. A wet or snowy course has longer stopping distances.
  // A reverse command takes over only after stopping or while already backing.
  const reverse=!input.noReverse&&brake>.05&&throttle<.05&&(speed<.2||(u<-.1&&Math.abs(v)<Math.max(1.4,-u*.75)));
  const drag=(reverse?.16:input.fastDrive?10/(MAX_DRIVE_SPEED*MAX_DRIVE_SPEED):.018)*u*Math.abs(u);
  const propel=(reverse?-brake*4:throttle*10)-drag;
- const retard=Math.min(speed/dt,((reverse?0:brake*10)+hb*3.8)*grip);
+ const retard=Math.min(speed/dt,((reverse?0:brake*11.6)+hb*3.8)*grip);
  let tireX=-(speed>1e-5?retard*u/speed:0),tireY=(front+rear)*.5-(speed>1e-5?retard*v/speed:0);
  // The same contact patch cannot supply unlimited cornering and braking
  // forces simultaneously. Share a modest combined longitudinal/lateral budget.
- const tireScale=Math.min(1,11.2*grip/Math.max(1e-5,Math.hypot(tireX,tireY)));
+ const tireScale=Math.min(1,12.0*grip/Math.max(1e-5,Math.hypot(tireX,tireY)));
  let ax=propel+tireX*tireScale,ay=tireY*tireScale;
  const yawGain=agile?.67-.045*speedFraction:.55,yawDamping=agile?1.02:.85;
- c.w+=((front-rear)*tireScale*1.12*yawGain-c.w*yawDamping)*dt;
+ // During a released drift, natural countersteer aligns the chassis
+ // with its momentum; no direct rotation or velocity snap.
+ const counter=steering*signedSlip>0||Math.abs(steering)<.10;
+ const recovery=agile?clamp((Math.abs(signedSlip)-.12)/.45,0,1)*(1-hb)*(counter?1:.23)*rolling:0;
+ const align=agile&&u>0?clamp(signedSlip*4.2,-2.6,2.6)*grip*recovery:0;
+ c.w+=((front-rear)*tireScale*1.12*yawGain+align-c.w*(yawDamping+recovery*1.4))*dt;
  if(speed<2)c.w=lerp(c.w,steering*u*(agile?.39:.32),dt*(agile?8:6));
  // Starter Kit direction assist: responsive at low speed, tire dynamics dominate at speed.
- if(Number.isFinite(input.headingTarget)){const err=wrap(input.headingTarget-c.yaw),assist=agile?clamp(1-speed/18,.20,1):clamp(1-speed/15,.12,1);const strength=clamp(input.headingStrength??1,.10,1),micro=strength+(1-strength)*(.48+.52*Math.sqrt(Math.min(1,Math.abs(err)/.45)));const maxRate=agile?3.1:2.8;c.w=lerp(c.w,clamp(err*(agile?3.4:3)*micro*strength,-maxRate,maxRate),1-Math.exp(-dt*(agile?8.5:7)*assist*rolling));}
+ if(Number.isFinite(input.headingTarget)){const err=wrap(input.headingTarget-c.yaw),assist=agile?clamp(1-speed/18,.20,1):clamp(1-speed/15,.12,1);const strength=clamp(input.headingStrength??1,.10,1),micro=strength+(1-strength)*(.48+.52*Math.sqrt(Math.min(1,Math.abs(err)/.45)));const maxRate=agile?3.1:2.8;c.w=lerp(c.w,clamp(err*(agile?3.4:3)*micro*strength,-maxRate,maxRate),1-Math.exp(-dt*(agile?8.5:7)*assist*rolling*(1-.50*recovery)));}
  c.vx+=(ax*f.x+ay*r.x)*dt;c.vz+=(ax*f.z+ay*r.z)*dt;
  if(input.noReverse&&brake>0&&throttle===0&&Math.hypot(c.vx,c.vz)<.45){c.vx=0;c.vz=0;}
  c.yaw=wrap(c.yaw+c.w*dt); c.x+=c.vx*dt;c.z+=c.vz*dt;

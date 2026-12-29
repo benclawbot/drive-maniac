@@ -54,11 +54,16 @@ export function resolveCarCollision(a,b,contact=carContact(a,b)){
   impact=-vn;
   // Damp GT3 bodywork contacts: light taps slide, harder hits exchange
   // momentum with a small bounce, not a huge arcade launch.
-  const restitution=impact>3?.13:.035;
+  const t={x:-n.z,z:n.x},slide=Math.abs(relativeNormalVelocity(a,b,ra,rb,t));
+  const glancing=slide>impact*1.65&&impact<4.5;
+  const restitution=glancing?.025:impact>3?.13:.035;
   const j=-(1+restitution)*vn/denominator(ra,rb,n);
   apply(a,b,ra,rb,n,j);
-  const t={x:-n.z,z:n.x},vt=relativeNormalVelocity(a,b,ra,rb,t);
-  const jt=clamp(-vt/denominator(ra,rb,t),-j*.19,j*.19);
+  const vt=relativeNormalVelocity(a,b,ra,rb,t);
+  // A sideswipe is a low-friction scrape: preserve the motion along
+  // bodywork instead of making a brief contact feel like a full brake.
+  const friction=glancing?.075:.17;
+  const jt=clamp(-vt/denominator(ra,rb,t),-j*friction,j*friction);
   apply(a,b,ra,rb,t,jt);
  }
  // Full footprint separation, with a tiny skin. More passes handle packs

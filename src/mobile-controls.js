@@ -8,7 +8,7 @@
  */
 import {clamp,wrap,MAX_DRIVE_SPEED} from './physics.js';
 export const DEADZONE=.075, RANGE=100;
-export const THROTTLE_EXPONENT=2.05, STEERING_EXPONENT=1.55;
+export const THROTTLE_EXPONENT=2.05, STEERING_EXPONENT=1.45;
 // Progressive response maps the first half of physical travel to about one fifth of demand.
 export function exponentialResponse(magnitude,exponent=THROTTLE_EXPONENT){
  return Math.pow(clamp((magnitude-DEADZONE)/(1-DEADZONE),0,1),exponent);
@@ -37,14 +37,16 @@ export function worldHeading(x,y,azimuth,elevation=Math.PI/2){
  return Math.atan2(wx,wz);
 }
 // Driver-relative right is -yaw in our +Z-forward, Y-up world.
-export function conventionalSteer(stick){return -clamp(stick||0,-1,1);}
+export function conventionalSteer(stick){
+ const x=clamp(stick||0,-1,1);return -Math.sign(x)*Math.pow(Math.abs(x),STEERING_EXPONENT);
+}
 export function directionalInput(vector,car,azimuth,elevation,grip=1,cornerLimit=Infinity){
  const mag=Math.min(1,Math.hypot(vector.x,vector.y));
  const speed=Math.hypot(car.vx,car.vz);
  if(mag<=DEADZONE)return {steer:0,throttle:0,brake:clamp(speed*.13,0,.85),handbrake:0,noReverse:true,agileSteering:true};
  const heading=worldHeading(vector.x,vector.y,azimuth,elevation);
  const error=wrap(heading-car.yaw);
- const demand=exponentialResponse(mag),authority=.15+.85*demand;
+ const demand=exponentialResponse(mag),authority=.18+.82*demand;
  // Analog radius commands target speed, angle commands desired direction.
  // A large direction change at speed brakes before the rotation; at walking
  // speed the car can turn out of a wall instead of reversing into it.
@@ -56,8 +58,8 @@ export function directionalInput(vector,car,azimuth,elevation,grip=1,cornerLimit
  let throttle=Math.min(clamp((wanted-speed)*.40,0,1),authority);
  let brake=clamp((speed-wanted)*.36,0,1);
  if(!assist&&mag>=.985){throttle=1;brake=0;}
- const steerRaw=clamp(error*2.9,-1,1);
- return {steer:Math.sign(steerRaw)*Math.pow(Math.abs(steerRaw),1+(STEERING_EXPONENT-1)*(1-demand))*authority,throttle,brake,handbrake:0,noReverse:true,headingTarget:heading,headingStrength:authority,fastDrive:!assist,agileSteering:true};
+ const steerRaw=clamp(error/.44,-1,1);
+ return {steer:Math.sign(steerRaw)*Math.pow(Math.abs(steerRaw),STEERING_EXPONENT+.4*(1-demand))*authority,throttle,brake,handbrake:0,noReverse:true,headingTarget:heading,headingStrength:authority,fastDrive:!assist,agileSteering:true};
 }
 export class FloatingJoystick{
  constructor({zone,base,knob,onCamera=()=>{}}){

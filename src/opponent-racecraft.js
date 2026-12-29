@@ -1,0 +1,110 @@
+// Opponent racecraft generates the same throttle, steering and braking inputs
+// a player uses. No velocity assignment, teleport, lap shortcut or catch-up
+// boost. Track station is wrapped explicitly at the finish line.
+import {clamp,wrap,MAX_DRIVE_SPEED} from './physics.js';
+const mod=(x,n)=>((x%n)+n)%n;
+const signed=(a,b,n)=>mod(a-b+n/2,n)-n/2;
+const speedOf=c=>Math.hypot(c.vx,c.vz);
+const raceTraits=Object.freeze({
+ easy:{aggression:.45,headway:.72,passDelay:1.4,mistakeRate:.28,mistakeLoss:.22},
+ normal:{aggression:.66,headway:.60,passDelay:1.06,mistakeRate:.18,mistakeLoss:.16},
+ hard:{aggression:.82,headway:.48,passDelay:.88,mistakeRate:.10,mistakeLoss:.10},
+ expert:{aggression:.95,headway:.42,passDelay:.74,mistakeRate:.04,mistakeLoss:.065}
+});
+// A pure integer hash of station-zone, lap and car ID. One mistake opportunity
+// per sector, stable across frame rates, pauses, and identical race replays.
+const hash=(a,b,c)=>{let x=Math.imul(a+31,0x9e3779b1)^Math.imul(b+71,0x85ebca6b)^Math.imul(c+139,0xc2b2ae35);x^=x>>>16;x=Math.imul(x,0x7feb352d);x^=x>>>15;return (x>>>0)/4294967296;};
+export function racecraftMistake(c,track,traits,eligible=true){
+ const sectorSize=Math.max(1,Math.round(track.n/12)),zone=Math.floor(mod(c.progress,track.n)/sectorSize),phase=mod(c.progress,sectorSize)/sectorSize,lap=Math.max(0,Math.floor((c.distance??0)/track.n));
+ if(!eligible||phase<.27||phase>.79||hash(c.id??0,lap,zone)>=traits.mistakeRate)return {loss:0,offset:0};
+ const wave=Math.sin(Math.PI*(phase-.27)/.52);
+ return {loss:wave*traits.mistakeLoss,offset:wave*(hash(c.id??0,lap+73,zone)>.5?1:-1)*.52};
+}
+function rivalsAlong(r,c,others,step){
+ const result=[];for(const o of others){if(o===c||o.finished||Math.abs((o.y||0)-(c.y||0))>1.45||o.air!==c.air&&Math.abs((o.y||0)-(c.y||0))>.8)continue;
+  const gap=signed(o.progress,c.progress,r.n)/step;if(gap< -22||gap>36)continue;
+  result.push({o,gap,speed:speedOf(o)});
+ }return result;
+}
+const laneIsOpen=(lane,rivals,speed,aggression)=>{
+ for(const v of rivals){const separation=Math.abs(v.o.lateral-lane),closing=speed-v.speed;
+  // Check current side-by-side and predictive envelopes, not only the lead car.
+  if(separation<2.02){if(v.gap>-4.3&&v.gap<5.1)return false;const predicted=v.gap-closing*(.48+.20*(1-aggression));if(predicted> -4.0&&predicted<4.8)return false;}
+ }return true;
+};
+function laneTransitionOpen(lane,current,rivals,speed,aggression){
+ if(!laneIsOpen(lane,rivals,speed,aggression))return false;
+ if(Math.abs(lane-current)<.55)return true;
+ const lo=Math.min(lane,current)-1.75,hi=Math.max(lane,current)+1.75;
+ return !rivals.some(v=>v.gap> -4.3&&v.gap<4.9&&v.o.lateral>lo&&v.o.lateral<hi);
+}
+function laneCost(lane,rivals,c,speed,preferred,traits){
+ let cost=Math.abs(lane-c.lateral)*.38+Math.abs(lane-preferred)*.16;
+ for(const v of rivals){const d=Math.abs(v.o.lateral-lane);if(d>2.1)continue;
+  const ahead=v.gap,closing=speed-v.speed,predicted=ahead-closing*.63;
+  if(ahead> -4.3&&ahead<4.6)cost+=18;
+  if(predicted> -4.0&&predicted<5.0)cost+=9;
+  if(ahead>4.6&&ahead<19&&closing>-.15)cost+=(19-ahead)*(.27+traits.aggression*.20);
+ }
+ return cost;
+}
+export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geometry,dt=1/60){
+ const {routePose,curvature,AI_DIFFICULTIES,RAMP,JUMP_LANDING}=geometry,tune=AI_DIFFICULTIES[difficulty]||AI_DIFFICULTIES.normal,traits=raceTraits[difficulty]||raceTraits.normal;
+ const speed=speedOf(c),step=r.n/r.length,p=mod(c.progress,r.n),bend=curvature(r,p),rivals=rivalsAlong(r,c,others,step);
+ // Clamp lane to the actual same-level road envelope; jumps narrow to centre.
+ const lineLimit=Math.max(.5,r.width*.5-1.62),baseLane=clamp(c.lane||0,-lineLimit,lineLimit),neutralJump=p>RAMP.start-38||p<JUMP_LANDING.end;
+ const state=c._racecraft??={lane:baseLane,cooldown:0,decision:'line'};state.cooldown=Math.max(0,state.cooldown-dt);
+ const preferred=neutralJump?baseLane*.15:baseLane;
+ let lane=clamp(state.lane,-lineLimit,lineLimit),decision='line';
+ if(neutralJump){lane=preferred;state.cooldown=0;decision='jump';}
+ else if(!c.air&&state.cooldown>0&&Math.abs(lane-c.lateral)>.55&&!laneTransitionOpen(lane,c.lateral,rivals,speed,traits.aggression)){
+  // A rival may enter the committed lane mid-pass. Yield at our current
+  // position rather than steering suddenly across another occupied lane.
+  lane=clamp(c.lateral,-lineLimit,lineLimit);state.cooldown=.12;decision='yield';
+ }else if(!c.air&&state.cooldown<=0){
+  const ahead=rivals.filter(v=>v.gap>2.8&&v.gap<20&&Math.abs(v.o.lateral-c.lateral)<2.0&&v.speed<speed+1.1).sort((a,b)=>a.gap-b.gap)[0];
+  const trailing=rivals.filter(v=>v.gap< -6.1&&v.gap> -17&&v.speed>speed+1.2).sort((a,b)=>b.gap-a.gap)[0];
+  const options=[lane,preferred,-Math.sign(preferred||1)*Math.min(2.1,lineLimit),0,Math.min(2.5,lineLimit),-Math.min(2.5,lineLimit)];
+  let best=Infinity,chosen=lane;
+  for(const candidate of options){const moving=Math.abs(candidate-c.lateral)>.48;
+   if(moving&&!laneTransitionOpen(candidate,c.lateral,rivals,speed,traits.aggression))continue;
+   // No reactive swerving toward a trailing car. Defense is a committed
+   // choice of the existing racing line; leave room if a rival is alongside.
+   let cost=laneCost(candidate,rivals,c,speed,preferred,traits);
+   if(ahead&&Math.abs(candidate-ahead.o.lateral)>2.02)cost-=Math.min(4.0,traits.aggression*3.2);
+   if(trailing&&!ahead&&bend<.10&&Math.abs(candidate-preferred)<.8)cost-=.75*traits.aggression;
+   if(cost<best){best=cost;chosen=candidate;}
+  }
+  // An attempted overtake stays committed for long enough to finish moving
+  // across the lane. If the destination becomes occupied, still brake; never ram.
+  if(Math.abs(chosen-lane)>.12){lane=chosen;state.cooldown=traits.passDelay;decision=ahead?'pass':trailing?'defend':'line';}
+ }else decision=state.decision;
+ state.lane=lane;state.decision=decision;
+ // Deterministic minor hesitations, never intentionally fail the jump or
+ // create a crash at intersections. Offset is bounded to the valid road.
+ const mistake=racecraftMistake(c,r,traits,!neutralJump&&!c.air&&bend<.095&&rivals.every(v=>Math.abs(v.gap)>6));
+ lane=clamp(lane+mistake.offset,-lineLimit,lineLimit);
+ const look=clamp((3.7+speed*tune.look)*(1-.20*clamp(bend/.18,0,1)),4,13),q=routePose(r,p+look*step,lane),target=Math.atan2(q.x-c.x,q.z-c.z),err=wrap(target-c.yaw);
+ const skill=c.aiSkill??1,top=Math.min(MAX_DRIVE_SPEED,tune.top),gripAccel=5.9*grip;
+ const paceAt=k=>clamp(Math.sqrt(gripAccel/Math.max(.010,k))*skill*tune.pace,6.1*tune.pace,top);
+ let desired=paceAt(bend);
+ // Brake before a bend rather than braking after the steering error appears.
+ // Local curve speed + reachable braking distance; same vehicle grip limit.
+ // Short horizon preserves the established fast GT3 race pace.
+ if(!neutralJump){for(const metres of [11,20]){const upcoming=paceAt(curvature(r,p+metres*step)),reachable=Math.sqrt(upcoming*upcoming+2*8.0*grip*metres);desired=Math.min(desired,reachable);}}
+ desired*=1-.12*Math.min(1,Math.abs(err));desired*=1-mistake.loss;
+ for(const v of rivals){if(v.gap<=0||v.gap>24)continue;
+  const intoLane=Math.abs(v.o.lateral-lane)<1.86,currentlyInLane=Math.abs(v.o.lateral-c.lateral)<1.82;
+  if(!intoLane&&!currentlyInLane)continue;
+  // Follow the car in the actual lane until we have cleared it laterally.
+  // Target closing rate is derived from headway, rather than a speed boost.
+  const gapMin=4.35+traits.headway*Math.max(0,speed-v.speed);
+  const safe=Math.max(0,v.gap-gapMin),closingBudget=safe*.88;
+  const limit=v.speed+closingBudget;
+  if(v.gap<5.0&&currentlyInLane)desired=Math.min(desired,Math.max(0,v.speed-(5-v.gap)*1.35));
+  else desired=Math.min(desired,Math.max(0,limit));
+ }
+ // Never command reverse, including on a blocked start grid. The regular
+ // physics resolves any unavoidable contact and all launch/landing geometry.
+ return {steer:clamp(err*tune.turn,-1,1),throttle:clamp((desired-speed)*.43,0,1),brake:clamp((speed-desired)*.34,0,1),handbrake:Math.abs(err)>.77&&speed>8.5?.15:0,headingTarget:target,headingStrength:tune.heading,noReverse:true};
+}

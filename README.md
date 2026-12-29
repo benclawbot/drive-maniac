@@ -2,11 +2,11 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V15**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V19**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
-A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V15 is a public hardware-testing release with 136 passing automated tests.
+A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V19 is the driveability refinement release; physical-device handling and FPS require player testing.
 
 - Fixed-step race simulation, real forward/backward lap accounting, grade-separated projection, AI rivals, drift, collisions, launches and landings.
 - Authentic provided GT3 source shape at close range; independent wheel pivots and distance-only LOD.
@@ -14,6 +14,15 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V19 — driving feel and racecraft
+
+- Progressive analog steering around centre; faster countersteer response and full manual throttle retained at maximum touch travel.
+- Stronger service braking with weather-specific grip and front-axle steering under combined loads. Smooth rear grip recovery after handbrake/power drift, rather than snapping yaw or velocity.
+- Low-friction glancing vehicle contact, gentler curb deflection, wheel-aligned suspension with bounded weight transfer and a short landing compression impulse.
+- Camera previews the approaching road and ramps by widening the lens smoothly while the player remains exactly centred; manual orbit, distance and close zoom stay available.
+- Opponents anticipate bends, follow safely, commit to clear overtaking lanes, defend without reactive blocking, and make small repeatable difficulty-dependent mistakes. They use the same driving physics and never receive a catch-up boost.
+- V18 adaptive pixel scaling, vehicle LOD, section-wide viaduct cutaway, original scenery and models, soundtrack and sound effects are retained.
 
 ## Audio and visual overhaul
 
