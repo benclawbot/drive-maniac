@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {projectHeroRoute} from './hero-route.js';
+import {roadLightingControl,ROAD_LIGHT_GLSL} from './cinematic-lighting.js';
 
 // 0 dry (including night), 1 rain, 2 snow. Only this small uniform changes with weather.
 export const surfaceWeather={value:0};
@@ -20,7 +21,8 @@ export async function loadRoadProbe(){
   return {texture:t,position:new T.Vector3(...p.position)};
  }catch(e){console.warn('Corner reflection probe unavailable',e);return {};}})();
  const detailJob=new T.TextureLoader().loadAsync('./assets/pbr/bloodshot-asphalt-v1.png').then(t=>{fieldSettings(t);t.wrapT=T.RepeatWrapping;return t;}).catch(()=>null);
- const [field,probe,detail]=await Promise.all([fieldJob,probeJob,detailJob]);return {...probe,field,detail};
+ const lightJob=new T.TextureLoader().loadAsync('./assets/pbr/road-lightfield-v24.png').then(t=>{fieldSettings(t);t.flipY=false;return t;}).catch(()=>null);
+ const [field,probe,detail,lightField]=await Promise.all([fieldJob,probeJob,detailJob,lightJob]);return {...probe,field,detail,lightField};
 }
 // The authored road has five vertices in each sample cross-section. Use its
 // true branch/index, including exactly overlapping decks. Validate every centre
@@ -43,7 +45,7 @@ export function setRoadCoordinates(mesh,track,span=null){
  g.setAttribute('raceSurface',new T.BufferAttribute(ar,3));return Boolean(ordered||rampRows);
 }
 export function tuneRoadSurface(mesh,track,probe=null,span=null){
- const ordered=setRoadCoordinates(mesh,track,span),m=mesh.material,hasProbe=Boolean(probe?.texture),field=probe?.field||neutralField(),detail=probe?.detail;
+ const ordered=setRoadCoordinates(mesh,track,span),m=mesh.material,hasProbe=Boolean(probe?.texture),field=probe?.field||neutralField(),detail=probe?.detail,lightField=probe?.lightField;
  m.userData.trackSpaceRoad=true;m.userData.authoredRoadCoordinates=ordered;
  // Bitumen is rough dielectric aggregate. A permanent car-paint clearcoat made
  // even sunlit dry asphalt look like a plastic runway; the wet layer is local now.
@@ -51,12 +53,12 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
  m.metalness=0;m.color.setScalar(1.38);m.roughness=.78;m.envMapIntensity=.76;
  const hwidth=track.width/2,edge=(hwidth-.73).toFixed(4);
  m.onBeforeCompile=shader=>{
-  const u=shader.uniforms;u.surfaceWeather=surfaceWeather;u.roadField={value:field};if(detail)u.bloodRoad={value:detail};
+  const u=shader.uniforms;u.surfaceWeather=surfaceWeather;u.roadField={value:field};if(detail)u.bloodRoad={value:detail};u.roadLightingControl=roadLightingControl;if(lightField)u.roadLightField={value:lightField};
   if(hasProbe){u.cornerProbe={value:probe.texture};u.cornerProbeCenter={value:probe.position};}
   shader.vertexShader='attribute vec3 raceSurface; varying vec3 roadFrame; varying vec3 roadWorld;\n'+shader.vertexShader;
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    roadFrame=raceSurface;roadWorld=(modelMatrix*vec4(position,1.0)).xyz;`);
-  shader.fragmentShader='varying vec3 roadFrame; varying vec3 roadWorld; uniform float surfaceWeather; uniform sampler2D roadField;\n'+(detail?'uniform sampler2D bloodRoad;\n':'')+(hasProbe?'uniform samplerCube cornerProbe; uniform vec3 cornerProbeCenter;\n':'')+shader.fragmentShader;
+  shader.fragmentShader='varying vec3 roadFrame; varying vec3 roadWorld; uniform float surfaceWeather; uniform sampler2D roadField;\n'+(detail?'uniform sampler2D bloodRoad;\n':'')+(hasProbe?'uniform samplerCube cornerProbe; uniform vec3 cornerProbeCenter;\n':'')+'uniform vec2 roadLightingControl;\n'+(lightField?'uniform sampler2D roadLightField;\n':'')+ROAD_LIGHT_GLSL+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    float rdLat=roadFrame.x;
    vec2 rdPhase=roadFrame.yz;
@@ -68,6 +70,11 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    vec4 rdField=textureGrad(roadField,rdUV,
     vec2(dot(rdGrad,dFdx(rdPhase)),dFdx(rdUV.y)),
     vec2(dot(rdGrad,dFdy(rdPhase)),dFdy(rdUV.y)));
+   float rdEdgeOcc=smoothstep(${(hwidth-1.15).toFixed(4)},${(hwidth-.42).toFixed(4)},abs(rdLat));
+   ${lightField?`vec2 rdBakedIllum=textureGrad(roadLightField,rdUV,
+    vec2(dot(rdGrad,dFdx(rdPhase)),dFdx(rdUV.y)),
+    vec2(dot(rdGrad,dFdy(rdPhase)),dFdy(rdUV.y))).rg;`:'vec2 rdBakedIllum=vec2(1.);'}
+   vec3 rdLight=dmRoadLightFactors(rdBakedIllum,rdEdgeOcc,roadLightingControl);
    float rdRubber=rdField.r,rdBasin=rdField.g,rdPatch=rdField.b;
    float rdRain=1.-step(.45,abs(surfaceWeather-1.));float rdSnow=step(1.5,surfaceWeather);
    float rdVerge=smoothstep(${(hwidth-1.68).toFixed(4)},${(hwidth-.49).toFixed(4)},abs(rdLat));
@@ -111,7 +118,7 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    vec3 rdPackedSnow=mix(vec3(.36,.463,.565),vec3(.18,.248,.29),rdCompaction)*(.86+.21*rdAggregate);
    vec3 rdSnowColour=mix(rdCleanSnow,rdPackedSnow,rdCompaction*.90);
    rdSnowColour=mix(rdSnowColour,rdOchre,rdPaint*(.025+.11*(1.-rdPowder)));
-   diffuseColor.rgb=mix(rdDryPaint,rdSnowColour,rdSnow);`);
+   diffuseColor.rgb=mix(rdDryPaint,rdSnowColour,rdSnow)*(1.-.075*rdEdgeOcc);`);
   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    float rdDryRough=clamp(roughnessFactor+.13+(rdBlood.b-.759)*.20+(rdPatch-.5)*.19-rdRubber*.12,.58,.96);
    roughnessFactor=mix(rdDryRough,.255,rdFilm);
@@ -125,6 +132,11 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    vec3 rbGrad=sign(rbDet)*(dFdx(rdBlood.g)*rbR1+dFdy(rdBlood.g)*rbR2);
    normal=normalize(max(abs(rbDet),1e-8)*normal-rbGrad*.0012);`:''}
    normal=normalize(mix(normal,rdGeometricNormal,clamp(rdPuddle*.94+rdFilm*.07+rdSnow*.32,0.,.98)));`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',`#include <aomap_fragment>
+   reflectedLight.indirectDiffuse*=rdLight.x;
+   reflectedLight.indirectSpecular*=rdLight.z;
+   reflectedLight.directDiffuse*=rdLight.y;
+   reflectedLight.directSpecular*=rdLight.y;`);
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
    // Reflection comes from this actual bend, not a screen-space march.
    // Outside this probe's radius the HDR environment is provided by normal PBR.
@@ -135,9 +147,9 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    vec3 rdLocal=textureLod(cornerProbe,rdDirection,mix(3.2,.75,rdPuddle)).rgb;
    rdSceneSpec=mix(rdSceneSpec,rdLocal,rdNearProbe*.85);`:''}
    float rdFresnel=.34+.64*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-   outgoingLight=mix(outgoingLight,rdSceneSpec,clamp((rdPuddle*.87+rdFilm*.19)*rdFresnel,0.,.74));
+   outgoingLight=mix(outgoingLight,rdSceneSpec*rdLight.z,clamp((rdPuddle*.87+rdFilm*.19)*rdFresnel,0.,.74));
    #endif
    #include <opaque_fragment>`);
  };
- m.customProgramCacheKey=()=> 'cascade-route-wear-bloodshot-v1-'+Boolean(detail)+'-'+hasProbe+'-'+Boolean(span)+'-'+Boolean(span?.stunt);m.needsUpdate=true;
+ m.customProgramCacheKey=()=> 'cascade-route-wear-bloodshot-v1-'+Boolean(detail)+'-'+hasProbe+'-'+Boolean(span)+'-'+Boolean(span?.stunt)+'-light-v24-'+Boolean(lightField);m.needsUpdate=true;
 }

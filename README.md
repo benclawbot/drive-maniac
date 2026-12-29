@@ -2,11 +2,11 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V23**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V24**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
-A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V23 adds rounded, glossy 3D racing kerbs; physical-device handling and FPS require player testing.
+A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V24 adds baked ambient/contact and soft sunlight visibility, weather-calibrated foliage, and a cleaner cinematic finish; V23 rounded, glossy 3D kerbs remain intact; physical-device handling and FPS require player testing.
 
 - Fixed-step race simulation, real forward/backward lap accounting, grade-separated projection, AI rivals, drift, collisions, launches and landings.
 - Authentic provided GT3 source shape at close range; independent wheel pivots and distance-only LOD.
@@ -14,6 +14,12 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V24 — grounded cinematic lighting
+
+- An offline Blender BVH bake adds route-registered ambient occlusion and soft static sunlight where mobile dynamic shadows are disabled. Same-level road and bridge clearance, original car shapes, physics and V23 kerbs are unchanged. The atlas is 1024 × 32, 4.6 KB compressed, and costs one extra road sample; no added pass.
+- Weather-calibrated sky fill and sun-driven foliage replace constant leaf glow. Coverage-preserving leaf mip maps reduce distant silhouette loss. Final grade remains vivid, with less vignette, fewer speed-blur taps, no chromatic fringing or grain.
+- See [rendering skill](skills/rendering/SKILL.md) for repeatable nine-layer quality gates. Physical GPU FPS remains unmeasured by this build.
 
 ## V23 — raised, rounded enamel kerbs
 

@@ -33,7 +33,7 @@ const makeRoad=(span,physical=true,variant=true)=>{
  const Ctor=physical?T.MeshPhysicalMaterial:T.MeshStandardMaterial;
  const road=new Ctor({name:'Scanned asphalt',side:T.DoubleSide,map:new T.Texture(),normalMap:new T.Texture(),roughnessMap:new T.Texture()});
  const geom=new T.PlaneGeometry(4,4,1,1);
- tuneRoadSurface(new T.Mesh(geom,road),track,variant?{texture:new T.CubeTexture(),position:new T.Vector3(),field:new T.Texture(),detail:new T.Texture()}:null,span);
+ tuneRoadSurface(new T.Mesh(geom,road),track,variant?{texture:new T.CubeTexture(),position:new T.Vector3(),field:new T.Texture(),detail:new T.Texture(),lightField:new T.Texture()}:null,span);
  return road;
 };
 const ocean=createOceanMaterial({value:0});

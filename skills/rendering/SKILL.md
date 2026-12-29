@@ -39,3 +39,22 @@ The [full six-prompt guide](https://www.itsflxkzy.com/free/jet-prompts/?s=yt-jet
 6. Compare matched images and retain only changes that improve the target appearance and preserve driveability; provide before/after with settings and performance evidence. Publish tested runtime changes via the normal GitHub/Sites workflow only when requested or authorized. Documentation-only updates do not require republishing runtime assets.
 
 Related: [Bloodshot pilot](../../docs/BLOODSHOT-PILOT.md), [visibility V21 regression](../../docs/visibility-v21/README.md), [reference gap audit](../../docs/REFERENCE-GAP-AUDIT.md).
+
+
+## Nine-layer cinematic master brief — acceptance gates (V24)
+
+The target is a convincing, vivid miniature world, not a full-scale photorealistic simulator. Review each layer against actual scene evidence and change only the gaps. A checkbox is not proof of visual quality.
+
+| Layer | Drive Maniac approach and acceptance gate |
+|---|---|
+| Indirect light and IBL | Existing HDR environment, weather fill, baked branch pigment; V24 route-registered ambient visibility via 20 hemisphere rays per texel. Preserve clear shadows and material color without a second GI pass. Compare unoccluded and bridge-adjacent road at the same exposure. |
+| Penumbra and contact | Retain car contact and dynamic shadow map on desktop. V24 uses nine soft-sun rays per texel as fallback only when dynamic shadows are disabled; no double direct shadow or headlamp occlusion. Preserve V23 kerb elevation and the V21 cutaway. |
+| Physical surfaces | Retain scanned material response, Bloodshot road/ocean, dielectric clearcoat, weather-controlled roughness. V24 directional leaf transmission replaces unrelated constant emissivity. Rough rock, saturated enamel and wet water must read differently. |
+| Wear and weather | Keep existing tire tracks, drift dust, runoff, precipitation, dirt and snow masks. Add only location/behavior-dependent details; never uniform noise or global plastic gloss. |
+| Atmospheric depth | Preserve V22 height-aware haze, matching HDR color with a clear foreground corridor. No volumetric ray marching; use bake or current shader where warranted. |
+| Living environment | Keep ocean spectral cascades, shoreline foam, waterfall and nearby leaf wind. V24 alpha-coverage mips preserve four atlas quadrants independently from source, without changing branch geometry. No screen-space reflection or added reflection render. |
+| Cinematic optics | Optional tilt shift, existing HDR downsampled bloom and mild outer-field speed effect. V24 removes grain/fringing and uses at most 3 source taps total for speed blur instead of 8; protect central player and HUD. |
+| Color | Filmic mapping, restrained grade and vignette; bright red car/bright world remain distinct, night fill is lower and cooler. Avoid clipping decals, black crush and muted palette. |
+| Temporal quality | Coverage-preserving mips are prepared once on load; same AA/multisample settings, mipmapped scans and distance-based LOD. Compare minified leaves, road seams, fast cornering, underpass and both screen orientations. |
+
+Rebuild the road visibility PNG with `blender -b -t 4 -P tools/bake-road-lightfield.py`. The 1024x32 map samples actual route branches and static scene triangles, preserving original geometry and current gap/overpass topology. Test direct shadow fallback and night headlights, leaf coverage, grade, mesh/visibility and physics. Run all node tests and native shader variants. Do not declare 60 fps until a physical device meets the 16.7ms target under comparable scene conditions; record draw/frame/triangle evidence and preserve the existing 1M/300-budget. Compare genuine engine shots rather than replacing gameplay by concept artwork.

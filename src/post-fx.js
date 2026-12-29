@@ -4,10 +4,10 @@ import * as T from 'three';
 import {Pass,FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 
 export const GRADES=Object.freeze({
- sun:{exposure:1.07,saturation:1.14,contrast:1.07,bloom:.42,threshold:1.05,vignette:.24,shadows:[.97,1.0,1.06],highlights:[1.05,1.01,.95]},
- rain:{exposure:.98,saturation:1.0,contrast:1.10,bloom:.40,threshold:1.10,vignette:.30,shadows:[.95,1.0,1.08],highlights:[.98,1.01,1.04]},
- snow:{exposure:.88,saturation:.98,contrast:1.09,bloom:.22,threshold:1.45,vignette:.20,shadows:[.96,.99,1.08],highlights:[1.01,1.01,1.02]},
- night:{exposure:1.30,saturation:1.08,contrast:1.05,bloom:.95,threshold:.62,vignette:.36,shadows:[.90,.98,1.18],highlights:[1.06,1.0,.94]}
+ sun:{exposure:1.06,saturation:1.10,contrast:1.06,bloom:.38,threshold:1.10,vignette:.10,shadows:[.97,1.0,1.06],highlights:[1.05,1.01,.95]},
+ rain:{exposure:1.00,saturation:1.02,contrast:1.07,bloom:.36,threshold:1.15,vignette:.13,shadows:[.95,1.0,1.08],highlights:[.98,1.01,1.04]},
+ snow:{exposure:.92,saturation:1.00,contrast:1.06,bloom:.20,threshold:1.45,vignette:.10,shadows:[.96,.99,1.08],highlights:[1.01,1.01,1.02]},
+ night:{exposure:1.22,saturation:1.06,contrast:1.05,bloom:.72,threshold:.74,vignette:.14,shadows:[.90,.98,1.18],highlights:[1.06,1.0,.94]}
 });
 export const speedEffect=speed=>{const k=Math.max(0,Math.min(1,(speed-14)/12));return k*k;};
 
@@ -37,9 +37,8 @@ export function createPostFX(renderer,{mobile=false}={}){
   void main(){
    vec2 d=vUv-.5;float r=length(d*vec2(aspect,1.))/length(vec2(aspect,1.)*.5);
    vec3 c=texture2D(map,vUv).rgb;
-   float s=speed*smoothstep(.30,1.,r);
-   if(s>.001){vec3 sum=c;for(int i=1;i<=5;i++){sum+=texture2D(map,vUv-d*s*.011*float(i)).rgb;}c=sum/6.;
-    c.r=mix(c.r,texture2D(map,vUv-d*s*.009).r,.6);c.b=mix(c.b,texture2D(map,vUv+d*s*.009).b,.6);}
+   float s=speed*smoothstep(.50,1.,r);
+   if(s>.001){vec3 sum=c;for(int i=1;i<=2;i++){sum+=texture2D(map,vUv-d*s*.004*float(i)).rgb;}c=sum/3.;}
    c+=texture2D(glow,vUv).rgb*bloom;
    c=filmic(c);
    float l=dot(c,vec3(.2126,.7152,.0722));
@@ -48,7 +47,6 @@ export function createPostFX(renderer,{mobile=false}={}){
    c=toSRGB(clamp(c,0.,1.));
    c=clamp((c-.5)*contrast+.5,0.,1.);
    c*=1.-vignette*smoothstep(.45,1.15,r);
-   c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;
    gl_FragColor=vec4(c,1.);
   }`,uniforms);
  let grade=GRADES.sun,bloomOn=true,speed=0,width=0,height=0;
