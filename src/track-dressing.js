@@ -112,6 +112,7 @@ function seamTrackEdges(scene,track){
  const phase=sampledEdgePhase(track),point=new T.Vector3(),mats=new Set();
  scene.traverse(o=>{
   if(!o.isMesh||!o.visible||Array.isArray(o.material)||!o.geometry?.attributes?.position||!/^Curb red$|^Curb ivory$|Rounded graphite impact/.test(o.material?.name))return;
+  if(o.material.userData?.mouldedKerb)return; // V23 blocks have true moulded expansion joints
   const g=o.geometry;if(!g.hasAttribute('coveEdgePhase')){
    const p=g.attributes.position,ph=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){point.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);const v=phase(point.x,point.y,point.z);ph[i*2]=v[0];ph[i*2+1]=v[1];}g.setAttribute('coveEdgePhase',new T.BufferAttribute(ph,2));
   }

@@ -3,6 +3,8 @@
 import fs from 'node:fs';
 import * as T from 'three';
 import {WebGLProgram} from 'three/src/renderers/webgl/WebGLProgram.js';
+import {makeKerbMaterial} from '../src/rounded-kerbs.js';
+import {createSeasonResponse} from '../src/weather-detail.js';
 import {addAtmosphere} from '../src/atmosphere.js';
 import {createOceanMaterial} from '../src/ocean-material.js';
 import {createBridgeVisibility} from '../src/bridge-visibility.js';
@@ -36,6 +38,8 @@ const makeRoad=(span,physical=true,variant=true)=>{
 };
 const ocean=createOceanMaterial({value:0});
 const cases=[
+ ['kerb-scarlet',makeKerbMaterial(false),{vertexColors:true,clearcoat:true,opaque:true}],
+ ['kerb-ivory',makeKerbMaterial(true),{vertexColors:true,clearcoat:true,opaque:true}],
  ['ocean',ocean,{vertexColors:true,opaque:false}],
  ['leaf',leaf,{map:true,mapUv:'uv',vertexColors:true,instancing:true,doubleSided:true,opaque:true,alphaTest:true}],
  ['car-paint',paint,{instancing:true,instancingColor:true,doubleSided:true,clearcoat:true,opaque:true}],
@@ -48,7 +52,7 @@ const cases=[
  ['road-hazard',makeRoad({startIndex:960,endIndex:961,stunt:false},false),mapFlags],
  ['road-missing-atlas',makeRoad(null,true,false),mapFlags]
 ];
-const root=new T.Group();for(const [kind,material] of cases){const m=new T.Mesh(new T.BoxGeometry(),material);if(kind.startsWith('car'))m.name='high body';root.add(m);}createBridgeVisibility(root,track); addAtmosphere(root);
+const root=new T.Group();for(const [kind,material] of cases){const m=new T.Mesh(new T.BoxGeometry(),material);if(kind.startsWith('car'))m.name='high body';root.add(m);}createSeasonResponse(root); createBridgeVisibility(root,track); addAtmosphere(root);
 const result=[];
 for(const [kind,m,objectFlags] of cases){
  const library=m.isMeshPhysicalMaterial?T.ShaderLib.physical:T.ShaderLib.standard;

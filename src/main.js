@@ -20,6 +20,7 @@ import {tuneCarFinish,setVehicleWeather,preloadCarFinish} from './car-finish.js'
 import {createHeadlights} from './headlights.js';
 import {createBridgeVisibility} from './bridge-visibility.js';
 import {addAtmosphere,setAtmosphere} from './atmosphere.js';
+import {createRoundedKerbs,hideAuthoredKerbs} from './rounded-kerbs.js';
 import {FloatingJoystick,directionalInput,conventionalSteer,startingCameraPose,CHASE_DISTANCE,startDistance} from './mobile-controls.js';
 import {PresentationPoses,SmoothOrbit,CAMERA_TARGET_HEIGHT,CAMERA_FOV,previewFov,RoadPreviewLens} from './camera-follow.js';
 import {makeAudio} from './race-audio.js';
@@ -84,7 +85,7 @@ function updateFrustum(){camera.updateMatrixWorld();viewProjection.multiplyMatri
 function visibleSphere(x,y,z,r){testSphere.center.set(x,y,z);testSphere.radius=r;return frustum.intersectsSphere(testSphere);}
 function screenPixels(d,size,conserve=false){return (conserve&&mobile?Math.min(renderer.domElement.height,viewBox.height):renderer.domElement.height)*size/(2*Math.tan(T.MathUtils.degToRad(camera.fov*.5))*Math.max(.01,d));}
 function mipmapped(t){if(!t||!t.isTexture)return;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;}
-let raceFx=null,weatherFx=null,bridgeVisibility=null,headlights=null;let carBatches,treeBatches=[],waterObjects=[],particles=null,fallPaths=[],waterNormal,foamTex,fxMarks,shadows,tireShadows,environment;
+let raceFx=null,weatherFx=null,bridgeVisibility=null,headlights=null,kerbVisual=null;let carBatches,treeBatches=[],waterObjects=[],particles=null,fallPaths=[],waterNormal,foamTex,fxMarks,shadows,tireShadows,environment;
 const shadowRoadQ=new T.Quaternion(),shadowPlaneQ=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2),shadowPose={},shadowOffset=new T.Vector3();
 const dummy=new T.Object3D(),matrix=new T.Matrix4(),mrot=new T.Matrix4(),mt=new T.Matrix4(),mq=new T.Quaternion(),euler=new T.Euler(),scale=new T.Vector3(.84,.84,.84);
 function materialArray(m){return Array.isArray(m)?m:[m];}
@@ -227,17 +228,11 @@ function createRamp(scan,roadProbe){
  asphalt.userData.roadMap=scan.map;
  const deck=mesh(receive?'Full-width black asphalt receiving deck':'Full-width black asphalt launch deck',positions,indices,asphalt,uv);
  tuneRoadSurface(deck,track,roadProbe,{startIndex:section.start,endIndex:section.end,stunt:true});
- // Broad red/ivory bevelled kerbs follow the ramp's true slope and terminate
- // at the edge. The existing lower kerbs remain below the raised structure.
- const red=data(),ivory=data(),side=data(),trim=data(),ribs=data();
+ // Rounded kerb blocks are built once from the route in createRoundedKerbs.
+ // Retain the existing ramp's graphite housing and structural trim.
+ const side=data(),trim=data(),ribs=data();
  for(const sign of [-1,1]){
   for(let i=section.start;i<section.end;i++){
-   const arr=Math.floor((i-section.start)/2)%2?ivory:red;
-   const taper=Math.min(1,(receive?section.end-i:i-section.start+1)/3),taper2=Math.min(1,(receive?section.end-i-1:i-section.start+2)/3),profile=[[edge,.038],[edge+.10,.115],[outer-.09,.115],[outer,.034]];
-   for(let j=0;j<profile.length-1;j++){
-    const [a,ha]=profile[j],[b,hb]=profile[j+1];
-    quad(arr,point(i,sign*a,ha*taper),point(i+1,sign*a,ha*taper2),point(i+1,sign*b,hb*taper2),point(i,sign*b,hb*taper));
-   }
    // Graphite housing with a steel top cap and individually spaced vertical
    // joint ribs. Supports descend to the actual underlying banked road.
    quad(side,point(i,sign*outer,-.025,true),point(i+1,sign*outer,-.025,true),point(i+1,sign*outer,.020),point(i,sign*outer,.020));
@@ -252,8 +247,6 @@ function createRamp(scan,roadProbe){
  finish('Graphite support edge caps',trim,mat('Stunt ramp edge steel',0x43535a,.69,.34));
  finish('Steel support panel joints',ribs,mat('Stunt ramp support ribs',0x3e484a,.82,.20));
  finish('Lip supporting crossbeam',beam,mat('Stunt ramp crossbeam',0x51585a,.70,.25));
- finish('Red bevelled launch kerbs',red,mat('Stunt ramp kerb scarlet',0xcf2924));
- finish('Ivory bevelled launch kerbs',ivory,mat('Stunt ramp kerb ivory',0xf6efdb));
  // Clear white directional arrow (proper seven-point polygon) and wide
  // saturated hazard stripe along the launch edge. No hovering decal geometry.
  const arrow=[[-.42,.29],[.42,.29],[.42,.58],[1.05,.58],[0,.86],[-1.05,.58],[-.42,.58]];
@@ -324,9 +317,9 @@ async function build3D(){
  const hdrPromise=new RGBELoader().loadAsync(assets+'meadow_2_2k.hdr',e=>{if(e.total)prog('meadow_2_2k.hdr',e.loaded/e.total)}).then(t=>{prog('meadow_2_2k.hdr',1);t.mapping=T.EquirectangularReflectionMapping;return t;});
  const [course,props,water,ocean,treesHigh,treesFar,treesDistant,high,far,medium,distant,crags,hdr,meta]=await Promise.all([glb('hero-course-ao.glb'),glb('hero-props-grounded.glb'),glb('hero-water.glb'),glb('hero-ocean-depth.glb'),glb('hero-botanical.glb'),glb('hero-botanical-far.glb'),glb('hero-botanical-distant.glb'),glb('gt3-high.glb'),glb('gt3-far.glb'),glb('gt3-medium.glb'),glb('gt3-distant.glb'),glb('crag-variants.glb'),hdrPromise,fetch(assets+'hero-scene.json').then(r=>r.json())]);
  environment=hdr;scene.environment=hdr;scene.environmentIntensity=.47;scene.background=hdr;scene.backgroundIntensity=.89;scene.backgroundBlurriness=.012;
- cutStuntGap(course);configureSceneMaterials(course);configureSceneMaterials(props);const landTextures=await loadLandMaterials(renderer);replaceRockGeometry(props,crags);for(const root of [course,props])root.traverse(o=>{if(o.isMesh)for(const m of materialArray(o.material)){if(m.name.includes('Hero terrain vertex color'))naturalMaterial(m,landTextures,true);if(m.name.includes('Weathered layered stone'))naturalMaterial(m,landTextures,false);}});batchRepeated(course);batchRepeated(props);scene.add(course,props,ocean,water);
+ cutStuntGap(course);configureSceneMaterials(course);hideAuthoredKerbs(course);configureSceneMaterials(props);const landTextures=await loadLandMaterials(renderer);replaceRockGeometry(props,crags);for(const root of [course,props])root.traverse(o=>{if(o.isMesh)for(const m of materialArray(o.material)){if(m.name.includes('Hero terrain vertex color'))naturalMaterial(m,landTextures,true);if(m.name.includes('Weathered layered stone'))naturalMaterial(m,landTextures,false);}});batchRepeated(course);batchRepeated(props);scene.add(course,props,ocean,water);
  const [scan,roadProbe]=await Promise.all([roadScan(),loadRoadProbe()]);course.traverse(o=>{if(o.isMesh)for(const m of materialArray(o.material))if(m.name.includes('Scanned asphalt')){Object.assign(m,scan);m.userData.roadMap=scan.map;m.color.setScalar(1.38);m.roughness=.77;tuneRoadSurface(o,track,roadProbe);m.needsUpdate=true;}});
- createRamp(scan,roadProbe);createTreeBatches(treesHigh,treesFar,treesDistant,meta,await loadFoliage(renderer));await configureWater(water,ocean);fallPaths=meta.waterfall_paths;audio.setWaterfall(fallPaths);particles=waterfallFX(fallPaths);
+ createRamp(scan,roadProbe);kerbVisual=createRoundedKerbs(scene,track);createTreeBatches(treesHigh,treesFar,treesDistant,meta,await loadFoliage(renderer));await configureWater(water,ocean);fallPaths=meta.waterfall_paths;audio.setWaterfall(fallPaths);particles=waterfallFX(fallPaths);
  carBatches={high:makeCarMesh(high,'high'),far:makeCarMesh(far,'far'),medium:makeCarMesh(medium,'medium'),distant:makeCarMesh(distant,'distant')};setVehicleWeather(weather);
  const shadowMat=new T.MeshBasicMaterial({map:softTexture(),color:0x081316,transparent:true,opacity:.62,depthWrite:false,side:T.DoubleSide});shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1),shadowMat,10);shadows.frustumCulled=false;scene.add(shadows);const tireMat=new T.MeshBasicMaterial({map:softTexture(),color:0x03080b,transparent:true,opacity:.83,depthWrite:false,side:T.DoubleSide});tireShadows=new T.InstancedMesh(new T.PlaneGeometry(1,1),tireMat,40);tireShadows.name='GT3 tyre contact anchors';tireShadows.count=0;tireShadows.frustumCulled=false;scene.add(tireShadows);
  const dressing=createTrackDressing(scene,track);startLamps=dressing.lamps;startLamps.material=new T.MeshBasicMaterial({color:0xffffff});sceneLife=createSceneryLife(scene,track,natureTime,{mobile});nightLights=createNightLights(scene,track);actionFx=createActionFX(scene,{mobile});postFx=createPostFX(renderer,{mobile});headlights=createHeadlights(scene,10);raceFx=createRaceEffects(scene,track,softTexture(),{mobile});weatherFx=createWeatherParticles(scene,mobile);camera.position.set(29,112,145);camera.lookAt(0,8,0);updateFrustum();scene.traverse(o=>{if(o.isMesh)for(const m of materialArray(o.material))for(const k of ['map','normalMap','roughnessMap','aoMap','metalnessMap','emissiveMap','clearcoatNormalMap'])mipmapped(m[k]);});syncTrees();syncCars(0);bridgeVisibility=createBridgeVisibility(scene,track);addAtmosphere(scene);renderer.shadowMap.needsUpdate=true;configureWeather(weather);loading(.96,'Preparing your start grid');renderer.render(scene,camera);
@@ -349,7 +342,7 @@ function fallbackFrame(cars=race.cars){
  const stroke=(w,col)=>{g.lineWidth=w*scale;g.strokeStyle=col;g.beginPath();for(const [i,p] of track.samples.entries())inJumpGap(i)?null:(i&&!inJumpGap(i-1)?g.lineTo(ox+p.x*scale,oy+p.z*scale):g.moveTo(ox+p.x*scale,oy+p.z*scale));g.stroke();};stroke(12,'#4d5356');stroke(10,'#f34b43');stroke(9.2,'#30343a');for(const car of cars){if(!respawnVisible(race.cars[car.id],race.time))continue;g.save();g.translate(ox+car.x*scale,oy+car.z*scale);g.rotate(Math.PI-car.yaw);g.fillStyle='#111';g.fillRect(-1.0*scale,-1.9*scale,2*scale,3.8*scale);g.fillStyle='#'+colors[car.id===race.playerIndex?0:1+(car.id-(car.id>race.playerIndex?1:0))%9].toString(16).padStart(6,'0');g.fillRect(-.77*scale,-1.7*scale,1.54*scale,3.4*scale);g.fillStyle='#b9dce8';g.fillRect(-.53*scale,-.45*scale,1.06*scale,.75*scale);g.restore();}
 }
 function configureGraphics(value){profile=value;headlights?.setEconomy(profile==='low');adaptiveFast=adaptiveSlow=adaptiveWarm=0;bloomRetry=true;if(!renderer)return;let ratio=renderLimits(profile).start;renderer.setPixelRatio(ratio);sizeGameRenderer();renderer.shadowMap.enabled=profile==='high'||(!mobile&&profile!=='low');postOn=profile!=='low';postFx?.setBloom(true);renderer.shadowMap.needsUpdate=true;resizeComposer();}
-function configureWeather(w){weather=w;setVehicleWeather(w);surfaceWeather.value=w==='rain'?1:w==='snow'?2:0;race.grip=w==='rain'?.76:w==='snow'?.52:1;if(!scene)return;setAtmosphere(scene,w);const s=scene.getObjectByName('Sun');s.color.set(w==='rain'?0xd3e4fb:w==='snow'?0xf1f4ff:w==='night'?0xa6c5ef:0xffd6a0);s.intensity=w==='night'?.46:w==='rain'?1.0:w==='snow'?1.6:3.25;scene.background=w==='night'?new T.Color(0x0b1a33):environment;scene.backgroundIntensity=w==='night'?.35:w==='rain'?.53:w==='snow'?.73:.89;scene.backgroundBlurriness=w==='rain'?.09:.012;scene.environmentIntensity=w==='night'?.14:w==='rain'?.55:.47;
+function configureWeather(w){weather=w;setVehicleWeather(w);surfaceWeather.value=w==='rain'?1:w==='snow'?2:0;race.grip=w==='rain'?.76:w==='snow'?.52:1;if(!scene)return;setAtmosphere(scene,w);kerbVisual?.setWeather(w);const s=scene.getObjectByName('Sun');s.color.set(w==='rain'?0xd3e4fb:w==='snow'?0xf1f4ff:w==='night'?0xa6c5ef:0xffd6a0);s.intensity=w==='night'?.46:w==='rain'?1.0:w==='snow'?1.6:3.25;scene.background=w==='night'?new T.Color(0x0b1a33):environment;scene.backgroundIntensity=w==='night'?.35:w==='rain'?.53:w==='snow'?.73:.89;scene.backgroundBlurriness=w==='rain'?.09:.012;scene.environmentIntensity=w==='night'?.14:w==='rain'?.55:.47;
  scene.traverse(o=>{if(o.isMesh)for(const m of materialArray(o.material))if(m.name.includes('Scanned asphalt')){m.roughness=w==='rain'?.77:w==='snow'?.84:.78;m.envMapIntensity=w==='rain'?1.5:.75;m.map=m.userData.roadMap;m.color.setScalar(1.38);m.needsUpdate=true;}});weatherFx?.setWeather?.(w);headlights?.setNight(w==='night',race.cars);postFx?.setWeather(w);sceneLife?.setWeather(w);nightLights?.setNight(w==='night');for(const m of waterObjects)m.userData.setWeather?.(w);renderer.shadowMap.needsUpdate=true;}
 function ensureTiltComposer(){
  if(composer||!renderer)return;
