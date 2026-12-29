@@ -1,0 +1,33 @@
+// Audio-only drivetrain: turns road speed and pedals into flat-six revs and
+// gear changes. It never feeds back into the physics simulation.
+export const IDLE_RPM=950,REDLINE_RPM=8600,SHIFT_UP_RPM=8150;
+// Speed (m/s) at which each gear would reach the redline.
+export const GEAR_TOPS=Object.freeze([6.4,10.2,14.2,18.6,23.2,28.4]);
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+export const gearRpm=(speed,gear)=>IDLE_RPM+(REDLINE_RPM-IDLE_RPM)*clamp(speed/GEAR_TOPS[gear],0,1);
+export const firingFrequency=rpm=>rpm/60*3;
+export function createDrivetrain(){return {gear:0,rpm:IDLE_RPM,cut:0,throttle:0};}
+export function stepDrivetrain(d,{speed=0,throttle=0,neutral=false,air=false}={},dt=1/60){
+ dt=clamp(dt,0,.1);let shift=0;
+ throttle=clamp(throttle,0,1);
+ if(neutral){
+  d.gear=0;const goal=IDLE_RPM+throttle*6100;
+  d.rpm+=(goal-d.rpm)*(1-Math.exp(-dt*(goal>d.rpm?9:4.5)));
+ }else if(air){
+  // Unloaded wheels flare under power and settle when lifting.
+  const goal=clamp(d.rpm+(throttle>.2?2600:-1800),IDLE_RPM,REDLINE_RPM);
+  d.rpm+=(goal-d.rpm)*(1-Math.exp(-dt*5));
+ }else{
+  if(d.cut<=0){
+   if(d.gear<GEAR_TOPS.length-1&&gearRpm(speed,d.gear)>SHIFT_UP_RPM){d.gear++;d.cut=.09;shift=1;}
+   else if(d.gear>0&&gearRpm(speed,d.gear-1)<SHIFT_UP_RPM-1500){d.gear--;d.cut=.07;shift=-1;}
+  }
+  // Clutch slip keeps a launch audible instead of dropping to idle.
+  const launch=d.gear===0?IDLE_RPM+throttle*3600*(1-clamp(speed/4,0,1)):0;
+  const goal=Math.max(gearRpm(speed,d.gear),launch);
+  d.rpm+=(goal-d.rpm)*(1-Math.exp(-dt*16));
+ }
+ d.cut=Math.max(0,d.cut-dt);d.throttle=throttle;
+ d.rpm=clamp(d.rpm,IDLE_RPM,REDLINE_RPM);
+ return shift;
+}

@@ -12,8 +12,19 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Authentic provided GT3 source shape at close range; independent wheel pivots and distance-only LOD.
 - GPU-instanced cars, botanical assets and roadside props, animated water, foam, trees, drift smoke and tire marks.
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
-- Keyboard, gamepad and floating one-finger touch steering; original procedural engine, tire and impact SFX.
+- Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## Audio and visual overhaul
+
+- **Soundtrack:** two original pieces composed and synthesised in code (`src/music.js`): "Cascade Run" (138 BPM race theme with a final-lap layer) and "Harbour Lights" (menu). No audio files or third-party samples.
+- **Sound:** six-gear flat-six engine model, shift thumps and overrun crackle, rival engines with stereo position and doppler, tyre squeal, rain spray, snow crunch, kerb teeth, impacts, jump and landing, countdown, lap and finish cues, and coast/weather ambience. Effects and music have separate, remembered toggles.
+- **Rendering:** multisampled HDR with bloom and a per-weather filmic grade, speed blur, new procedural ocean, floodlit night circuit, gulls, boats, lighthouse, balloons, pennants, start lights, sparks, landing dust, exhaust flames and confetti.
+- **HUD:** tachometer with gear, live minimap, lap/position banners.
+- The **Performance** graphics preset skips the post-processing. Frame rate on physical devices has not been measured for this branch.
+- `python tools/render-audio-demo.py out/` renders the game audio offline (build first and serve `dist/`).
+
+![Before and after](docs/av-overhaul/before-after.jpg)
 
 ## Run locally
 
