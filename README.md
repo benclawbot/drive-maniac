@@ -60,6 +60,7 @@ Automated fixed-step tests exercise all twenty AI cars over five real laps, dry/
 The first course is the V1 scope. More tracks, level editor, full competitive features and additional visual refinement remain on the roadmap.
 
 ## Real-time reference-match QA
+- [Rendering playbook](skills/rendering/SKILL.md): six reusable visual techniques, existing implementations, and integrated-GPU/visibility acceptance gates.
 - Preserve the authored course and original GT3 high-detail model. Regenerate derived assets with the Python scripts in `tools/` (Blender 4.3+ and Python/Pillow/numpy/scipy for procedural maps).
 - `npm test` / `npm run build`.
 - Full-HD output at fixed 75% render scale (`1440×810` actual). Select **75% fixed (benchmark)** from Graphics, or use `?qa=corner&weather=rain&drive=1200` for the repeatable stationary-camera full-pack scene.
