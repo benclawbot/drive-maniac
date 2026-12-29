@@ -36,12 +36,12 @@ const smooth=(a,b,v)=>{const x=Math.max(0,Math.min(1,(v-a)/(b-a)));return x*x*(3
 // Evaluate the published GLSL equations on real occluder fragment points and
 // the actual uniforms. The browser gallery separately validates rendered pixels.
 function coverage(v,c,floor=.08){
- const mv=v.clone().applyMatrix4(c.matrixWorldInverse),iz=-1/mv.z,qx=mv.x*iz,qy=mv.y*iz,open=U.dmBridgeOpen.value,outer=U.dmBridgeWidth.value*(.12+.88*open),inner=Math.max(0,outer-(1.10+.36*open));
+ const mv=v.clone().applyMatrix4(c.matrixWorldInverse),iz=-1/mv.z,qx=mv.x*iz,qy=mv.y*iz,open=U.dmBridgeOpen.value,outer=U.dmBridgeWidth.value,inner=Math.max(0,outer-1.45);
  if(open<=.001)return 1;let pass=1;
  for(let i=0;i<3;i++){const a=U.dmBridgeSeg.value[i],d=U.dmBridgeDelta.value[i],il=U.dmBridgeInv.value.getComponent(i);if(il<0)continue;
   const x=qx-a.x,y=qy-a.y,t=Math.max(0,Math.min(1,(x*d.x+y*d.y)*il)),d2=(x-t*d.x)**2+(y-t*d.y)**2,invz=a.z+t*d.z,h=v.y*invz-a.w-t*d.w;
   if(-mv.z*invz>1.008||h<=floor*invz)continue;
-  const k=(1-smooth((inner*invz)**2,(outer*invz)**2,d2))*smooth(floor*invz,(floor+.48)*invz,h)*smooth(0,.42,open);
+  const k=(1-smooth((inner*invz)**2,(outer*invz)**2,d2))*smooth(floor*invz,(floor+.48)*invz,h)*smooth(0,.70,open);
   pass=Math.min(pass,1-k);
  }return pass;
 }
@@ -56,7 +56,7 @@ test('Route-shaped view keeps a full-width lower lane clear over hand-held orbit
  for(const [az,elev,dist,lateral] of [[28,79,24,0],[65,25,22,-1],[145,50,31,1.3],[12,62,46,1],[215,70,36,0]]){
   const {p,c}=position(521,az,elev,dist,lateral);settle(c,p);assert.ok(f.opacity>.99);
   // Both edges ahead and behind, not just a ray to the car roof.
-  for(const dm of [-5,0,5,12]){
+  for(const dm of [-9,0,8,17,24]){
    for(const edge of [-3.0,0,3.0]){
     const a=routePose(tr,521+dm*tr.n/tr.length,edge);const level=new T.Vector3(a.x,a.y,a.z);assert.equal(coverage(level,c,1.16),1);
     const primary=level.clone();primary.y+=.65;const coverPoint=c.position.clone().lerp(primary,.40);assert.ok(coverage(coverPoint,c)<.04,`inside lane ${az}/${elev}/${dm}/${edge}`);
@@ -101,9 +101,22 @@ test('Full course orbit sweep: outside deck footprint an extended corridor requi
  }
  assert.ok(outside>2000&&under>15);
 });
-test('The direct underpass fade has a rim; outside it the exact sightline determines extended visibility',()=>{
+test('The full corridor appears gradually even at the near deck edge; only verified sightlines remain after exit',()=>{
  const entry=position(505,28,79,24);settle(entry.c,entry.p);
- assert.equal(f.state.underBridge,true);assert.ok(f.state.deckClearance<.1);assert.ok(f.opacity<.04);
+ assert.equal(f.state.underBridge,true);assert.ok(f.state.deckClearance<.1);assert.ok(f.opacity>.99);
  const center=position(521,28,79,24);settle(center.c,center.p);assert.ok(f.opacity>.99);
  const exit=position(534,28,79,24);f.update(exit.c,exit.p,1/60);assert.equal(f.state.underBridge,false);if(f.opacity>0)assert.ok(f.state.upperSightline);
+});
+test('Approach at station 485 reveals actual obstructed lower lane before the car itself reaches the bridge',()=>{
+ const {p,c}=position(485,0,.8*180/Math.PI,38),gate=createBridgeFootprint(tr);c.aspect=390/820;c.updateProjectionMatrix();c.updateMatrixWorld(true);
+ const center=new T.Vector3(p.x,p.y+.58,p.z);assert.equal(gate.above(p,485),null);assert.equal(gate.trace(c.position,center,p,485),null,'old car-center-only rule misses this overlap');
+ settle(c,p);assert.ok(f.state.upperSightline&&f.opacity>.99);let hits=0;
+ for(let m=-9;m<=30;m+=2)for(const edge of [-3,0,3]){
+  const q=routePose(tr,485+m*tr.n/tr.length,edge),target=new T.Vector3(q.x,q.y+.58,q.z);const ndc=target.clone().project(c);
+  if(Math.abs(ndc.x)>.95||Math.abs(ndc.y)>.95)continue;
+  const hit=gate.trace(c.position,target,p,485);if(!hit)continue;
+  const fragment=c.position.clone().addScaledVector(target.clone().sub(c.position).normalize(),hit.distance);
+  assert.ok(coverage(fragment,c,1.8)<.05,`occluded lane at ${m}m, edge ${edge}`);hits++;
+ }
+ assert.ok(hits>=6,`only ${hits} actual obstructed visible road samples`);
 });
