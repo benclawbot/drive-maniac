@@ -1,15 +1,25 @@
 import * as T from 'three';
+export const EROSION_COLOR_GLSL=`
+vec3 dmErosionTone(vec3 base,vec3 eroded,float beach,float exposed){
+ float ec=eroded.r*(1.-beach),ed=eroded.g*(1.-beach);
+ float effect=mix(.46,1.,exposed);
+ base*=1.-.27*ec*effect+.14*ed;
+ return mix(base,base*vec3(1.11,1.02,.84),ed*.63);
+}
+`;
+
 export async function loadLandMaterials(renderer){
  const loader=new T.TextureLoader(),files=['cliff-stone-original.jpg','meadow-original.jpg','shore-sand-original.jpg'];
- const [rock,grass,sand,detail]=await Promise.all([...files.map(f=>loader.loadAsync('./assets/pbr/'+f)),loader.loadAsync('./assets/pbr/bloodshot-stone-v1.png').catch(()=>null)]);
+ const [rock,grass,sand,detail,erosion]=await Promise.all([...files.map(f=>loader.loadAsync('./assets/pbr/'+f)),loader.loadAsync('./assets/pbr/bloodshot-stone-v1.png').catch(()=>null),loader.loadAsync('./assets/pbr/erosion-detail-v22.png').catch(()=>null)]);
  for(const t of [rock,grass,sand]){t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
  if(detail){detail.colorSpace=T.NoColorSpace;detail.wrapS=detail.wrapT=T.RepeatWrapping;detail.generateMipmaps=true;detail.minFilter=T.LinearMipmapLinearFilter;detail.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
- return {rock,grass,sand,detail};
+ if(erosion){erosion.colorSpace=T.NoColorSpace;erosion.flipY=false;erosion.wrapS=erosion.wrapT=T.ClampToEdgeWrapping;erosion.generateMipmaps=true;erosion.minFilter=T.LinearMipmapLinearFilter;erosion.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
+ return {rock,grass,sand,detail,erosion};
 }
 export function naturalMaterial(m,textures,terrain){
  m.roughness=terrain?.91:.86;m.metalness=0;
  m.onBeforeCompile=s=>{
-  s.uniforms.rockTex={value:textures.rock};s.uniforms.grassTex={value:textures.grass};s.uniforms.sandTex={value:textures.sand};if(textures.detail)s.uniforms.bloodStone={value:textures.detail};
+  s.uniforms.rockTex={value:textures.rock};s.uniforms.grassTex={value:textures.grass};s.uniforms.sandTex={value:textures.sand};if(textures.detail)s.uniforms.bloodStone={value:textures.detail};if(terrain&&textures.erosion)s.uniforms.erosionDetail={value:textures.erosion};
   s.vertexShader='varying vec3 naturalWorld; varying vec3 terrainNormal;\n'+s.vertexShader;
   s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  vec4 nw=vec4(position,1.0);
@@ -17,7 +27,7 @@ export function naturalMaterial(m,textures,terrain){
  nw=instanceMatrix*nw;
  #endif
  naturalWorld=(modelMatrix*nw).xyz;terrainNormal=normalize(mat3(modelMatrix)*normal);`);
-  s.fragmentShader='varying vec3 naturalWorld; varying vec3 terrainNormal; uniform sampler2D rockTex; uniform sampler2D grassTex; uniform sampler2D sandTex;\n'+(textures.detail?'uniform sampler2D bloodStone;\n':'')+s.fragmentShader;
+  s.fragmentShader='varying vec3 naturalWorld; varying vec3 terrainNormal; uniform sampler2D rockTex; uniform sampler2D grassTex; uniform sampler2D sandTex;\n'+(textures.detail?'uniform sampler2D bloodStone;\n':'')+(terrain&&textures.erosion?'uniform sampler2D erosionDetail;\n'+EROSION_COLOR_GLSL:'')+s.fragmentShader;
   s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  vec3 faceN=normalize(cross(dFdx(naturalWorld),dFdy(naturalWorld)));
  if(faceN.y<0.)faceN=-faceN;
@@ -67,7 +77,14 @@ export function naturalMaterial(m,textures,terrain){
  float bsWeight=exposed*(1.-moss*.8)${terrain?'*(1.-beach)*(1.-slope)':''};
  diffuseColor.rgb*=1.+(bsTile.r-.511)*bsWeight*.37;
  float bsHeight=(bsTile.g-.518)*bsWeight*.045;`:'vec3 bsTile=vec3(.511,.518,.796);float bsWeight=0.;float bsHeight=0.;'}
- float surfaceHeight=dot(diffuseColor.rgb,vec3(.299,.587,.114))+bsHeight;
+ ${terrain&&textures.erosion?`// Actual offline drainage map: no road/mesh displacement. RGB channels
+ // are scour, sediment and protection. Texture is in authored metre coordinates.
+ vec3 eroded=texture2D(erosionDetail,(wp.xz-vec2(-84.,-64.))/vec2(170.,131.)).rgb;
+ float ec=eroded.r*(1.-beach),ed=eroded.g*(1.-beach);
+ float effect=mix(.46,1.,exposed);
+ diffuseColor.rgb=dmErosionTone(diffuseColor.rgb,eroded,beach,exposed);
+ float erosionMicro=(ed*.09-ec*.11)*effect;`:'float erosionMicro=0.;'}
+ float surfaceHeight=dot(diffuseColor.rgb,vec3(.299,.587,.114))+bsHeight+erosionMicro;
  `);
   s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
  roughnessFactor=mix(roughnessFactor,.34,wet*.75);roughnessFactor=clamp(roughnessFactor+(surfaceHeight-.22)*.18+(bsTile.b-.796)*bsWeight*.20,.22,.99);`);
@@ -77,7 +94,7 @@ export function naturalMaterial(m,textures,terrain){
  vec3 grad=sign(det)*(dFdx(surfaceHeight)*r1+dFdy(surfaceHeight)*r2);
  normal=normalize(max(abs(det),.00000001)*normal-grad*mix(.075,.16,1.0-slope));`);
  };
- m.customProgramCacheKey=()=>(terrain?'terrain-meadow-bed-actual-slope-v10':'stone-lichen-split-actual-slope-v10')+'-bloodshot-'+Boolean(textures.detail);m.needsUpdate=true;
+ m.customProgramCacheKey=()=>(terrain?'terrain-meadow-bed-actual-slope-v10':'stone-lichen-split-actual-slope-v10')+'-bloodshot-'+Boolean(textures.detail)+'-erosion-'+Boolean(terrain&&textures.erosion);m.needsUpdate=true;
 }
 export function replaceRockGeometry(props,variants){
  const proto=[];variants.traverse(o=>{if(o.isMesh)proto.push(o.geometry);});const remap=new Map();
