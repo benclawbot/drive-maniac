@@ -23,7 +23,7 @@ test('Overhead sight cone opens on the real material without allocating ghost tr
  const f=createBridgeVisibility(course,track),cam=new T.PerspectiveCamera();cam.position.set(l.x,u.y+20,l.z);cam.updateMatrixWorld();
  for(let i=0;i<50;i++)f.update(cam,l,1/60);
  assert.ok(f.state.blocked&&f.opacity>.98);assert.equal(f.overlayCount,0);assert.equal(f.materialCount,1);
- const g=bridge.geometry,index=g.index;assert.ok(bridge.visible);assert.equal(bridge.children.length,0);assert.equal(bridge.material,m);assert.equal(m.transparent,false);assert.equal(m.depthWrite,true);assert.equal(m.blending,T.CustomBlending);
+ const g=bridge.geometry,index=g.index;assert.ok(bridge.visible);assert.equal(bridge.children.length,0);assert.equal(bridge.material,m);assert.equal(m.transparent,false);assert.equal(m.depthWrite,true);assert.equal(m.blending,T.NormalBlending);
  for(let i=0;i<150;i++)f.update(cam,u,1/60);
  assert.equal(f.state.blocked,false);assert.equal(f.opacity,0);assert.equal(m.blending,T.NormalBlending);assert.equal(bridge.geometry,g);assert.equal(g.index,index);assert.equal(bridge.children.length,0);assert.ok(bridge.visible);
 });

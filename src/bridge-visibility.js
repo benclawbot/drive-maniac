@@ -102,6 +102,12 @@ export function guardCoverage(fragment,camera,player,guard=guardProjection(camer
  const r=Math.hypot(x,y)/guard.w;
  return 1-(1-sm(GUARD_INNER*GUARD_INNER,GUARD_OUTER*GUARD_OUTER,r*r))*sm(GUARD_FLOOR,GUARD_FLOOR+GUARD_FEATHER,fragment.y-player.y);
 }
+// CPU parity diagnostic for the camera-near scenery shader.
+export function sceneryNearCoverage(fragment,camera,player,guard=guardProjection(camera,player)){
+ const p=new T.Vector3(fragment.x,fragment.y,fragment.z).applyMatrix4(camera.matrixWorldInverse),z=-p.z,rise=fragment.y-player.y,limit=Math.min(5,.58/guard.z);
+ if(z<=0||z>=limit||rise<=GUARD_FLOOR)return 1;
+ return 1-(1-sm(limit*.6,limit,z))*sm(GUARD_FLOOR,GUARD_FLOOR+GUARD_FEATHER,rise);
+}
 function poseAt(track,i,out){
  const k=Math.floor(i),t=i-k,a=track.samples[mod(k,track.n)],b=track.samples[mod(k+1,track.n)];
  return out.set(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t+.58,a.z+(b.z-a.z)*t);
@@ -152,9 +158,27 @@ uniform vec3 dmBridgeInv;
 uniform float dmBridgeOpen,dmBridgeWidth,dmBridgeLower;
 uniform vec4 dmBridgeLimits;
 uniform vec2 dmBridgeProgress; uniform vec3 dmBridgePhase;
-uniform vec4 dmGuard; uniform float dmGuardEnabled;
+uniform vec4 dmGuard; uniform float dmGuardEnabled,dmFollowEnabled;
+// Scenery can occlude a chase camera anywhere on the course, including
+// when the camera is inside a tree crown. Reserve this guard for scenery;
+// keep road, tyre barriers, cars and same-height surfaces on their own rules.
+float dmSceneryNearCoverage(){
+ #ifdef DM_SCENERY
+ if(dmFollowEnabled>.5){
+  float z=-dmBridgePos.z,rise=dmBridgePos.w-dmBridgeLower;
+  float nearLimit=min(5.0,.58/dmGuard.z);
+  if(z>0. && z<nearLimit && rise>1.8)
+   return 1.-(1.-smoothstep(nearLimit*.6,nearLimit,z))*smoothstep(1.8,2.18,rise);
+ }
+ #endif
+ return 1.;
+}
 float dmGuardCoverage(){
+ #ifdef DM_SCENERY
+ if(dmFollowEnabled<.5)return 1.;
+ #else
  if(dmGuardEnabled<.5)return 1.;
+ #endif
  float z=max(.001,-dmBridgePos.z),rise=dmBridgePos.w-dmBridgeLower;
  // A mask may never remove same-height objects, the lower road behind the
  // player, or anything behind the camera target.
@@ -190,7 +214,11 @@ float dmSpan(vec2 q,vec4 a,vec4 delta,float invL,float inner,float outer,float p
  return 1.0-power*(1.0-smoothstep(innerSlope*innerSlope,outerSlope*outerSlope,d2))*smoothstep(DM_FLOOR*iz,(DM_FLOOR+.48)*iz,riseZ);
 }
 float dmBridgeCoverage(){
+ #ifdef DM_SCENERY
+ if(dmFollowEnabled<.5||dmBridgePos.w<=dmBridgeLower+1.8)return 1.0;
+ #else
  if(dmBridgeOpen<=.001||dmBridgePos.w<=dmBridgeLower+1.8)return 1.0;
+ #endif
  vec2 q=dmBridgePos.xy/max(.001,-dmBridgePos.z);
  if(any(lessThan(q,dmBridgeLimits.xy))||any(greaterThan(q,dmBridgeLimits.zw)))return 1.0;
  #ifdef DM_BRANCH_PHASE
@@ -200,7 +228,12 @@ float dmBridgeCoverage(){
  float arc=abs(roadSurface.y-dmBridgeProgress.x);
  if(min(arc,dmBridgeProgress.y-arc)<23.0 && abs(dmBridgePos.w-dmBridgeLower)<6.5)return 1.0;
  #endif
- float outer=dmBridgeWidth,inner=max(0.0,outer-1.45),power=smoothstep(0.,.70,dmBridgeOpen);
+ float outer=dmBridgeWidth,inner=max(0.0,outer-1.45);
+ #ifdef DM_SCENERY
+ float power=1.0;
+ #else
+ float power=smoothstep(0.,.70,dmBridgeOpen);
+ #endif
  float pass=dmSpan(q,dmBridgeSeg[0],dmBridgeDelta[0],dmBridgeInv.x,inner,outer,power);if(pass<.003)return 0.0;
  pass=min(pass,dmSpan(q,dmBridgeSeg[1],dmBridgeDelta[1],dmBridgeInv.y,inner,outer,power));if(pass<.003)return 0.0;
  return min(pass,dmSpan(q,dmBridgeSeg[2],dmBridgeDelta[2],dmBridgeInv.z,inner,outer,power));
@@ -210,6 +243,8 @@ function install(material,car,uniforms){
  if(!material||material.userData?.dmBridgeInstalled||!material.isMaterial||material.isShaderMaterial||material.isSpriteMaterial||material.isPointsMaterial||material.isLineBasicMaterial)return false;
  const previous=material.onBeforeCompile,key=material.customProgramCacheKey();material.userData.dmBridgeInstalled=true;
  const floor=car?'2.12':'1.8';
+ const scenery=!car&&/leaf shade|bark brown|hero terrain vertex|weathered layered stone/i.test(material.name);
+ const translucent=material.transparent;
  material.onBeforeCompile=function(s,r){
  previous.call(this,s,r);if(!s.vertexShader.includes('#include <project_vertex>')||!s.fragmentShader.includes('#include <opaque_fragment>'))return;
  const hasArc=/varying\s+vec3\s+roadSurface\b/.test(s.fragmentShader),hasPhase=/varying\s+vec3\s+roadFrame\b/.test(s.fragmentShader);
@@ -219,29 +254,24 @@ function install(material,car,uniforms){
  dmBridgePos=vec4(mvPosition.xyz, cameraPosition.y+dot(mvPosition.xyz,viewMatrix[1].xyz));`);
  // Insert after declarations from the original material hooks, before main.
  s.fragmentShader=s.fragmentShader.replace(/void\s+main\s*\(\s*\)\s*\{/,m=>
- `#define DM_FLOOR ${floor}\n${hasPhase?'#define DM_BRANCH_PHASE\n':hasArc?'#define DM_BRANCH_ROAD\n':''}${fn}\n${m}\nfloat dmSafety=dmGuardCoverage();if(dmBridgeOpen<=.02 && dmSafety<.999 && dmSafety<dmGuardThreshold()) discard;\nfloat dmPass=dmBridgeCoverage();if(dmPass<.008) discard;`);
+ `#define DM_FLOOR ${floor}\n${hasPhase?'#define DM_BRANCH_PHASE\n':hasArc?'#define DM_BRANCH_ROAD\n':''}${scenery?'#define DM_SCENERY\n':''}${fn}\n${m}\nfloat dmSafety=dmGuardCoverage();\nfloat dmPass=min(min(dmBridgeCoverage(),dmSafety),dmSceneryNearCoverage());\nif(dmPass<.008${translucent?'':' || (dmPass<.999 && dmPass<dmGuardThreshold())'}) discard;`);
  s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`#include <opaque_fragment>
- gl_FragColor.a*=dmPass;`);
+ gl_FragColor.a*=${translucent?'dmPass':'1.0'};`);
  };
- // PBR opaque objects remain on the opaque pass with depth writes on. We
- // discard fully revealed samples, rather than painting translucent objects
- // on top of one another. Only the 1.5m moving rim needs true alpha blending.
- if(!material.transparent){
- material.blendEquation=T.AddEquation;material.blendSrc=T.SrcAlphaFactor;material.blendDst=T.OneMinusSrcAlphaFactor;
- material.blendSrcAlpha=T.OneFactor;material.blendDstAlpha=T.OneMinusSrcAlphaFactor;
- }
- material.customProgramCacheKey=()=>key+'-section-road-window-v18-'+floor;material.needsUpdate=true;return true;
+ // Opaque scenery must discard samples, not blend while writing opaque
+ // depth. Correct depth reveals the road instead of a tinted foreground.
+ material.customProgramCacheKey=()=>key+'-section-road-window-v21-'+floor+'-'+scenery+'-'+translucent;material.needsUpdate=true;return true;
 }
 export function createBridgeVisibility(root,track){
  const sightEye=new T.Vector3(Infinity,0,0),pts=stops.map(()=>new T.Vector3()),anchors=stops.map(()=>new T.Vector4()),segs=stops.slice(1).map(()=>new T.Vector4()),deltas=stops.slice(1).map(()=>new T.Vector4()),atk=new T.Vector4(),btk=new T.Vector4(),at=new T.Vector3(),lastEye=new T.Vector3(Infinity,0,0);
- const uniforms={dmGuard:{value:new T.Vector4()},dmGuardEnabled:{value:0},dmBridgeSeg:{value:segs},dmBridgeDelta:{value:deltas},dmBridgeInv:{value:new T.Vector3()},dmBridgeLower:{value:0},dmBridgeOpen:{value:0},dmBridgeWidth:{value:track.width*.62+1.30},dmBridgeLimits:{value:new T.Vector4()},dmBridgeProgress:{value:new T.Vector2(0,track.length)},dmBridgePhase:{value:new T.Vector3(1,0,Math.cos(23/track.length*2*Math.PI))}};
+ const uniforms={dmGuard:{value:new T.Vector4()},dmGuardEnabled:{value:0},dmFollowEnabled:{value:0},dmBridgeSeg:{value:segs},dmBridgeDelta:{value:deltas},dmBridgeInv:{value:new T.Vector3()},dmBridgeLower:{value:0},dmBridgeOpen:{value:0},dmBridgeWidth:{value:track.width*.62+1.30},dmBridgeLimits:{value:new T.Vector4()},dmBridgeProgress:{value:new T.Vector2(0,track.length)},dmBridgePhase:{value:new T.Vector3(1,0,Math.cos(23/track.length*2*Math.PI))}};
  const grid=survey(root,track),footprint=createBridgeFootprint(track),sightTarget=new T.Vector3(),sightNdc=new T.Vector3(),s={fade:0,blocked:false,tests:0,hit:null,reason:'none',protectedMetres:43.5,underBridge:false,deckIndex:null,deckClearance:0,sightGuard:false,upperSightline:false};
- let count=0,elapsed=.20,hold=0,previous=-1,blending=false,sightElapsed=.20,sightHold=0,sightHit=null;const blended=[];
+ let count=0,elapsed=.20,hold=0,previous=-1,sightElapsed=.20,sightHold=0,sightHit=null;
  root.traverseVisible(o=>{if(!o.isMesh||!o.geometry?.attributes?.position)return;
  // Water particles/lens effects and skies are never bridge occluders.
  if(/ocean|waterfall|shoreline.froth|river.flow|plunge.pool|mist|spray|smoke|rain.ribbon|snowflake|sky.dome/i.test(o.name))return;
  const car=/^(high|far|medium|distant) (body|front-|rear-)/.test(o.name);
- for(const m of Array.isArray(o.material)?o.material:[o.material]){if(install(m,car,uniforms)){count++;if(!m.transparent && m.blending===T.NormalBlending)blended.push(m);}}
+ for(const m of Array.isArray(o.material)?o.material:[o.material]){if(install(m,car,uniforms))count++;}
  });
  function update(camera,player,dt,enabled=true){
  const progress=nearestIndex(track,player),a=track.samples[Math.floor(progress)],b=track.samples[(Math.floor(progress)+1)%track.n],heading=(Number.isFinite(player.yaw)&&(b.x-a.x)*Math.sin(player.yaw)+(b.z-a.z)*Math.cos(player.yaw)<-.05)?-1:1;
@@ -251,7 +281,7 @@ export function createBridgeVisibility(root,track){
  // road onto a straight line or losing its elevation through a banked turn.
  pts[1].x=player.x;pts[1].z=player.z;pts[1].y=Math.max(pts[1].y,player.y+.58);
  const eye=camera.position;
- s.sightGuard=Boolean(enabled);uniforms.dmGuardEnabled.value=enabled?1:0;
+ s.sightGuard=Boolean(enabled);uniforms.dmGuardEnabled.value=enabled?1:0;uniforms.dmFollowEnabled.value=enabled?1:0;
  if(enabled)guardProjection(camera,player,uniforms.dmGuard.value);
  uniforms.dmBridgeLower.value=player.y;
  uniforms.dmBridgeProgress.value.x=progress/pPerMetre;const ph=progress/track.n*Math.PI*2;
@@ -303,7 +333,7 @@ export function createBridgeVisibility(root,track){
  const edge=deck||s.upperSightline?1:0;
  s.fade=edge?fadeStep(s.fade,s.blocked?1:0,dt):0;
  if(!s.blocked&&s.fade<.003){s.fade=0;s.reason='none';}
- uniforms.dmBridgeOpen.value=s.fade;const active=s.fade>0;if(active!==blending){blending=active;for(const m of blended)m.blending=active?T.CustomBlending:T.NormalBlending;}if(!active)return;
+ uniforms.dmBridgeOpen.value=s.fade;if(!enabled)return;
 
  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;const half=uniforms.dmBridgeWidth.value;
  for(let i=0;i<4;i++){const w=pts[i];at.copy(w).applyMatrix4(camera.matrixWorldInverse);anchors[i].set(at.x,at.y,-at.z,w.y-.58);}
