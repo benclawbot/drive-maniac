@@ -19,7 +19,8 @@ export async function loadRoadProbe(){
   t.colorSpace=T.LinearSRGBColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;
   return {texture:t,position:new T.Vector3(...p.position)};
  }catch(e){console.warn('Corner reflection probe unavailable',e);return {};}})();
- const [field,probe]=await Promise.all([fieldJob,probeJob]);return {...probe,field};
+ const detailJob=new T.TextureLoader().loadAsync('./assets/pbr/bloodshot-asphalt-v1.png').then(t=>{fieldSettings(t);t.wrapT=T.RepeatWrapping;return t;}).catch(()=>null);
+ const [field,probe,detail]=await Promise.all([fieldJob,probeJob,detailJob]);return {...probe,field,detail};
 }
 // The authored road has five vertices in each sample cross-section. Use its
 // true branch/index, including exactly overlapping decks. Validate every centre
@@ -42,7 +43,7 @@ export function setRoadCoordinates(mesh,track,span=null){
  g.setAttribute('raceSurface',new T.BufferAttribute(ar,3));return Boolean(ordered||rampRows);
 }
 export function tuneRoadSurface(mesh,track,probe=null,span=null){
- const ordered=setRoadCoordinates(mesh,track,span),m=mesh.material,hasProbe=Boolean(probe?.texture),field=probe?.field||neutralField();
+ const ordered=setRoadCoordinates(mesh,track,span),m=mesh.material,hasProbe=Boolean(probe?.texture),field=probe?.field||neutralField(),detail=probe?.detail;
  m.userData.trackSpaceRoad=true;m.userData.authoredRoadCoordinates=ordered;
  // Bitumen is rough dielectric aggregate. A permanent car-paint clearcoat made
  // even sunlit dry asphalt look like a plastic runway; the wet layer is local now.
@@ -50,12 +51,12 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
  m.metalness=0;m.color.setScalar(1.38);m.roughness=.78;m.envMapIntensity=.76;
  const hwidth=track.width/2,edge=(hwidth-.73).toFixed(4);
  m.onBeforeCompile=shader=>{
-  const u=shader.uniforms;u.surfaceWeather=surfaceWeather;u.roadField={value:field};
+  const u=shader.uniforms;u.surfaceWeather=surfaceWeather;u.roadField={value:field};if(detail)u.bloodRoad={value:detail};
   if(hasProbe){u.cornerProbe={value:probe.texture};u.cornerProbeCenter={value:probe.position};}
   shader.vertexShader='attribute vec3 raceSurface; varying vec3 roadFrame; varying vec3 roadWorld;\n'+shader.vertexShader;
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    roadFrame=raceSurface;roadWorld=(modelMatrix*vec4(position,1.0)).xyz;`);
-  shader.fragmentShader='varying vec3 roadFrame; varying vec3 roadWorld; uniform float surfaceWeather; uniform sampler2D roadField;\n'+(hasProbe?'uniform samplerCube cornerProbe; uniform vec3 cornerProbeCenter;\n':'')+shader.fragmentShader;
+  shader.fragmentShader='varying vec3 roadFrame; varying vec3 roadWorld; uniform float surfaceWeather; uniform sampler2D roadField;\n'+(detail?'uniform sampler2D bloodRoad;\n':'')+(hasProbe?'uniform samplerCube cornerProbe; uniform vec3 cornerProbeCenter;\n':'')+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    float rdLat=roadFrame.x;
    vec2 rdPhase=roadFrame.yz;
@@ -84,6 +85,7 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    // than paints every pixel; exposed stones retain their cool neutral hue.
    float rdAggregate=smoothstep(.008,.060,rdY);
    vec3 rdAsphalt=diffuseColor.rgb*vec3(1.27,1.39,1.48)+vec3(.008,.0095,.011);
+   ${detail?'vec3 rdBlood=texture2D(bloodRoad,roadWorld.xz*0.55).rgb;rdAsphalt*=1.+(rdBlood.r-.516)*.28;':'vec3 rdBlood=vec3(.516,.495,.759);'}
    rdAsphalt*=mix(.54,1.47,rdPatch)*(1.-.59*rdRubber);
    rdAsphalt+=vec3(.029,.031,.031)*rdGravel*(1.-rdRubber*.61);
    rdAsphalt+=vec3(.022,.017,.012)*rdVerge*(.22+rdAggregate*.78);
@@ -111,12 +113,17 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    rdSnowColour=mix(rdSnowColour,rdOchre,rdPaint*(.025+.11*(1.-rdPowder)));
    diffuseColor.rgb=mix(rdDryPaint,rdSnowColour,rdSnow);`);
   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-   float rdDryRough=clamp(roughnessFactor+.13+(rdPatch-.5)*.19-rdRubber*.12,.58,.96);
+   float rdDryRough=clamp(roughnessFactor+.13+(rdBlood.b-.759)*.20+(rdPatch-.5)*.19-rdRubber*.12,.58,.96);
    roughnessFactor=mix(rdDryRough,.255,rdFilm);
    roughnessFactor=mix(roughnessFactor,.095+.035*(1.-rdBasin),rdPuddle);
    roughnessFactor=mix(roughnessFactor,mix(.89,.53,rdCompaction),rdSnow);`);
   shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`vec3 rdGeometricNormal=normal;
    #include <normal_fragment_maps>
+   ${detail?`vec3 rbDx=dFdx(-vViewPosition),rbDy=dFdy(-vViewPosition);
+   vec3 rbR1=cross(rbDy,normal),rbR2=cross(normal,rbDx);
+   float rbDet=dot(rbDx,rbR1);
+   vec3 rbGrad=sign(rbDet)*(dFdx(rdBlood.g)*rbR1+dFdy(rdBlood.g)*rbR2);
+   normal=normalize(max(abs(rbDet),1e-8)*normal-rbGrad*.0012);`:''}
    normal=normalize(mix(normal,rdGeometricNormal,clamp(rdPuddle*.94+rdFilm*.07+rdSnow*.32,0.,.98)));`);
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
    // Reflection comes from this actual bend, not a screen-space march.
@@ -132,5 +139,5 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    #endif
    #include <opaque_fragment>`);
  };
- m.customProgramCacheKey=()=> 'cascade-route-wear-v10-'+hasProbe+'-'+Boolean(span)+'-'+Boolean(span?.stunt);m.needsUpdate=true;
+ m.customProgramCacheKey=()=> 'cascade-route-wear-bloodshot-v1-'+Boolean(detail)+'-'+hasProbe+'-'+Boolean(span)+'-'+Boolean(span?.stunt);m.needsUpdate=true;
 }

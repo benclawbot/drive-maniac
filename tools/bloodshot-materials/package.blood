@@ -1,0 +1,6 @@
+Package {
+ name: "material_bake_probe"
+ entry: "material_bake.main"
+ caps: [.Fs, .Stdio]
+ test_caps: [.Fs, .Stdio]
+}

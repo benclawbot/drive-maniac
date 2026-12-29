@@ -1,7 +1,17 @@
+import * as T from 'three';
 // Die-cast miniature GT finish. Material treatment only: source GT3 geometry,
 // proportions, windows, tyres and livery palette remain intact.
 export const vehicleWeather={value:0};
 const lampMaterials=new Set(),paintMaterials=new Set();
+let lacquerUniform,lacquerPromise;
+function lacquer(){
+ if(lacquerUniform)return lacquerUniform;
+ const neutral=new T.DataTexture(new Uint8Array([128,128,128,255]),1,1);neutral.needsUpdate=true;neutral.colorSpace=T.NoColorSpace;
+ lacquerUniform={value:neutral};
+ if(typeof document!=='undefined')lacquerPromise=new T.TextureLoader().loadAsync('./assets/pbr/bloodshot-paint-v1.png').then(t=>{t.colorSpace=T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=4;lacquerUniform.value=t;return true;}).catch(()=>false);
+ return lacquerUniform;
+}
+export function preloadCarFinish(){lacquer();return lacquerPromise||Promise.resolve(false);}
 export function setVehicleWeather(weather){
  vehicleWeather.value=weather==='rain'?1:weather==='snow'?2:weather==='night'?3:0;
  for(const mat of lampMaterials){
@@ -21,10 +31,10 @@ export function tuneCarFinish(material){
   material.clearcoat=.94;material.clearcoatRoughness=.08;material.envMapIntensity=1.20;
   paintMaterials.add(material);
   material.onBeforeCompile=s=>{
-   s.uniforms.vehicleWeather=vehicleWeather;
+   s.uniforms.vehicleWeather=vehicleWeather;s.uniforms.bloodLacquer=lacquer();
    s.vertexShader='varying vec3 dmCarLocal;\n'+s.vertexShader;
    s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n dmCarLocal=position;');
-   s.fragmentShader='varying vec3 dmCarLocal; uniform float vehicleWeather;\n'+s.fragmentShader;
+   s.fragmentShader='varying vec3 dmCarLocal; uniform float vehicleWeather; uniform sampler2D bloodLacquer;\n'+s.fragmentShader;
    s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       float a=abs(dmCarLocal.x);float stripes=smoothstep(.065,.075,a)*(1.0-smoothstep(.18,.19,a));
       float light=dot(diffuseColor.rgb,vec3(.299,.587,.114));vec3 stripeColor=light>.34?vec3(.014,.017,.025):vec3(.95,.95,.88);
@@ -42,12 +52,18 @@ export function tuneCarFinish(material){
       float snow=step(1.5,vehicleWeather)*(1.0-step(2.5,vehicleWeather));
       vec3 wear=mix(vec3(.115,.073,.036),vec3(.075,.062,.048),wet);
       wear=mix(wear,vec3(.72,.79,.83),snow);
+      // Physical lacquer sample: 0.25 m period in car space. No livery tint.
+      vec3 dmLacquer=texture2D(bloodLacquer,(dmCarLocal.xz+dmCarLocal.y*vec2(.37,.73))*4.).rgb;
       float dmDirt=dirt*(.12+.16*wet+.25*snow);
       diffuseColor.rgb=mix(diffuseColor.rgb,wear,dmDirt);
     `);
-   s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.72,dmDirt);');
+   s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(clamp(roughnessFactor+(dmLacquer.r-.5)*.12,.10,.8),.72,dmDirt);');
+   s.fragmentShader=s.fragmentShader.replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
+    #ifdef USE_CLEARCOAT
+    material.clearcoatRoughness=clamp(material.clearcoatRoughness+(dmLacquer.b-.5)*.08,.04,1.);
+    #endif`);
   };
-  material.customProgramCacheKey=()=> 'dm-diecast-livery-v10';
+  material.customProgramCacheKey=()=> 'dm-diecast-livery-bloodshot-v1';
  }else if(name.includes('dark window glass')){
   material.roughness=.12;material.clearcoat=.48;material.clearcoatRoughness=.07;material.envMapIntensity=1.25;
  }else if(name.includes('restored clear light lens')||name.includes('headlamp reflective silver')||name.includes('restored red taillight lens')){

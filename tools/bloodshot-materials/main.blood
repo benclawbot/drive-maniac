@@ -1,0 +1,51 @@
+namespace material_bake
+priv fn enc(v: f32) -> u8 { (std.f32.clamp(v,0.0,1.0)*255.0+0.5).to_u8() }
+priv fn make_tile(kind: u8) -> Vec<u8> {
+ let data = Vec.with_capacity<u8>(512u64*512u64*4u64)
+ for j in 0u64..512u64 {
+  for i in 0u64..512u64 {
+   let u = (i.to_f32()+0.5)/512.0
+   let v = (j.to_f32()+0.5)/512.0
+   if kind == 0u8 {
+    let w = noise.periodic_worley2(u*80.0,v*80.0,80,80,0.95,714u32)
+    let stone = (1.0-std.f32.smoothstep(0.29,0.40,w.f1))*std.f32.smoothstep(0.03,0.12,w.edge)
+    let broad = noise.periodic_fbm2(u*8.0,v*8.0,8,8,3u32,0.53,327u32)
+    let grit = noise.periodic_perlin2(u*128.0,v*128.0,128,128,278u32)
+    let tone = noise.cell_hash01(w.cell_id,5u32)
+    data.push(enc(0.50+stone*(tone-0.40)*0.50+broad*0.15))
+    data.push(enc(0.35+0.43*stone+0.12*grit))
+    data.push(enc(0.82-0.18*stone+0.06*broad))
+    data.push(255u8)
+   } else if kind == 1u8 {
+    let warp = noise.periodic_fbm2(u*5.0,v*5.0,5,5,3u32,0.54,319u32)
+    let w = noise.periodic_worley2(u*14.0+warp*0.7,v*14.0+warp*0.46,14,14,0.92,994u32)
+    let seam = 1.0-std.f32.smoothstep(0.018,0.12,w.edge)
+    let broad = noise.periodic_fbm2(u*8.0,v*8.0,8,8,4u32,0.54,671u32)
+    let pore = noise.periodic_perlin2(u*96.0,v*96.0,96,96,348u32)
+    data.push(enc(0.55+0.2*broad-0.24*seam))
+    data.push(enc(0.57+0.22*broad+0.08*pore-0.32*seam))
+    data.push(enc(0.78+0.10*seam+0.08*broad))
+    data.push(255u8)
+   } else {
+    let s = materials.eval_recipe(.ClearcoatPianoBlack,u*0.25,v*0.25,431u32)
+    data.push(enc(s.roughness/0.20))
+    data.push(enc(s.coat_height_m/0.000004))
+    data.push(enc(s.coat_roughness/0.08))
+    data.push(255u8)
+   }
+  }
+ }
+ data
+}
+pub fn main() -> u8 {
+ provide { std.sys.Host } {
+  let a=make_tile(0u8)
+  let b=make_tile(1u8)
+  let c=make_tile(2u8)
+  try { std.sys.Fs.write("asphalt.bin",a)? } catch { std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("$path: $kind"); return 1u8 } }
+  try { std.sys.Fs.write("stone.bin",b)? } catch { std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("$path: $kind"); return 1u8 } }
+  try { std.sys.Fs.write("paint.bin",c)? } catch { std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("$path: $kind"); return 1u8 } }
+  std.sys.Stdio.write_out("BLOODSHOT MATERIAL 3x512x512 RGBA8 complete\n") ?? ()
+ }
+ 0u8
+}

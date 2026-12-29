@@ -59,7 +59,7 @@ export function waterfallTexel(u,v){
 export async function waterfallTexture(){
  // Normal fast path: load the pre-baked original texture. Procedural fallback
  // uses the identical periodic noise if a local development asset is missing.
- try{const t=await new T.TextureLoader().loadAsync('./assets/pbr/waterfall-v10.png');t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(1,2);return t;}catch{}
+ for(const name of ['bloodshot-waterfall-v1.png','waterfall-v10.png'])try{const t=await new T.TextureLoader().loadAsync('./assets/pbr/'+name);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(1,2);return t;}catch{}
  const c=document.createElement('canvas');c.width=512;c.height=1024;const g=c.getContext('2d'),image=g.createImageData(c.width,c.height);
  for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
   const rgba=waterfallTexel(x/c.width,y/c.height);image.data.set(rgba,(y*c.width+x)*4);
@@ -76,3 +76,5 @@ export function waterNormalSample(u,v,phase=0){
  const length=Math.hypot(dx,dy,1);
  return [-dx/length,-dy/length,1/length];
 }
+
+export async function waterfallNormalTexture(){try{const t=await new T.TextureLoader().loadAsync('./assets/pbr/bloodshot-waterfall-normal-v1.png');t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(1,2);return t;}catch{return null;}}

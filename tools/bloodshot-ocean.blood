@@ -1,0 +1,47 @@
+namespace bloodshot
+@derive(Copy)
+pub struct V3 { pub x: f32, pub y: f32, pub z: f32 }
+pub fn v3(x: f32, y: f32, z: f32) -> V3 { V3 { x, y, z } }
+@derive(Copy, Eq, Show)
+pub enum ErrorKind { Verify }
+pub struct Error { pub kind: ErrorKind, pub detail: str }
+pub fn err(kind: ErrorKind, detail: str) -> Error { Error { kind, detail: detail.clone() } }
+
+priv fn encode_signed(v: f32, scale: f32) -> u8 { (std.f32.clamp(v / scale * 0.5 + 0.5, 0.0, 1.0) * 255.0 + 0.5).to_u8() }
+priv fn encode_unit(v: f32) -> u8 { (std.f32.clamp(v, 0.0, 1.0) * 255.0 + 0.5).to_u8() }
+priv fn make_atlas() -> Vec<u8> fails { Error } {
+ let o = Ocean.new(OceanConfig {
+  resolution: 64u32, spectrum: .Tma, wind_speed: 9.8, wind_dir_rad: 0.74,
+  fetch_m: 22000.0, depth_m: 20.0, swell: 0.34, amplitude_scale: 1.65,
+  foam_bias: 0.72, foam_gain: 2.8, choppiness: 1.15,
+  seed: 271903u64, loop_period_s: .Some(8.0),
+  cascades: [OceanCascade { length_m: 37.0, k_min: 0.15, k_max: 1.6 },
+             OceanCascade { length_m: 7.9, k_min: 1.6, k_max: 18.0, choppiness: 0.55 }]
+ })?
+ let data = Vec.with_capacity<u8>(64u64 * 64u64 * 64u64 * 2u64 * 4u64)
+ for n in 0u64..64u64 {
+  let f = o.evaluate(n.to_f32() / 8.0)
+  for c in 0u64..2u64 {
+   let tile: f32 = if c == 0 { 37.0 } else { 7.9 }
+   for z in 0u64..64u64 {
+    for x in 0u64..64u64 {
+     let s = f.sample_cascade(c, x.to_f32() * tile / 64.0, z.to_f32() * tile / 64.0)
+     data.push(encode_signed(-s.normal.x / std.f32.max(0.05,s.normal.y), 1.25))
+     data.push(encode_signed(-s.normal.z / std.f32.max(0.05,s.normal.y), 1.25))
+     data.push(encode_signed(s.disp.y, 1.6))
+     data.push(encode_unit(s.foam))
+    }
+   }
+  }
+ }
+ data
+}
+pub fn main() -> u8 {
+ provide { std.sys.Host } {
+  let data = try { make_atlas()? } catch { Error { detail, .. } => { std.sys.Stdio.eprintln(detail); return 1u8 } }
+  try { std.sys.Fs.write("ocean-fft-v1.bin", data)? } catch { std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("$path: $kind"); return 1u8 } }
+  std.sys.Stdio.write_out("BLOODSHOT OCEAN 64x64x128 RGBA8 complete\n") ?? ()
+ }
+ 0u8
+}
+

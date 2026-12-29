@@ -8,7 +8,7 @@ import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {TILT_DEFAULTS,normalizeTilt,loadTilt,saveTilt,tiltShader} from './tilt-shift.js';
 import {prepareHeroRoute,projectHeroRoute} from './hero-route.js';
 import {createRace,stepRace,routePose,RAMP,JUMP_LANDING,START_LINE,inJumpGap,respawnVisible,rampElevation,mobileCornerLimit,AI_DIFFICULTIES,DEFAULT_OPPONENT_DIFFICULTY,setRaceDifficulty} from './race-engine.js';
-import {makeNatureMotion,waterfallTexture,waterNormalSample} from './nature-motion.js';
+import {makeNatureMotion,waterfallTexture,waterfallNormalTexture,waterNormalSample} from './nature-motion.js';
 import {loadLandMaterials,naturalMaterial,replaceRockGeometry} from './land-material.js';
 import {tuneRoadSurface,surfaceWeather,loadRoadProbe} from './road-surface.js';
 import {loadFoliage,leafCards,leafMaterial} from './foliage.js';
@@ -16,14 +16,14 @@ import {createTrackDressing} from './track-dressing.js';
 import {roadScan} from './road-wear.js';
 import {DT,clamp,lerp} from './physics.js';
 import {composeVehicleFrames,roadQuaternion} from './vehicle-presentation.js';
-import {tuneCarFinish,setVehicleWeather} from './car-finish.js';
+import {tuneCarFinish,setVehicleWeather,preloadCarFinish} from './car-finish.js';
 import {createHeadlights} from './headlights.js';
 import {createBridgeVisibility} from './bridge-visibility.js';
 import {FloatingJoystick,directionalInput,conventionalSteer,startingCameraPose,CHASE_DISTANCE,startDistance} from './mobile-controls.js';
 import {PresentationPoses,SmoothOrbit,CAMERA_TARGET_HEIGHT,CAMERA_FOV,previewFov,RoadPreviewLens} from './camera-follow.js';
 import {makeAudio} from './race-audio.js';
 import {createPostFX} from './post-fx.js';
-import {createOceanMaterial} from './ocean-material.js';
+import {createOceanMaterial,preloadOceanData} from './ocean-material.js';
 import {createSceneryLife} from './scenery-life.js';
 import {createNightLights} from './night-lights.js';
 import {createActionFX} from './action-fx.js';
@@ -274,22 +274,24 @@ function normalTexture(phase=0){
 }
 function softTexture(){let c=document.createElement('canvas');c.width=c.height=64;let g=c.getContext('2d');let grad=g.createRadialGradient(32,32,1,32,32,31);grad.addColorStop(0,'rgba(255,255,255,1)');grad.addColorStop(.45,'rgba(255,255,255,.66)');grad.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=grad;g.fillRect(0,0,64,64);return new T.CanvasTexture(c);}
 async function configureWater(root,ocean){
+ await preloadOceanData();
  waterNormal=normalTexture();nature.flow(waterNormal,.024,'x');const fineWater=normalTexture(4.7);fineWater.repeat.set(13,17);nature.flow(fineWater,-.018,'y');
  // Real changing reflective normals, depth-tinted original ocean vertex colors.
  ocean.traverse(o=>{if(!o.isMesh)return;if(!o.geometry.attributes.color){const n=o.geometry.attributes.position.count;o.geometry.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*3).fill(1),3));}
   const m=createOceanMaterial(natureTime);o.material=m;o.renderOrder=1;o.castShadow=false;o.receiveShadow=false;waterObjects.push(m);
  });
- let flowing=await waterfallTexture();nature.flow(flowing,.53);
+ const [flowing,fallNormal]=await Promise.all([waterfallTexture(),waterfallNormalTexture()]);nature.flow(flowing,.53);if(fallNormal)nature.flow(fallNormal,.53);
  root.traverse(o=>{if(!o.isMesh)return;o.castShadow=false;o.receiveShadow=true;
-  if(o.name.includes('waterfall')){const m=new T.MeshPhysicalMaterial({color:0xffffff,map:flowing,roughness:.30,clearcoat:.76,clearcoatRoughness:.09,normalMap:fineWater,normalScale:new T.Vector2(.22,.36),transparent:true,opacity:.92,depthWrite:false,side:T.DoubleSide,envMapIntensity:.88});m.onBeforeCompile=s=>{s.uniforms.natureTime=natureTime;s.vertexShader='varying vec2 fallUV; uniform float natureTime;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  if(o.name.includes('waterfall')){const m=new T.MeshPhysicalMaterial({color:0xffffff,map:flowing,ior:1.333,roughness:.24,clearcoat:.56,clearcoatRoughness:.075,normalMap:fallNormal||fineWater,normalScale:new T.Vector2(.38,.44),transparent:true,opacity:.96,depthWrite:false,side:T.DoubleSide,envMapIntensity:.88});m.onBeforeCompile=s=>{s.uniforms.natureTime=natureTime;s.vertexShader='varying vec2 fallUV; uniform float natureTime;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  fallUV=uv;float flowEdge=.63*sin(fallUV.x*29.0+fallUV.y*8.0-natureTime*5.3)+.37*sin(fallUV.x*57.0+fallUV.y*19.0-natureTime*7.7);transformed.z+=.065*flowEdge*sin(fallUV.x*3.14159);
 `);s.fragmentShader='varying vec2 fallUV; uniform float natureTime;\n'+s.fragmentShader;s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- float fringe=smoothstep(0.0,.055,fallUV.x)*(1.0-smoothstep(.945,1.0,fallUV.x));
+ float edgeWarp=.018*sin(fallUV.y*31.0-natureTime*3.8)+.012*sin(fallUV.y*61.0-natureTime*5.2);
+ float fringe=smoothstep(0.0,.055,fallUV.x+edgeWarp)*(1.0-smoothstep(.945,1.0,fallUV.x+edgeWarp));
  float turbulence=.5+.5*sin(fallUV.x*33.1+sin(fallUV.y*21.3-natureTime*6.2)*1.9)*sin(fallUV.y*48.3-natureTime*9.2+fallUV.x*19.8);
  float poolFoam=1.0-smoothstep(.02,.13,fallUV.y);
  diffuseColor.a=fringe*clamp(diffuseColor.a*(.82+.18*turbulence)+poolFoam*.08,.0,.95);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.92,.97,1.0),poolFoam*.20);
-`);};m.customProgramCacheKey=()=> 'waterfall-streams-v10';o.material=m;o.renderOrder=3;}
+`);};m.customProgramCacheKey=()=> 'waterfall-bloodshot-sheet-v1';o.material=m;o.renderOrder=3;}
   else if(/froth|foam/i.test(o.name)){const m=new T.MeshBasicMaterial({color:0xe7f8ed,transparent:true,opacity:.63,side:T.DoubleSide,depthWrite:false});m.onBeforeCompile=s=>{s.uniforms.natureTime=natureTime;s.vertexShader='varying vec3 frothWorld;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n frothWorld=(modelMatrix*vec4(position,1.0)).xyz;');s.fragmentShader='varying vec3 frothWorld;uniform float natureTime;\n'+s.fragmentShader;s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  float tendrils=sin(frothWorld.x*5.4+sin(frothWorld.z*3.6+natureTime)*2.0)*sin(frothWorld.z*6.7-frothWorld.x*2.2-natureTime*.8);
  float ripple=.5+.5*sin(frothWorld.x*12.1+frothWorld.z*9.7+natureTime*1.7);
@@ -314,6 +316,7 @@ function waterfallFX(paths){
  }};
 }
 async function build3D(){
+ await preloadCarFinish();
  renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(renderLimits().start);renderer.setSize(viewBox.width,viewBox.height,false);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;renderer.shadowMap.enabled=!mobile;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
  scene=new T.Scene();scene.background=new T.Color(0x7dcfdc);camera=new T.PerspectiveCamera(CAMERA_FOV,viewAspect,.15,420);
  const sun=new T.DirectionalLight(0xffd6a0,3.25);sun.name='Sun';sun.position.set(-80,46,39);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-82,right:82,top:82,bottom:-82,near:1,far:220});sun.shadow.normalBias=.016;sun.shadow.bias=-.00009;sun.shadow.radius=2.6;scene.add(sun,sun.target,new T.HemisphereLight(0xb7d7ff,0x3f4a30,.79));

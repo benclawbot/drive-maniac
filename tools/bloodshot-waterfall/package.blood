@@ -1,0 +1,6 @@
+Package {
+ name: "fall_bake_probe"
+ entry: "bloodshot.main"
+ caps: [.Fs, .Stdio]
+ test_caps: [.Fs, .Stdio]
+}

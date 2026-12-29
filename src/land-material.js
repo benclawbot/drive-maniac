@@ -1,14 +1,15 @@
 import * as T from 'three';
 export async function loadLandMaterials(renderer){
  const loader=new T.TextureLoader(),files=['cliff-stone-original.jpg','meadow-original.jpg','shore-sand-original.jpg'];
- const [rock,grass,sand]=await Promise.all(files.map(f=>loader.loadAsync('./assets/pbr/'+f)));
+ const [rock,grass,sand,detail]=await Promise.all([...files.map(f=>loader.loadAsync('./assets/pbr/'+f)),loader.loadAsync('./assets/pbr/bloodshot-stone-v1.png').catch(()=>null)]);
  for(const t of [rock,grass,sand]){t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
- return {rock,grass,sand};
+ if(detail){detail.colorSpace=T.NoColorSpace;detail.wrapS=detail.wrapT=T.RepeatWrapping;detail.generateMipmaps=true;detail.minFilter=T.LinearMipmapLinearFilter;detail.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
+ return {rock,grass,sand,detail};
 }
 export function naturalMaterial(m,textures,terrain){
  m.roughness=terrain?.91:.86;m.metalness=0;
  m.onBeforeCompile=s=>{
-  s.uniforms.rockTex={value:textures.rock};s.uniforms.grassTex={value:textures.grass};s.uniforms.sandTex={value:textures.sand};
+  s.uniforms.rockTex={value:textures.rock};s.uniforms.grassTex={value:textures.grass};s.uniforms.sandTex={value:textures.sand};if(textures.detail)s.uniforms.bloodStone={value:textures.detail};
   s.vertexShader='varying vec3 naturalWorld; varying vec3 terrainNormal;\n'+s.vertexShader;
   s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  vec4 nw=vec4(position,1.0);
@@ -16,7 +17,7 @@ export function naturalMaterial(m,textures,terrain){
  nw=instanceMatrix*nw;
  #endif
  naturalWorld=(modelMatrix*nw).xyz;terrainNormal=normalize(mat3(modelMatrix)*normal);`);
-  s.fragmentShader='varying vec3 naturalWorld; varying vec3 terrainNormal; uniform sampler2D rockTex; uniform sampler2D grassTex; uniform sampler2D sandTex;\n'+s.fragmentShader;
+  s.fragmentShader='varying vec3 naturalWorld; varying vec3 terrainNormal; uniform sampler2D rockTex; uniform sampler2D grassTex; uniform sampler2D sandTex;\n'+(textures.detail?'uniform sampler2D bloodStone;\n':'')+s.fragmentShader;
   s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  vec3 faceN=normalize(cross(dFdx(naturalWorld),dFdy(naturalWorld)));
  if(faceN.y<0.)faceN=-faceN;
@@ -62,17 +63,21 @@ export function naturalMaterial(m,textures,terrain){
  vec3 fernDust=mix(mix(slate*.85,lichen,lithicMoss),meadow*1.25+vec3(.005,.009,.002),moss);
  vec3 ground=mix(fernDust,meadow*1.45+vec3(.005,.009,.002),slope);
  diffuseColor.rgb=mix(ground,sand*.88,beach)*macro*ao*mix(1.0,.60,wet);`:`diffuseColor.rgb=mix(mix(slate*.74,slate*vec3(.67,.92,.48),lithicMoss),meadow*1.00,moss*.85)*macro*mix(1.0,.49,wet);`}
- float surfaceHeight=dot(diffuseColor.rgb,vec3(.299,.587,.114));
+ ${textures.detail?`vec3 bsTile=texture2D(bloodStone,rp.zy*.52).rgb*tw.x+texture2D(bloodStone,rp.xz*.52).rgb*tw.y+texture2D(bloodStone,rp.xy*.52).rgb*tw.z;
+ float bsWeight=exposed*(1.-moss*.8)${terrain?'*(1.-beach)*(1.-slope)':''};
+ diffuseColor.rgb*=1.+(bsTile.r-.511)*bsWeight*.37;
+ float bsHeight=(bsTile.g-.518)*bsWeight*.045;`:'vec3 bsTile=vec3(.511,.518,.796);float bsWeight=0.;float bsHeight=0.;'}
+ float surfaceHeight=dot(diffuseColor.rgb,vec3(.299,.587,.114))+bsHeight;
  `);
   s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
- roughnessFactor=mix(roughnessFactor,.34,wet*.75);roughnessFactor=clamp(roughnessFactor+(surfaceHeight-.22)*.18,.22,.99);`);
+ roughnessFactor=mix(roughnessFactor,.34,wet*.75);roughnessFactor=clamp(roughnessFactor+(surfaceHeight-.22)*.18+(bsTile.b-.796)*bsWeight*.20,.22,.99);`);
   s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
  vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
  vec3 r1=cross(dy,normal),r2=cross(normal,dx);float det=dot(dx,r1);
  vec3 grad=sign(det)*(dFdx(surfaceHeight)*r1+dFdy(surfaceHeight)*r2);
  normal=normalize(max(abs(det),.00000001)*normal-grad*mix(.075,.16,1.0-slope));`);
  };
- m.customProgramCacheKey=()=>terrain?'terrain-meadow-bed-actual-slope-v10':'stone-lichen-split-actual-slope-v10';m.needsUpdate=true;
+ m.customProgramCacheKey=()=>(terrain?'terrain-meadow-bed-actual-slope-v10':'stone-lichen-split-actual-slope-v10')+'-bloodshot-'+Boolean(textures.detail);m.needsUpdate=true;
 }
 export function replaceRockGeometry(props,variants){
  const proto=[];variants.traverse(o=>{if(o.isMesh)proto.push(o.geometry);});const remap=new Map();

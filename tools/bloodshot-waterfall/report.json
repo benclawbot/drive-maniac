@@ -1,0 +1,48 @@
+{
+  "source": "https://github.com/anomalyco/bloodshot",
+  "source_commit": "c5612c0df46951f28f5bdbe543177db1345400e1",
+  "solver": "LiquidWeb3D native Blood 0.0.23 / Clang 19",
+  "source_shim": "V3/Mesh3D storage and math only; solver copied unchanged except its test removed",
+  "sheets": [
+    {
+      "name": "sheet-0.bin",
+      "vertices": 1462,
+      "indices": 9000,
+      "sha256": "ff62288d3e04367b2113ad36d98484993ccd7d79a2fec9cd31907d611992ba3d"
+    },
+    {
+      "name": "sheet-1.bin",
+      "vertices": 1480,
+      "indices": 9108,
+      "sha256": "9e931fda097906bb739b51e54d80cbd15899c3c4222adc3a16f8db573699e53a"
+    },
+    {
+      "name": "sheet-2.bin",
+      "vertices": 1478,
+      "indices": 9096,
+      "sha256": "9051683000fb5a36dde6f109ac02e09b5e6efc18056c387a8bc81c057806010c"
+    }
+  ],
+  "assets": {
+    "bloodshot-waterfall-normal-v1.png": {
+      "bytes": 487990,
+      "sha256": "69cc126d2d83112fed601f15f8061e72954923ac7427d4df92ef59874cb2ed1b",
+      "width": 512,
+      "height": 1024,
+      "seam_mean_x": 0.0,
+      "seam_mean_y": 0.0,
+      "adjacent_mean_x": 3.0569438498858448,
+      "adjacent_mean_y": 0.8599897666177908
+    },
+    "bloodshot-waterfall-v1.png": {
+      "bytes": 735531,
+      "sha256": "dab5028d5b0e682183e7c1e0360292ff421162b1f170e5cba1b012c31144bf07",
+      "width": 512,
+      "height": 1024,
+      "seam_mean_x": 0.0,
+      "seam_mean_y": 0.0,
+      "adjacent_mean_x": 7.509371942270059,
+      "adjacent_mean_y": 1.4937769199046922
+    }
+  }
+}

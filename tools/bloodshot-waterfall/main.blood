@@ -1,0 +1,70 @@
+namespace bloodshot
+@derive(Copy)
+pub struct V3 { pub x: f32, pub y: f32, pub z: f32 }
+pub fn v3(x: f32, y: f32, z: f32) -> V3 { V3 { x, y, z } }
+@derive(Copy, Eq, Show)
+pub enum ErrorKind { Verify }
+pub struct Error { pub kind: ErrorKind, pub detail: str }
+pub fn err(kind: ErrorKind, detail: str) -> Error { Error { kind, detail: detail.clone() } }
+
+pub fn V3.add(a:V3,b:V3)->V3 { v3(a.x+b.x,a.y+b.y,a.z+b.z) }
+pub fn V3.sub(a:V3,b:V3)->V3 { v3(a.x-b.x,a.y-b.y,a.z-b.z) }
+pub fn V3.mul(a:V3,s:f32)->V3 { v3(a.x*s,a.y*s,a.z*s) }
+pub fn V3.dot(a:V3,b:V3)->f32 { a.x*b.x+a.y*b.y+a.z*b.z }
+pub fn V3.cross(a:V3,b:V3)->V3 { v3(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x) }
+pub fn V3.length(a:V3)->f32 { std.f32.sqrt(a.dot(a)) }
+pub fn V3.unit(a:V3)->V3 { let d=a.length(); if d>0.000000001 {a.mul(1.0/d)} else {a} }
+@derive(Copy)
+pub struct UV3D { pub u:f32,pub v:f32 }
+pub struct Mesh3D { pub positions:Vec<V3>=[],pub normals:Vec<V3>=[],pub uvs:Vec<UV3D>=[],pub indices:Vec<u32>=[] }
+pub struct LiquidMotion { pub mesh:Mesh3D,pub velocity:Vec<V3> }
+pub fn Mesh3D.vertex(mut m:Mesh3D,p:V3,n:V3,u:f32,v:f32) { m.positions.push(p); m.normals.push(n);m.uvs.push(UV3D{u,v}) }
+pub fn Mesh3D.triangle(mut m:Mesh3D,a:u64,b:u64,c:u64) {m.indices.push(a.to_u32());m.indices.push(b.to_u32());m.indices.push(c.to_u32())}
+priv fn run(dir:str) needs { std.sys.Fs, std.sys.Stdio } fails { Error, std.sys.IoError } {
+    // The sheet solver is driven with seeded varying elongation and gravity
+    // carrier velocities. Record a live patch's thickness and mesh topology.
+    for variant in 0..3u64 {
+        let w=17u64;let h=35u64
+        let web=LiquidWeb3D.new(w,h,0.018)?
+        let stream:Vec<WebSample3D>=[]
+        let release:Vec<WebRelease3D>=[]
+        let lost=0.0f64
+        for frame in 0..58u64 {
+            let t=frame.to_f32()*0.16
+            let pitch=0.019+0.008*t
+            stream.clear()
+            for i in 0..w*h {
+                let x=(i%w).to_f32()-8.0
+                let y=(i/w).to_f32()-17.0
+                let z=0.012*std.f32.sin(x*1.7+y*0.38+variant.to_f32())+0.007*std.f32.sin(y*0.83+x*0.51+t)
+                let fl=std.f32.sin(x*1.21+y*0.24+variant.to_f32()*2.6)*std.f32.sin(y*0.83-x*0.32)
+                stream.push(WebSample3D {
+                    point:v3(x*pitch,y*pitch*1.42,z),
+                    velocity:v3(x*0.008,y*0.008*1.42-0.13*t,0.014*std.f32.cos(y*0.83+x*0.51+t)),
+                    age:t,remaining:12.0-t,flaw:std.f32.clamp((fl+0.18)*1.7,0.0,1.0)
+                })
+            }
+            release.clear()
+            web.advance(stream.view_of(),0.16,mut release)?
+            for r in release { lost+=r.volume.to_f64() }
+        }
+        let ink=LiquidMotion { mesh:Mesh3D {},velocity:[] }
+        web.append(mut ink)
+        let bytes=std.bytes.Bytes.new()
+        bytes.push_u32_le(ink.mesh.positions.len().to_u32())
+        bytes.push_u32_le(ink.mesh.indices.len().to_u32())
+        for i in 0..ink.mesh.positions.len() {
+            let p=ink.mesh.positions[i];let q=ink.mesh.normals[i];let u=ink.mesh.uvs[i].u
+            for f in [p.x,p.y,p.z,q.x,q.y,q.z,u] { bytes.push_u32_le(std.f32.to_bits(f)) }
+        }
+        for i in ink.mesh.indices {bytes.push_u32_le(i)}
+        std.sys.Fs.write("$dir/sheet-$variant.bin",std.bytes.Bytes.into_vec(move bytes))?
+        std.sys.Stdio.eprintln("sheet $variant vertices ${ink.mesh.positions.len()}, indices ${ink.mesh.indices.len()}, retained ${web.retained()}, released $lost")
+    }
+}
+pub fn main()->u8 { provide { std.sys.Host } {
+ try { run("water-bake")?; 0u8 } catch {
+ Error { detail,.. } => { std.sys.Stdio.eprintln(detail); 1u8 }
+ std.sys.IoError { path,kind } => { std.sys.Stdio.eprintln("$path: $kind"); 1u8 }
+ }
+} }
