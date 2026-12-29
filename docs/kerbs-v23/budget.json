@@ -1,0 +1,68 @@
+{
+  "old": {
+    "raw": 12000,
+    "kept": 10572,
+    "ramp": 1200,
+    "maxTriangles": 11772,
+    "maxDraws": 6,
+    "minimumRegularTriangles": 10572,
+    "minimumRegularDraws": 2
+  },
+  "worlds": {
+    "high": 78936,
+    "far": 31318
+  },
+  "results": {
+    "desktop": {
+      "samples": 117,
+      "triangles": {
+        "min": 19096,
+        "median": 41582,
+        "p95": 57390,
+        "max": 66826
+      },
+      "drawCalls": {
+        "min": 4,
+        "median": 11,
+        "p95": 16,
+        "max": 16
+      }
+    },
+    "portrait": {
+      "samples": 117,
+      "triangles": {
+        "min": 13440,
+        "median": 33504,
+        "p95": 49984,
+        "max": 66938
+      },
+      "drawCalls": {
+        "min": 3,
+        "median": 8,
+        "p95": 16,
+        "max": 16
+      }
+    },
+    "close": {
+      "samples": 117,
+      "triangles": {
+        "min": 9548,
+        "median": 40880,
+        "p95": 58426,
+        "max": 66938
+      },
+      "drawCalls": {
+        "min": 2,
+        "median": 10,
+        "p95": 16,
+        "max": 16
+      }
+    },
+    "overview": {
+      "triangles": 31318,
+      "draws": 16,
+      "high": 0,
+      "far": 16
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "station": 325,
+  "close": false,
+  "pixel_change_fraction": 0.0784741512345679,
+  "width": 960,
+  "height": 540,
+  "matched": "original GLB vs runtime closed blocks using actual material constants, controlled native lighting, no gameplay HUD or full HDRI"
+}

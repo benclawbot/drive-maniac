@@ -10,6 +10,8 @@ export const KERB_PROFILE=Object.freeze([
  [0,-.018],[0,.036],[.025,.080],[.082,.150],[.17,.195],[.36,.219],
  [.68,.206],[.86,.167],[.965,.090],[1,.032],[1,-.018]
 ].map(Object.freeze));
+export const KERB_SECTORS=8;
+const FAR_PROFILE=Object.freeze([0,1,4,5,6,9,10].map(i=>KERB_PROFILE[i]));
 export const KERB_FINISH=Object.freeze({roughness:.34,metalness:0,clearcoat:.92,clearcoatRoughness:.095,envMapIntensity:.94});
 export function kerbRuns(track){
  const half=track.width*.5,inner=half-.50;
@@ -50,16 +52,29 @@ function pushVertex(d,p,light,arc){
  d.positions.push(...p);d.colors.push(light,light,light);d.arcs.push(arc);
 }
 function tri(d,side,a,b,c){if(side>0)d.indices.push(a,b,c);else d.indices.push(a,c,b);}
-export function kerbGeometryData(track){
- const groups=[geomData(),geomData()],M=KERB_PROFILE.length;
- for(const block of kerbBlocks(track)){
-  const d=groups[block.color],base=d.positions.length/3,R=block.rings.length,arc=progress=>progress/track.n*track.length;
+export function kerbGeometryData(track,{detail='high',sectors=1}={}){
+ const profile=detail==='far'?FAR_PROFILE:KERB_PROFILE,M=profile.length;
+ const groups=Array.from({length:sectors*2},geomData);
+ for(const source of kerbBlocks(track)){
+  const r=source.rings;
+  let rings=r;
+  if(detail==='far'&&r.length>4){
+   const mid=(r[1]+r.at(-2))*.5;
+   const a=routePose(track,r[1],source.side*source.outer),b=routePose(track,r.at(-2),source.side*source.outer),m=routePose(track,mid,source.side*source.outer);
+   // Keep the midpoint on tightly curved blocks, but let straighter far
+   // blocks use just the two true end bevels (sub-pixel at the LOD threshold).
+   const bend=Math.hypot(m.x-(a.x+b.x)*.5,m.z-(a.z+b.z)*.5,m.y-(a.y+b.y)*.5);
+   rings=bend>.035?[r[0],r[1],mid,r.at(-2),r.at(-1)]:[r[0],r[1],r.at(-2),r.at(-1)];
+  }
+  const block={...source,rings};
+  const sector=Math.min(sectors-1,Math.floor((block.start+block.end)*.5/track.n*sectors));
+  const d=groups[sector*2+block.color],base=d.positions.length/3,R=block.rings.length,arc=progress=>progress/track.n*track.length;
   // Weak moulded-tone variation: crown is cleaner and toe is marginally
   // darker. All high-frequency detail comes from the true surface normals.
   const tint=.975+.037*Math.sin(block.start*.731+block.side*1.17);
-  const top=KERB_PROFILE.map(([_,h])=>T.MathUtils.lerp(.78,1,Math.min(1,Math.max(0,h)/.19)));
+  const top=profile.map(([_,h])=>T.MathUtils.lerp(.78,1,Math.min(1,Math.max(0,h)/.19)));
   for(let j=0;j<R;j++)for(let k=0;k<M;k++){
-   const [u,h]=KERB_PROFILE[k];pushVertex(d,point(track,block,block.rings[j],u,h,j===0||j===R-1),tint*top[k],arc(block.rings[j]));
+   const [u,h]=profile[k];pushVertex(d,point(track,block,block.rings[j],u,h,j===0||j===R-1),tint*top[k],arc(block.rings[j]));
   }
   for(let j=0;j<R-1;j++)for(let k=0;k<M;k++){
    const a=base+j*M+k,b=a+M,c=base+(j+1)*M+(k+1)%M,e=base+j*M+(k+1)%M;
@@ -108,8 +123,20 @@ export function hideAuthoredKerbs(root){
 }
 export function createRoundedKerbs(scene,track){
  const group=new T.Group();group.name='V23 full-width rounded enamel kerb blocks';
- const mats=[makeKerbMaterial(false),makeKerbMaterial(true)],groups=kerbGeometryData(track);
- for(let i=0;i<2;i++){const o=new T.Mesh(makeKerbGeometry(groups[i]),mats[i]);o.name='Wide painted kerb '+(i?'ivory':'red')+' rounded blocks';o.receiveShadow=true;o.castShadow=true;group.add(o);}
+ const mats=[makeKerbMaterial(false),makeKerbMaterial(true)],hi=kerbGeometryData(track,{sectors:KERB_SECTORS}),far=kerbGeometryData(track,{sectors:KERB_SECTORS,detail:'far'});
+ for(let sector=0;sector<KERB_SECTORS;sector++){
+  const hg=hi.slice(sector*2,sector*2+2).map(makeKerbGeometry),lg=far.slice(sector*2,sector*2+2).map(makeKerbGeometry);
+  const box=new T.Box3();for(const g of hg){g.computeBoundingBox();box.union(g.boundingBox);}
+  const bs=box.getBoundingSphere(new T.Sphere()),lod=new T.LOD();lod.name='Rounded kerb sector '+sector;lod.position.copy(bs.center);
+  function level(geos){
+   const l=new T.Group();for(let i=0;i<2;i++){const g=geos[i];g.translate(-bs.center.x,-bs.center.y,-bs.center.z);g.computeBoundingSphere();
+    const o=new T.Mesh(g,mats[i]);o.name='Wide painted kerb '+(i?'ivory':'red')+' rounded blocks';o.receiveShadow=true;o.castShadow=true;l.add(o);}
+   return l;
+  }
+  // Same shape, color joints, banks and ring endpoints in both levels.
+  // Switch only when the closest edge is at least ~27 m away, with hysteresis.
+  lod.addLevel(level(hg),0);lod.addLevel(level(lg),bs.radius+27,.12);group.add(lod);
+ }
  scene.add(group);
  return {group,setWeather(weather){
   for(const m of mats){
