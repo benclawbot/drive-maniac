@@ -194,3 +194,8 @@ Drive Maniac is a personal, noncommercial hobby game. The soundtrack is separate
 V27 also adds three RPM-normalized layers from a real Porsche 997 GT3 RS acceleration recording (Edvvc; [CC BY-SA 3.0 provenance](licenses/gt3-engine-sound.md)). Sample pitch and crossfades follow current engine RPM and opponent Doppler. Sequential upshifts cut ignition and drop to the next gear ratio sharply; downshifts blip revs with mechanical clacks. The original synthesized voice is a quiet support/fallback. Simulation, brakes, speeds and graphics are unchanged.
 
 Verification: 203 automated checks passed. Cloud browser actually decoded the three GT3 engine loops and played the selected music continuously from menu through race start and driving; mute/resume preserved the playhead. The cloud browser used the 2D fallback because WebGL is disabled there; physical 3D/audio balance on phone and PC remains for player testing.
+
+
+### V28 — World Tour and Circuit Workshop
+
+Ten selectable closed circuits with distinct environments, custom circuit editor with terrain themes, elevation, road width, asphalt/gravel, weather/night presets, optional launch ramps and local saved layouts. Circuit maps preview before loading; new courses feature two physically matched continuous jump crests. Independent music volume and frame-start resolution resize fix. See [V28 implementation and verification](docs/drive-maniac-world-tour-v28.md).

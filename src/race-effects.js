@@ -107,16 +107,16 @@ export function createRaceEffects(scene,track,softTexture,{mobile=false}={}){
          const a=previous[c.id][k],dist=a?Math.hypot(x-a.x,z-a.z):100;
          if(!a||dist>=(w===2?.19:.25)){
            const q=projectHeroRoute(track,x,z,{previousIndex:c.progress,altitude:c.y,window:9});
-           const b={x,z,y:q.height+rampElevation(q.progress)+.065,travel:a?.travel||0};
+           const b={x,z,y:q.height+rampElevation(q.progress,track)+.065,travel:a?.travel||0};
            if(a&&tracks.append(a,b,w===2?.128:.095,clock))written++;previous[c.id][k]=b;
          }
        }else previous[c.id][k]=null;
-       if(policy.spray&&tick){
+       if((policy.spray||track.gravel&&w===0&&policy.load>.06)&&tick){
          const type=w===1?WATER:w===2?POWDER:DRY,load=policy.load;
          // On wet surfaces ordinary rotation is enough: do not require a drift.
          emit(x,c.y+.115,z,c,side,type,load,speed);
          if(w===1){if(load>.31&&rnd()<.70)emit(x,c.y+.12,z,c,side,WATER,load,speed);emit(x,c.y+.11,z,c,side,BEAD,load,speed);if(load>.48)emit(x,c.y+.115,z,c,side,BEAD,load,speed);}
-         if(!w&&rnd()<.07)scatterLeaf(x,c.y+.12,z,c.vx,c.vz);
+         if(!w&&!track.gravel&&rnd()<.07)scatterLeaf(x,c.y+.12,z,c.vx,c.vz);
        }
      }
    }
@@ -129,7 +129,7 @@ export function createRaceEffects(scene,track,softTexture,{mobile=false}={}){
      p.vx*=Math.max(0,1-dt*.87);p.vz*=Math.max(0,1-dt*.87);
      const t=p.age/p.life,j=n*3;positions[j]=p.x;positions[j+1]=p.y;positions[j+2]=p.z;
      const bright=p.type===BEAD?.86:p.type===POWDER?.80:p.type===WATER?.46:.70;
-     colors[j]=bright;colors[j+1]=bright*(p.type===DRY?.97:1.10);colors[j+2]=bright*(p.type===DRY?.93:1.17);
+     colors[j]=bright;colors[j+1]=bright*(p.type===DRY?(track.gravel?.76:.97):1.10);colors[j+2]=bright*(p.type===DRY?(track.gravel?.48:.93):1.17);
      alpha[n]=p.initial*(1-t)*(1-t*.45);sizes[n]=p.size+(p.type===BEAD?.15:p.type===WATER?2.8:p.type===POWDER?2.75:3.8)*t;types[n]=p.type;n++;
    }
    g.setDrawRange(0,n);points.visible=n>0;for(const a of Object.values(g.attributes)){if(n){a.addUpdateRange(0,n*a.itemSize);a.needsUpdate=true;}}

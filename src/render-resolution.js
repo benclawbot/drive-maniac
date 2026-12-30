@@ -21,3 +21,27 @@ export function resolutionStep(ratio,limits,direction){
 }
 export function classifyFrame(ms){return ms<=18.3?'healthy':ms>23?'slow':'hold';}
 export function playerLod(lod,pixels){return lod==='distant'&&pixels>=35?'medium':lod;}
+
+// Resizing a WebGL canvas allocates a new empty drawing buffer. Do not do
+// this after drawing the frame (or in a viewport event between frames): the
+// browser can present that empty buffer, making a busy corner flash black.
+// Coalesce changes and commit a single resize immediately BEFORE drawing.
+export class FrameResizeQueue{
+ constructor(){this.pending=false;this.pixelRatio=undefined;this.size={x:0,y:0,set(x,y){this.x=x;this.y=y;return this;}};}
+ request(pixelRatio){
+  this.pending=true;
+  if(Number.isFinite(pixelRatio)&&pixelRatio>0)this.pixelRatio=pixelRatio;
+ }
+ requestedRatio(renderer){return this.pixelRatio??renderer.getPixelRatio();}
+ flush(renderer,camera,width,height,onResize=()=>{}){
+  if(!this.pending||!renderer||!camera||!(width>0&&height>0))return false;
+  const ratio=this.requestedRatio(renderer);this.pending=false;this.pixelRatio=undefined;
+  renderer.getSize(this.size);
+  const resized=width!==this.size.x||height!==this.size.y||ratio!==renderer.getPixelRatio();
+  if(resized)renderer.setDrawingBufferSize(width,height,ratio);
+  const aspect=width/height;
+  if(Math.abs(camera.aspect-aspect)>1e-6){camera.aspect=aspect;camera.updateProjectionMatrix();}
+  if(resized)onResize();
+  return resized;
+ }
+}

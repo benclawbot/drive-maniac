@@ -15,6 +15,7 @@ const FAR_PROFILE=Object.freeze([0,1,4,5,6,9,10].map(i=>KERB_PROFILE[i]));
 export const KERB_FINISH=Object.freeze({roughness:.34,metalness:0,clearcoat:.92,clearcoatRoughness:.095,envMapIntensity:.94});
 export function kerbRuns(track){
  const half=track.width*.5,inner=half-.50;
+ if(track.stuntGap===false)return [{name:"circuit",start:0,end:track.n,inner,outer:half+.89,step:4,origin:0,scale:1}];
  return [
   {name:'circuit',start:JUMP_LANDING.end,end:RAMP.start,inner,outer:half+.89,step:4,origin:0,scale:1},
   {name:'launch',start:RAMP.start,end:RAMP.end,inner,outer:half+.22,step:2,origin:RAMP.start,scale:.85},
@@ -46,7 +47,7 @@ function point(track,block,progress,u,h,end){
  const lateral=block.side*(block.inner+inset+u*(spread-2*inset)),pose=routePose(track,progress,lateral);
  const taper=block.name==='launch'?Math.min(1,(progress-RAMP.start+1)/3):block.name==='landing'?Math.min(1,(JUMP_LANDING.end-progress)/3):1;
  const height=h<0?h:h*block.scale*Math.max(0,taper)*(end?.76:1);
- return [pose.x,pose.y+rampElevation(progress)+height,pose.z];
+ return [pose.x,pose.y+rampElevation(progress,track)+height,pose.z];
 }
 function pushVertex(d,p,light,arc){
  d.positions.push(...p);d.colors.push(light,light,light);d.arcs.push(arc);

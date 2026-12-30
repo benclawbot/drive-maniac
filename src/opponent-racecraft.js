@@ -52,7 +52,7 @@ export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geome
  const {routePose,curvature,AI_DIFFICULTIES,RAMP,JUMP_LANDING}=geometry,tune=AI_DIFFICULTIES[difficulty]||AI_DIFFICULTIES.normal,traits=raceTraits[difficulty]||raceTraits.normal;
  const speed=speedOf(c),step=r.n/r.length,p=mod(c.progress,r.n),bend=curvature(r,p),rivals=rivalsAlong(r,c,others,step);
  // Clamp lane to the actual same-level road envelope; jumps narrow to centre.
- const lineLimit=Math.max(.5,r.width*.5-1.62),baseLane=clamp(c.lane||0,-lineLimit,lineLimit),neutralJump=p>RAMP.start-38||p<JUMP_LANDING.end;
+ const lineLimit=Math.max(.5,r.width*.5-1.62),baseLane=clamp(c.lane||0,-lineLimit,lineLimit),neutralJump=r.stuntGap!==false&&(p>RAMP.start-38||p<JUMP_LANDING.end);
  const state=c._racecraft??={lane:baseLane,cooldown:0,decision:'line'};state.cooldown=Math.max(0,state.cooldown-dt);
  const preferred=neutralJump?baseLane*.15:baseLane;
  let lane=clamp(state.lane,-lineLimit,lineLimit),decision='line';

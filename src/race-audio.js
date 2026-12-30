@@ -5,12 +5,13 @@ import {MAX_DRIVE_SPEED} from './physics.js';
 import {createSoundtrack,SOUNDTRACK_NAME} from './soundtrack.js';
 import {createGT3Bank} from './gt3-samples.js';
 import {createMusicPlayer,midiHz} from './music.js';
+import {normalizeMusicVolume,musicGain} from './music-volume.js';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export function proximityGain(distance,range){const k=clamp(1-distance/range,0,1);return k*k;}
 
 export function makeAudio({context=null}={}){
  let ctx=context,master,fxBus,ambBus,cueBus,musicBus,music,noiseBuffer,engine,gt3Bank,playerSample,rivals=[],layers={},timer=null;
- let enabled=true,musicEnabled=true,active=false,unlocked=false,weather='sun',impactTime=-1,kerbPhase=0,wildlife=0,popUntil=0,popNext=0,lastThrottle=0,waterfall=[],switchTimer=null,finished=false;
+ let enabled=true,musicEnabled=true,musicVolume=1,active=false,unlocked=false,weather='sun',impactTime=-1,kerbPhase=0,wildlife=0,popUntil=0,popNext=0,lastThrottle=0,waterfall=[],switchTimer=null,finished=false;
  const drivetrain=createDrivetrain(),soundtrack=createSoundtrack();
  let desiredSong='menu',musicSync=0,hidden=false;
  const gain=(value,dest)=>{const g=ctx.createGain();g.gain.value=value;if(dest)g.connect(dest);return g;};
@@ -60,7 +61,7 @@ export function makeAudio({context=null}={}){
   noiseBuffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);{const d=noiseBuffer.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
   const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-9;limiter.knee.value=6;limiter.ratio.value=8;limiter.attack.value=.004;limiter.release.value=.18;
   master=gain(.82,limiter);limiter.connect(ctx.destination);
-  fxBus=gain(0,master);ambBus=gain(0,master);cueBus=gain(enabled?.9:0,master);musicBus=gain(musicEnabled?.62:0,master);
+  fxBus=gain(0,master);ambBus=gain(0,master);cueBus=gain(enabled?.9:0,master);musicBus=gain(musicGain(musicEnabled,active,musicVolume),master);
   music=createMusicPlayer(ctx,musicBus);
   engine=engineVoice(fxBus);gt3Bank=createGT3Bank(ctx);playerSample=gt3Bank.voice(fxBus);if(!context)void gt3Bank.preload().then(ok=>{if(typeof document!=='undefined')document.body.dataset.gt3Audio=ok?'recorded':'synthetic-fallback';});
   for(let i=0;i<3;i++)rivals.push(rivalVoice());
@@ -82,7 +83,7 @@ export function makeAudio({context=null}={}){
  function mix(){
   if(!master)return;
   set(fxBus.gain,enabled&&active?.9:0,.08);set(ambBus.gain,enabled?(active?1:.55):0,.2);set(cueBus.gain,enabled?.9:0,.03);
-  set(musicBus.gain,musicEnabled?(active?.66:.62):0,.15);
+  set(musicBus.gain,musicGain(musicEnabled,active,musicVolume),.08);
  }
  function syncMusic(){
   if(!music)return;
@@ -191,9 +192,10 @@ export function makeAudio({context=null}={}){
   resume(){hidden=false;if(unlocked){ctx?.resume?.().catch(()=>{});syncMusic();}},
   setEnabled(v){enabled=v;mix();},
   setMusicEnabled(v){musicEnabled=v;mix();syncMusic();},
+  setMusicVolume(v){musicVolume=normalizeMusicVolume(v);if(master)set(musicBus.gain,musicGain(musicEnabled,active,musicVolume),.06);},
   setWaterfall(paths=[]){waterfall=paths.flat();},
   click(){if(ctx&&unlocked)blip({type:'triangle',from:520,to:880,length:.07,peak:.09});},
   update,event,hit,countdown,finish,tick,
-  get state(){return {unlocked,active,enabled,musicEnabled,song:soundtrack.playing?SOUNDTRACK_NAME:music?.current??null,soundtrackTime:soundtrack.time,gear:drivetrain.gear+1,rpm:Math.round(drivetrain.rpm),context:ctx?.state??null};}
+  get state(){return {unlocked,active,enabled,musicEnabled,musicVolume,song:soundtrack.playing?SOUNDTRACK_NAME:music?.current??null,soundtrackTime:soundtrack.time,gear:drivetrain.gear+1,rpm:Math.round(drivetrain.rpm),context:ctx?.state??null};}
  };
 }
