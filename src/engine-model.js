@@ -19,13 +19,17 @@ export function stepDrivetrain(d,{speed=0,throttle=0,neutral=false,air=false}={}
   d.rpm+=(goal-d.rpm)*(1-Math.exp(-dt*5));
  }else{
   if(d.cut<=0){
-   if(d.gear<GEAR_TOPS.length-1&&gearRpm(speed,d.gear)>SHIFT_UP_RPM){d.gear++;d.cut=.09;shift=1;}
-   else if(d.gear>0&&gearRpm(speed,d.gear-1)<SHIFT_UP_RPM-1500){d.gear--;d.cut=.07;shift=-1;}
+   if(d.gear<GEAR_TOPS.length-1&&gearRpm(speed,d.gear)>SHIFT_UP_RPM){d.gear++;d.cut=.075;shift=1;}
+   else if(d.gear>0&&gearRpm(speed,d.gear-1)<SHIFT_UP_RPM-1500){d.gear--;d.cut=.065;shift=-1;}
   }
   // Clutch slip keeps a launch audible instead of dropping to idle.
   const launch=d.gear===0?IDLE_RPM+throttle*3600*(1-clamp(speed/4,0,1)):0;
   const goal=Math.max(gearRpm(speed,d.gear),launch);
-  d.rpm+=(goal-d.rpm)*(1-Math.exp(-dt*16));
+  // A sequential race box cuts the spark and drops immediately to the next
+  // gear ratio; downshifts give a short crisp rev-match blip.
+  if(shift>0)d.rpm=goal+(d.rpm-goal)*.18;
+  else if(shift<0)d.rpm=Math.min(REDLINE_RPM,goal+390);
+  else d.rpm+=(goal-d.rpm)*(1-Math.exp(-dt*(d.cut>0?34:21)));
  }
  d.cut=Math.max(0,d.cut-dt);d.throttle=throttle;
  d.rpm=clamp(d.rpm,IDLE_RPM,REDLINE_RPM);

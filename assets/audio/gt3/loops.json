@@ -1,0 +1,44 @@
+[
+  {
+    "file": "gt3-low.wav",
+    "source_interval_s": [
+      0.455,
+      0.94
+    ],
+    "nominal_hz": 150,
+    "nominal_rpm": 3000,
+    "frames": 20580,
+    "seconds": 0.4666666666666667,
+    "rms": 0.18999999691989036,
+    "join_delta": 0.0031459841302894642,
+    "sha256": "5e19d0df8c2d0a414618c12aaa33535dab12900039f0724e9b845ec8844bcc74"
+  },
+  {
+    "file": "gt3-mid.wav",
+    "source_interval_s": [
+      1.63,
+      2.37
+    ],
+    "nominal_hz": 300,
+    "nominal_rpm": 6000,
+    "frames": 37338,
+    "seconds": 0.8466666666666667,
+    "rms": 0.18999999882216045,
+    "join_delta": 0.0172025110750426,
+    "sha256": "fa2136fab0769b8b78fd01160ab1c59e5542b7bf4df5317690cce808fb9d8900"
+  },
+  {
+    "file": "gt3-high.wav",
+    "source_interval_s": [
+      2.7,
+      3.45
+    ],
+    "nominal_hz": 350,
+    "nominal_rpm": 7000,
+    "frames": 32256,
+    "seconds": 0.7314285714285714,
+    "rms": 0.18999999948445334,
+    "join_delta": 0.03317025375458032,
+    "sha256": "bf241c401738f0e2df331e1e864f6033a1f195e790f202f857a016c2dbdaee75"
+  }
+]

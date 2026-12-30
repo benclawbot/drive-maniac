@@ -1,0 +1,5 @@
+# Porsche GT3 engine recording
+
+Source: [Porsche 997 GT3 RS.ogg by Edvvc (Ed Pond)](https://commons.wikimedia.org/wiki/File:Porsche_997_GT3_RS.ogg), own recording of the 2009 GT3 RS starting the Goodwood Festival of Speed hillclimb on July 3, 2010. Wikimedia Commons source page is explicitly licensed [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/), selected from the author's offered licenses. The original embedded Ogg comment also notes an older CC BY-NC-SA 2.0 UK release; the author's own Commons page subsequently offers the CC BY-SA 3.0 license. Neither Porsche nor the recorder endorses this game.
+
+The original source Ogg is retained unchanged (SHA-1 eabed9acf8ce1c65c70ce75a74b8c1b5157673f0). The three loop WAVs are phase-normalized, mono, EQ-filtered, crossfaded and normalized excerpts of the real recording and are released under the same CC BY-SA 3.0 license. See `assets/audio/gt3/loops.json` for source windows, actual parameters and SHA-256, and `tools/make-gt3-loops.py` for regeneration. The audio is a separate asset, not a claim of exclusive rights or an attribution-free license. 

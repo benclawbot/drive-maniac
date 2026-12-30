@@ -17,3 +17,9 @@ dist/assets/hero/
 dist/assets/branding/
 
 baseline/
+
+# Generated hosting output; the authorized music source exists only in Site source.
+dist/assets/audio/
+
+# Personal/noncommercial Mozart track: keep authorized copy out of public source clones.
+assets/audio/roll-with-the-tide-a-c56d31885f84.mp3

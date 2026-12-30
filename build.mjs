@@ -1,6 +1,6 @@
 import {cpSync,mkdirSync,existsSync} from 'node:fs';
 mkdirSync('dist/vendor/three',{recursive:true});cpSync('node_modules/three/build','dist/vendor/three/build',{recursive:true});cpSync('node_modules/three/examples/jsm','dist/vendor/three/examples/jsm',{recursive:true});
-for(const f of ['main','cinematic-lighting','rounded-kerbs','atmosphere','render-resolution','physics','road-wear','barriers','hero-route','nature-motion','race-engine','opponent-racecraft','race-audio','personal-radio','engine-model','music','post-fx','ocean-material','scenery-life','night-lights','action-fx','race-hud','race-effects','land-material','road-surface','foliage','track-dressing','mobile-controls','vehicle-presentation','vehicle-collision','bridge-visibility','camera-follow','car-finish','weather-detail','orientation-policy','headlights','tilt-shift'])cpSync('src/'+f+'.js','dist/'+f+'.js');
+for(const f of ['main','cinematic-lighting','rounded-kerbs','atmosphere','render-resolution','physics','road-wear','barriers','hero-route','nature-motion','race-engine','opponent-racecraft','race-audio','soundtrack','gt3-samples','engine-model','music','post-fx','ocean-material','scenery-life','night-lights','action-fx','race-hud','race-effects','land-material','road-surface','foliage','track-dressing','mobile-controls','vehicle-presentation','vehicle-collision','bridge-visibility','camera-follow','car-finish','weather-detail','orientation-policy','headlights','tilt-shift'])cpSync('src/'+f+'.js','dist/'+f+'.js');
 mkdirSync('dist/assets/hero',{recursive:true});cpSync('assets/hero/hero-route.json','dist/assets/hero/hero-route.json');
 cpSync('assets/runtime','dist/assets/runtime',{recursive:true});mkdirSync('dist/assets/pbr',{recursive:true});for(const name of ['asphalt_track_diff_2k.jpg','asphalt_track_nor_gl_2k.jpg','asphalt_track_rough_2k.jpg','cliff-stone-original.jpg','meadow-original.jpg','shore-sand-original.jpg','leaf-cluster-original.png','waterfall-v10.png','bloodshot-waterfall-v1.png','bloodshot-waterfall-normal-v1.png','bloodshot-asphalt-v1.png','bloodshot-stone-v1.png','erosion-detail-v22.png','bloodshot-paint-v1.png','road-field-v10.png','road-lightfield-v24.png'])cpSync('assets/pbr/'+name,'dist/assets/pbr/'+name);
 
@@ -9,6 +9,7 @@ cpSync('assets/branding','dist/assets/branding',{recursive:true});
 if(existsSync('assets/pbr/corner-probe'))cpSync('assets/pbr/corner-probe','dist/assets/pbr/corner-probe',{recursive:true});
 
 cpSync('assets/icon.svg','dist/assets/icon.svg');
+if(existsSync('assets/audio/roll-with-the-tide-a-c56d31885f84.mp3')){mkdirSync('dist/assets/audio',{recursive:true});cpSync('assets/audio/roll-with-the-tide-a-c56d31885f84.mp3','dist/assets/audio/roll-with-the-tide-a-c56d31885f84.mp3');}
 
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -22,3 +23,5 @@ writeFileSync('dist/'+filename,output);
 const html=readFileSync('dist/index.html','utf8').replace(/<script type="module" src="\.\/(?:main|game-[a-f0-9]{16})\.js"><\/script>/,'<script type="module" src="./'+filename+'"></script>');
 writeFileSync('dist/index.html',html);
 console.log('Bundled runtime:',filename,output.byteLength,'bytes,',Object.keys(bundle.metafile.inputs).length,'modules');
+
+if(existsSync('assets/audio/gt3')){mkdirSync('dist/assets/audio/gt3',{recursive:true});for(const file of ['gt3-low.wav','gt3-mid.wav','gt3-high.wav','source-porsche-997-gt3-rs.ogg','loops.json'])cpSync('assets/audio/gt3/'+file,'dist/assets/audio/gt3/'+file);}
