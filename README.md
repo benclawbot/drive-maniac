@@ -207,3 +207,7 @@ Five progressing championship cups and trophy cabinet; nine distinct rivals; Rac
 ### V30 — Multi-level World Tour
 
 Nine rebuilt 1.1–1.3 km technical circuits, 27 physical ramp crests, five true grade-separated flyovers, substantial full-width dirt sections, more distinctive terrain and authored botanical detail, mixed surfaces in the editor, layered route maps and measured GT3 headlight origins. See [V30 implementation and verification](docs/drive-maniac-multilevel-v30.md).
+
+### V31 — Living miniature worlds
+
+Continuous close and middle-distance landscaping, ten verified CC0 terrain/architecture textures, crafted colorful roadside districts, animated service life and genuine distant terrain/sky. Scenery cutaway specifically prevents towers and their glass from hiding the racing view while keeping the roadway intact. See [V31 living-world notes](docs/drive-maniac-living-world-v31.md).

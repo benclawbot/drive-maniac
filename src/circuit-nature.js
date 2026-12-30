@@ -4,15 +4,16 @@
 import * as T from 'three';
 import {leafCards,leafMaterial} from './foliage.js';
 import {tuftSource,bloomSource} from './track-dressing.js';
+export {planVegetationCorridor,createRoadsideVegetation} from './roadside-corridor.js';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),TAU=Math.PI*2;
 const rand=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const speciesByBiome={alpine:[5,5,5,0],neon:[0,1,2],vineyard:[0,1,1,6],rainforest:[0,0,1,6],canyon:[5,6,1],docks:[0,1],zen:[2,3,4,0],autumn:[2,2,3,4,3,0],island:[6,6,0,1]};
 const colors={
  alpine:{0:0x648578,5:0x577c70},neon:{0:0x355f54,1:0x567e68,2:0x779e6b},
- vineyard:{0:0x639b36,1:0x9cb755,6:0x749a39},rainforest:{0:0x4d9e3e,1:0x77af43,6:0x4da751},
+ vineyard:{0:0x639b36,1:0x9cb755,5:0x537b36,6:0x749a39},rainforest:{0:0x4d9e3e,1:0x77af43,6:0x4da751},
  canyon:{1:0x75995c,5:0x638850,6:0x799a53},docks:{0:0x527f69,1:0x688e65},
  zen:{0:0x83a95c,2:0xf4a1b8,3:0xffc7db,4:0xe76a9d},
- autumn:{0:0x779747,2:0xe56b27,3:0xf4b639,4:0xad3f23},
+ autumn:{0:0x779747,2:0xe56b27,3:0xf4b639,4:0xad3f23,5:0x537b49},
  island:{0:0x70ad4a,1:0x75b34b,6:0x6db74c}
 };
 function createWindMaterial(m,time,key,amplitude=.028){
@@ -56,8 +57,12 @@ function meshChildren(root,key){
 export function buildBotanicalWorld(group,spec,poses,{treesHigh,treesFar,treesDistant,leafTex,barkTex,mobile=false,time}={}){
  if(!treesHigh||!treesFar||!treesDistant||!leafTex?.isTexture)return null;
  const choices=speciesByBiome[spec.biome]||speciesByBiome.island,groups=new Map(),dummy=new T.Object3D(),R=rand((spec.seed||137)+96513);
- const scatter=poses.map((p,i)=>({...p,k:p.kind==='palm'?6:p.kind==='pine'?5:choices[Math.floor(R()*choices.length)],variant:.83+R()*.25}));
- for(const p of scatter){if(!groups.has(p.k))groups.set(p.k,{poses:[],batches:[[],[],[]]});groups.get(p.k).poses.push(p);}
+ const scatter=poses.map((p,i)=>{
+  const variant=.86+R()*.29,k=p.kind==='palm'?6:p.kind==='pine'?5:choices[Math.floor(R()*choices.length)];
+  dummy.position.set(p.x,p.y-.016,p.z);dummy.rotation.set(0,p.yaw,0);dummy.scale.set(p.s,p.s*(.94+.06*variant),p.s*(.87+.13*variant));dummy.updateMatrix();
+  return {...p,k,variant,id:i,matrix:dummy.matrix.clone(),pigment:new T.Color().setScalar(variant),center:V(p.x,p.y+p.s*.57,p.z)};
+ });
+ for(const p of scatter){if(!groups.has(p.k))groups.set(p.k,{poses:[],batches:[[],[],[]],previous:[[],[],[]]});groups.get(p.k).poses.push(p);}
  const levels=[treesHigh,treesFar,treesDistant],cells=[.072,.117,.211];let fullTri=0;
  for(const [k,g] of groups){
   const high=meshChildren(treesHigh,'Botanical-'+k),leaf=high.find(o=>o.material?.name?.includes('Leaf shade'))?.geometry;
@@ -75,7 +80,7 @@ export function buildBotanicalWorld(group,spec,poses,{treesHigh,treesFar,treesDi
    }
   }
  }
- const frustum=new T.Frustum(),pv=new T.Matrix4(),sphere=new T.Sphere(),eye=V();let last=-1,lastEye=V(Infinity,Infinity,Infinity);
+ const frustum=new T.Frustum(),pv=new T.Matrix4(),sphere=new T.Sphere(),eye=V(),look=V(),lastLook=V();let last=-1,lastEye=V(Infinity,Infinity,Infinity);
  function fill(camera=null){
   if(camera){camera.updateMatrixWorld();pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(pv);camera.getWorldPosition(eye);}
   let allTriangles=0,trees=0,draws=0;
@@ -83,7 +88,7 @@ export function buildBotanicalWorld(group,spec,poses,{treesHigh,treesFar,treesDi
    const bins=[[],[],[]];
    for(const p of g.poses){
     if(!camera){bins[2].push(p);continue;}
-    const r=p.s*.73+3.5;sphere.center.set(p.x,p.y+p.s*.57,p.z);sphere.radius=r;
+    const r=p.s*.73+3.5;sphere.center.copy(p.center);sphere.radius=r;
     if(!frustum.intersectsSphere(sphere))continue;
     const dist=Math.max(1,sphere.center.distanceTo(eye)),ratio=p.s/dist;
     // Hysteresis avoids hard canopy transitions while steering. Only the
@@ -93,9 +98,13 @@ export function buildBotanicalWorld(group,spec,poses,{treesHigh,treesFar,treesDi
    }
    for(let l=0;l<3;l++){
     const src=bins[l];trees+=src.length;
-    for(const o of g.batches[l]){o.count=src.length;o.visible=src.length>0;const tint=new T.Color();
-     src.forEach((p,i)=>{dummy.position.set(p.x,p.y-.016,p.z);dummy.rotation.set(0,p.yaw,0);dummy.scale.set(p.s,p.s*(.94+.06*p.variant),p.s*(.87+.13*p.variant));dummy.updateMatrix();o.setMatrixAt(i,dummy.matrix);if(o.name.endsWith('leaf'))o.setColorAt(i,tint.setScalar(p.variant));});
-     o.instanceMatrix.needsUpdate=true;if(o.instanceColor)o.instanceColor.needsUpdate=true;
+    // Re-upload transforms only if this visibility/LOD membership changed.
+    // Leaves wave in the shader; static trunks do not need a CPU matrix
+    // rewrite when the player's camera simply follows an empty straight.
+    const prev=g.previous[l],changed=prev.length!==src.length||src.some((p,i)=>prev[i]!==p.id);
+    if(changed)g.previous[l]=src.map(p=>p.id);
+    for(const o of g.batches[l]){o.count=src.length;o.visible=src.length>0;
+     if(changed){src.forEach((p,i)=>{o.setMatrixAt(i,p.matrix);if(o.name.endsWith('leaf'))o.setColorAt(i,p.pigment);});o.instanceMatrix.needsUpdate=true;if(o.instanceColor)o.instanceColor.needsUpdate=true;}
      if(src.length){draws++;allTriangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*src.length;}
     }
    }
@@ -104,7 +113,7 @@ export function buildBotanicalWorld(group,spec,poses,{treesHigh,treesFar,treesDi
   return {trees,triangles:allTriangles,draws};
  }
  let stats=fill(null);
- return {update(t,camera){if(!camera)return;camera.getWorldPosition(eye);if(last>=0&&t-last<.10&&eye.distanceToSquared(lastEye)<2.25)return;last=t;lastEye.copy(eye);stats=fill(camera);},get stats(){return stats;},get triangles(){return fullTri;},treeCount:scatter.length};
+ return {update(t,camera){if(!camera)return;camera.getWorldPosition(eye);camera.getWorldDirection(look);const rotated=lastLook.lengthSq()>0&&look.dot(lastLook)<.992;if(last>=0&&t-last<.10&&eye.distanceToSquared(lastEye)<2.25&&!rotated)return;last=t;lastEye.copy(eye);lastLook.copy(look);stats=fill(camera);},get stats(){return stats;},get triangles(){return fullTri;},treeCount:scatter.length};
 }
 function fernGeometry(){
  const p=[],c=[],idx=[];

@@ -10,6 +10,8 @@ import {WebGLPrograms} from 'three/src/renderers/webgl/WebGLPrograms.js';
 import {WebGLLights} from 'three/src/renderers/webgl/WebGLLights.js';
 import {CIRCUITS,makeCircuitRoute} from '../src/circuit-catalog.js';
 import {createCircuitWorld} from '../src/circuit-world.js';
+import {createCircuitHorizon} from '../src/circuit-horizon.js';
+import {createSceneryOcclusion} from '../src/scenery-occlusion.js';
 import {createCircuitLife} from '../src/circuit-life.js';
 import {planCircuitHazards,createCircuitHazards} from '../src/circuit-hazards.js';
 import {planCircuitSurfaces} from '../src/circuit-surfaces.js';
@@ -23,7 +25,7 @@ import {createRace,routePose} from '../src/race-engine.js';
 import {createActionFX} from '../src/action-fx.js';
 import {createRaceEffects} from '../src/race-effects.js';
 const texture=()=>new T.Texture();
-const tex=Object.fromEntries(['rock','grass','sand','detail','erosion'].map(k=>[k,texture()]));
+const tex=Object.fromEntries(['rock','grass','sand','detail','erosion','biomeBase','biomeAccent','plaster','roof','pavers'].map(k=>[k,texture()]));
 const scan={map:texture(),normalMap:texture(),roughnessMap:texture()};
 const foliage=texture();
 const roadProbe={field:texture(),detail:texture(),lightField:texture(),texture:new T.CubeTexture(),position:new T.Vector3()};
@@ -49,7 +51,7 @@ function capture(name,params){
  if(tested.has(key))return;tested.add(key);
  result.push({name,...captured,lights:params.numSpotLights,shadow:params.shadowMapEnabled,uv1:params.vertexUv1s,instancing:params.instancing});
 }
-let combined=0,expectedCombined=0;
+let combined=0,expectedCombined=0,guarded=0,guardedBridges=0,horizonCases=0;
 for(const spec of CIRCUITS.slice(1)){
  const scene=new T.Scene(),track=makeCircuitRoute(spec);
  const sun=new T.DirectionalLight(0xffd6a0,3.25);sun.castShadow=true;sun.name='Sun';scene.add(sun,sun.target,new T.HemisphereLight(0xb7d7ff,0x3f4a30,.79));
@@ -58,13 +60,15 @@ for(const spec of CIRCUITS.slice(1)){
  if(track.crossings?.length&&track.surfaceSectors?.length)expectedCombined++;
  let localCombined=0;
  const world=createCircuitWorld(scene,track,spec,{scan,landTextures:tex,foliage,roadProbe,treesHigh,treesFar,treesDistant,crags,mobile:false});
+ const horizon=createCircuitHorizon(scene,track,spec,{terrain:world.terrain,bounds:world.bounds,landTextures:tex,mobile:false});
  const kerbs=createRoundedKerbs(scene,track);
  createCircuitHazards(scene,track,spec);createCircuitLife(scene,track,spec);
  createActionFX(scene);createRaceEffects(scene,track,texture());createSeasonResponse(scene);
  const lamps=createNightLights(scene,track),headlights=createHeadlights(scene,10);headlights.installReceivers(scene);
- const cam=new T.PerspectiveCamera(47,16/9,.15,1000);const p=routePose(track,130);cam.position.set(p.x+30,p.y+40,p.z+35);cam.lookAt(p.x,p.y,p.z);cam.updateMatrixWorld();
+ const cam=new T.PerspectiveCamera(47,16/9,.15,horizon.recommendedFar);const p=routePose(track,130);cam.position.set(p.x+30,p.y+40,p.z+35);cam.lookAt(p.x,p.y,p.z);cam.updateMatrixWorld();
  world.update(0,cam);
  if(track.crossings?.length)createBridgeVisibility(scene,track);
+ const guard=createSceneryOcclusion(scene,track);guard.update(cam,{...p,progress:130},.1,true);
  addAtmosphere(scene);
  for(const v of variants){
   const racers=createRace(track,{count:v.count||1}).cars;
@@ -84,6 +88,8 @@ for(const spec of CIRCUITS.slice(1)){
     p.uniforms=parameters.getUniforms(m);m.onBeforeCompile(p,paramsRenderer);
     const dirt=/\bdmDirtBlend\b/.test(p.fragmentShader),bridge=/\bdmBridgePos\b/.test(p.fragmentShader),fan=/\bdmLowBeamFan\b/.test(p.fragmentShader);
     if(dirt&&bridge&&fan){combined++;localCombined++;}
+    const occlusion=/\bdmSceneCover\b/.test(p.fragmentShader);if(occlusion){guarded++;if(bridge)guardedBridges++;}
+    if(o===horizon.mesh||o===horizon.sky)horizonCases++;
     const name=(spec.id+'-'+v.name+'-'+(o.name||m.name||m.type)+'-'+result.length).replace(/[^a-zA-Z0-9_]+/g,'_');
     p.shaderName=name;capture(name,p);
    }
@@ -93,5 +99,7 @@ for(const spec of CIRCUITS.slice(1)){
 }
 if(expectedCombined>0&&combined===0)throw Error('No actual material combines dirt sectors, cutaway and paired headlights');
 console.error('Confirmed combined dirt + bridge + headlights material cases:',combined,'across',expectedCombined,'mixed grade-separated tracks');
+if(!guarded||!guardedBridges||horizonCases!==CIRCUITS.slice(1).length*variants.length*2)throw Error('Missing composed V31 guard/horizon cases');
+console.error('V31 composed scenery guard cases:',guarded,'of which bridge + guard:',guardedBridges,'; actual horizon and sky:',horizonCases);
 console.error('Unique actual expanded programs:',result.length);
 console.log(JSON.stringify(result));

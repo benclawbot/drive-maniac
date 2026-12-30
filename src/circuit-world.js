@@ -3,7 +3,10 @@
 // Road meshes and terrain shoulder elevations come from the exact racing samples.
 import * as T from 'three';
 import { tuneRoadSurface,surfaceWeather } from './road-surface.js';
-import {buildBotanicalWorld,createDenseGroundcover} from './circuit-nature.js';
+import {buildBotanicalWorld} from './circuit-nature.js';
+import {planVegetationCorridor,createRoadsideVegetation} from './roadside-corridor.js';
+import {createCircuitLandmarks} from './circuit-landmarks-v31.js';
+import {createCircuitActivity} from './circuit-activity-v31.js';
 import {installDirtSurfaceShader} from './circuit-surfaces.js';
 const clamp=T.MathUtils.clamp,mix=T.MathUtils.lerp;
 const smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -13,7 +16,7 @@ const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const colors={
  alpine:{grass:0xdeeefa,rock:0x72879b,sand:0xc5d8e7,roadside:0xc5d8e7,trees:[0x527d76,0x41635c,0x78968d]},
  neon:{grass:0x41535d,rock:0x555d66,sand:0x637480,roadside:0x596b77,trees:[0x476969,0x3b6460]},
- vineyard:{grass:0x91b348,rock:0xa9976d,sand:0xc3a86c,roadside:0xb2a06c,trees:[0x79a43d,0x527d2b,0xa4b94e]},
+ vineyard:{grass:0x65943c,rock:0x8f865c,sand:0xa98a51,roadside:0x877342,trees:[0x79a43d,0x527d2b,0xa4b94e]},
  rainforest:{grass:0x368b56,rock:0x587375,sand:0x8e8e63,roadside:0x5c8350,trees:[0x419e53,0x2c8051,0x69ba45]},
  canyon:{grass:0xe1ab65,rock:0xaf6941,sand:0xe3ab65,roadside:0xc78c49,trees:[0x78884e,0x849959]},
  docks:{grass:0xa0a6a7,rock:0x747f82,sand:0xa2a29a,roadside:0x909da0,trees:[0x426b60]},
@@ -52,6 +55,11 @@ function batcher(group,crags=null){
    float propLuma=dot(dmPropScan,vec3(.21,.72,.07));float bedding=sin(dmPropWorld.y*5.3+dmPropWorld.x*.20+sin(dmPropWorld.z*.36))*.5+.5;
    diffuseColor.rgb*=clamp(.47+propLuma*1.49,.52,1.28)*(.86+.14*bedding*(1.-dmPropW.y));
    #endif`);};m.customProgramCacheKey=()=> 'dm30-textured-material-'+key;
+ }
+ if(key==='officeWindow'||key==='neonLight'){
+  const old=m.onBeforeCompile,prior=m.customProgramCacheKey();
+  m.onBeforeCompile=function(sh,r){old.call(this,sh,r);sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n#if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)\n totalEmissiveRadiance*=vColor.rgb;\n#endif');};
+  m.customProgramCacheKey=()=>prior+'-colored-facade-emission-v31';
  }
  mats.set(key,m);}batches.set(id,{geometry:geo[kind],material:mats.get(key),items:[]});}return batches.get(id);};
  function put(kind,key,pos,scale,col,rot=0,opts={}){if(kind==='rock'&&geo.crag0)kind='crag'+(Math.abs(Math.floor(pos[0]*13.7+pos[2]*29.1+scale[0]*.74))%Object.keys(geo).filter(k=>k.startsWith('crag')).length);const b=obtain(kind,key,opts);dummy.position.set(...pos);dummy.scale.set(...scale);if(rot?.isQuaternion)dummy.quaternion.copy(rot);else if(Array.isArray(rot))dummy.rotation.set(...rot);else dummy.rotation.set(0,rot,0);dummy.updateMatrix();b.items.push([dummy.matrix.clone(),new T.Color(col)]);}
@@ -108,7 +116,13 @@ function heightField(track,spec,near,bounds){
   let target=q.y-.35;
   if(b==='alpine')target=q.y+Math.max(0,d-12)*(.40+.15*n)+n*3.8+layer*5.4;
   else if(b==='canyon')target=q.y+Math.max(0,d-19)*(.33+.13*n)+n*3.8+layer*5.1;
-  else if(b==='vineyard')target=5.1+n*4.8+Math.sin(x*.028+z*.03)*5+layer*1.4;
+  else if(b==='vineyard'){
+   const h=5.1+n*3.45+Math.sin(x*.028+z*.03)*3.5+layer*1.3;
+   // Actual cultivated terraces, blended only beyond the graded lane.
+   const step=Math.floor(h/1.9),frac=h/1.9-step;
+   const terraced=(step+smooth(.32,.75,frac))*1.9;
+   target=mix(h,terraced,.68)+.30*Math.sin(x*.47+z*.16)*Math.cos(z*.26);
+  }
   else if(b==='autumn')target=3.5+n*4.9+Math.sin(x*.023-z*.03)*5.0+layer*2.7;
   else if(b==='rainforest')target=4.5+n*4.1+Math.max(0,d-20)*.13+layer*2.8;
   else if(b==='zen')target=1.25+n*1.5+layer*1.15;
@@ -167,7 +181,10 @@ function terrainMesh(group,track,spec,near,hf,bounds,tex){
    tint.copy(deep).lerp(new T.Color(0x9f5d2c),smooth(.60,.94,fine)*(.2+.47*wave));
   }else if(b==='rainforest'){tint.copy(a).lerp(new T.Color(0x3f663b),wave*.55);forest=.60+.4*wave;stone=Math.max(stone,smooth(.68,.91,wave)*.35);}
   else if(b==='vineyard'){
-   const fields=.5+.5*Math.sin(X*.11+Z*.08);tint.copy(a).lerp(new T.Color(0xc3ad4e),smooth(.39,.68,fields)*.65);sandMask=Math.max(sandMask,.27*smooth(.55,.93,fields));
+   const fields=.5+.5*Math.sin(X*.094+Z*.037+Math.sin(Z*.13)*.47)*Math.cos(Z*.118-X*.021);
+   deep.setHex(0x426d2d).lerp(new T.Color(0x9bb54e),smooth(.30,.69,fields));
+   tint.copy(deep).lerp(new T.Color(0x8c683c),smooth(.75,.95,fields)*.62);
+   sandMask=Math.max(sandMask,.52*smooth(.65,.88,fields));forest=fields;
   }else if(b==='alpine'){tint.copy(a).lerp(new T.Color(0xdbe7ed),wave*.45);stone=Math.max(stone,smooth(.23,1.45,slope)*.89);sandMask=Math.max(sandMask,.14*wave);}
   else if(b==='canyon'){tint.copy(sand).lerp(new T.Color(0xc1834b),wave*.70).lerp(new T.Color(0x9d5d35),smooth(.7,.92,fine)*.44);sandMask=Math.max(.63,sandMask);stone=Math.max(stone,slope*.31);}
   else if(b==='neon'||b==='docks'){tint.copy(a).lerp(rock,wave*.25);stone=1;sandMask=nearRoad*.18;}
@@ -183,9 +200,9 @@ function terrainMesh(group,track,spec,near,hf,bounds,tex){
  // frequencies. Triplanar mineral relief, slope-aware facies, and native
  // derivative detail give convincing terrain at close chase-camera distance.
  if(tex?.grass&&tex?.rock&&tex?.sand){
-  m.map=tex.grass;
+  m.map=tex.biomeBase||tex.grass;
   m.onBeforeCompile=sh=>{
-   sh.uniforms.dmGroundGrass={value:tex.grass};sh.uniforms.dmGroundRock={value:tex.rock};sh.uniforms.dmGroundSand={value:tex.sand};
+   sh.uniforms.dmGroundGrass={value:tex.biomeBase||tex.grass};sh.uniforms.dmGroundRock={value:tex.rock};sh.uniforms.dmGroundSand={value:tex.biomeAccent||tex.sand};
    sh.vertexShader='attribute vec3 dmTerrainFacies; varying vec3 dmGroundWorld,dmGroundFacies;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    dmGroundWorld=(modelMatrix*vec4(position,1.)).xyz;dmGroundFacies=dmTerrainFacies;`);
    sh.fragmentShader='varying vec3 dmGroundWorld,dmGroundFacies; uniform sampler2D dmGroundGrass,dmGroundRock,dmGroundSand;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP
@@ -193,15 +210,27 @@ function terrainMesh(group,track,spec,near,hf,bounds,tex){
    vec3 gn=normalize(cross(dFdx(wp),dFdy(wp)));if(gn.y<0.)gn=-gn;
    vec3 rw=pow(abs(gn),vec3(4.));rw/=max(.001,rw.x+rw.y+rw.z);
    vec3 rock=texture2D(dmGroundRock,wp.zy*.43).rgb*rw.x+texture2D(dmGroundRock,wp.xz*.43).rgb*rw.y+texture2D(dmGroundRock,wp.xy*.43).rgb*rw.z;
-   vec3 grass=texture2D(dmGroundGrass,wp.xz*.64).rgb;
-   vec3 sand=texture2D(dmGroundSand,wp.xz*.53+vec2(.12,.28)).rgb;
+   vec2 uv=wp.xz*.49+vec2(.06*sin(wp.z*.37),.08*cos(wp.x*.29));
+   vec3 grass=texture2D(dmGroundGrass,uv).rgb;
+   vec3 sand=texture2D(dmGroundSand,mat2(.94,.34,-.34,.94)*wp.xz*.41+vec2(.12,.28)).rgb;
    float gL=dot(grass,vec3(.21,.72,.07)),rL=dot(rock,vec3(.21,.72,.07)),sL=dot(sand,vec3(.21,.72,.07));
    float rWeight=clamp(max(dmGroundFacies.x,.82*(1.-smoothstep(.54,.89,gn.y))),0.,1.);
    float sWeight=clamp(dmGroundFacies.y*(1.-rWeight*.75),0.,1.);
-   float dmGroundLuma=mix(mix(gL,rL,rWeight),sL,sWeight);
+   float dmPatch=.5+.5*sin(wp.x*.37+sin(wp.z*.31)*1.5)*cos(wp.z*.42-wp.x*.11);
+   ${b==='vineyard'?`float parcel=radians(19.)+floor((wp.x+wp.z*.3)/31.)*.113;
+   vec2 direction=vec2(cos(parcel),sin(parcel));
+   float row=dot(wp.xz,direction)*3.12+.52*sin(wp.z*.08);
+   float furrow=1.-smoothstep(.25,.46+min(.15,fwidth(row)*.1),abs(sin(row)));
+   float fieldPatch=smoothstep(.28,.49,dmGroundFacies.z)*(1.-smoothstep(.82,.97,dmGroundFacies.z));
+   sWeight=max(sWeight,furrow*.70*fieldPatch);`:b==='autumn'||b==='rainforest'?`sWeight=max(sWeight,smoothstep(.37,.79,dmPatch)*.52);`:''}
+   vec3 scanned=mix(mix(grass,rock,rWeight),sand,sWeight);
+   float dmGroundLuma=dot(scanned,vec3(.21,.72,.07));
    float dmBeds=.5+.5*sin(wp.y*3.7+wp.x*.18-wp.z*.07+sin(wp.x*.15+wp.z*.14)*1.6);
    float groundMacro=.5+.5*sin(wp.x*.081+sin(wp.z*.11))*cos(wp.z*.07-wp.x*.045);
-   diffuseColor.rgb*=clamp(.47+dmGroundLuma*1.62,.55,1.32)*(.81+groundMacro*.29)*mix(1.,.78+dmBeds*.32,rWeight);
+   vec3 scanColor=scanned/max(.075,dmGroundLuma);
+   float grain=clamp(.21+dmGroundLuma*2.10,.33,1.34);
+   diffuseColor.rgb*=mix(vec3(1.),clamp(scanColor,.48,1.58),.40)*grain*(.70+groundMacro*.30+dmPatch*.08)*mix(1.,.72+dmBeds*.36,rWeight);
+   ${b==='vineyard'?`diffuseColor.rgb*=1.-fieldPatch*furrow*.28;`:''}
    #else
    float dmGroundLuma=.4;
    #endif`);
@@ -210,9 +239,9 @@ function terrainMesh(group,track,spec,near,hf,bounds,tex){
    vec3 dmGroundR1=cross(dmGroundDy,normal),dmGroundR2=cross(normal,dmGroundDx);
    float dmGroundDet=dot(dmGroundDx,dmGroundR1);
    vec3 dmGroundGradient=sign(dmGroundDet)*(dFdx(dmGroundLuma)*dmGroundR1+dFdy(dmGroundLuma)*dmGroundR2);
-   normal=normalize(max(abs(dmGroundDet),1e-8)*normal-dmGroundGradient*.028);
+   normal=normalize(max(abs(dmGroundDet),1e-8)*normal-dmGroundGradient*.065);
    `);
-  };m.customProgramCacheKey=()=> 'dm30-layered-terrain-'+b;
+  };m.customProgramCacheKey=()=> 'dm31-scanned-terrain-'+b;
  }else if(tex?.grass)m.map=tex.grass;
  const mesh=new T.Mesh(g,m);mesh.name='Route-conforming '+b+' terrain';mesh.receiveShadow=true;group.add(mesh);return mesh;
 }
@@ -378,7 +407,7 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
  const darkBark={roughness:.98,map:tex?.rock||null};
  const surfaceStone={map:tex?.rock||null,roughness:.94};
  const wood={roughness:.78,map:tex?.sand||null};
- const paint={roughness:.63};
+ const paint={roughness:.72,map:tex?.plaster||null};
  function tree(x,z,s,kind='deciduous'){
   const y=ground(x,z);if(y<-.2||!plantClear(x,z,s*.61))return;
   const shade=pick(palette.trees),angle=rng()*tau;treePoses.push({x,y,z,s:s*.83,yaw:angle,kind});
@@ -403,7 +432,7 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
  }
  function chalet(x,z,s,roofColor=0x593f39,snow=false){
   if(!clear(x,z,s*2.9)||ground(x,z)<.2||reservations.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+s*2.6))return;
-  const y=ground(x,z),W=(3.8+rng()*.65)*s,D=(3.0+rng()*.65)*s,H=(2.4+rng()*.43)*s,facade=pick([0xe0caad,0xdabad0,0xf3ded2,0xc7a67d]);
+  const y=ground(x,z),W=(3.8+rng()*.65)*s,D=(3.0+rng()*.65)*s,H=(2.4+rng()*.43)*s,facade=pick([0xeeb45e,0xde7250,0xf3e2a8,0x77bdab,0xe9c8b8,0x8ca9d4]);
   const cornerMin=Math.min(...[-1,1].flatMap(a=>[-1,1].map(b=>ground(x+a*W*.48,z+b*D*.48)))),foundation=y-cornerMin+.48*s;
   put('box','stone',[x,cornerMin+foundation*.5,z],[W+.12,foundation,D+.12],0x938878,0,surfaceStone);
   // Half-timber frames and shutters read as architectural detail, not a
@@ -413,7 +442,7 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
    put('box','wood',[x,y+.60*s,z+side*(D*.52)],[W,.11*s,.13*s],0x795539,0,wood);
   }
   put('box','plaster',[x,y+H*.5+.5*s,z],[W,H,D],facade,0,paint);
-  put('roof','slate',[x,y+H+.40*s,z],[W*1.19,3.4*s,D*1.2],roofColor,0,surfaceStone);
+  put('roof','slate',[x,y+H+.40*s,z],[W*1.19,3.4*s,D*1.2],roofColor,0,{...surfaceStone,map:tex?.roof||tex?.rock||null});
   if(snow)put('roof','snowcap',[x,y+H+.47*s,z],[W*1.15,3.44*s,D*1.16],0xe6f4ff,0,paint);
   put('box','stone',[x+W*.25,y+H+1.5*s,z+.2*s],[.48*s,1.5*s,.55*s],0x98918a,0,surfaceStone);
   for(let side of [-1,1])for(let i of [-1,1]){
@@ -427,28 +456,39 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
   put('box','wood',[x,y+.86*s,z+D*.51],[.82*s,1.65*s,.12*s],0x735139,0,wood);
   put('box','wood',[x,y+H*.87,z+D*.55],[W*.86,.16*s,.5*s],0x6f4b31,0,wood);
   for(let i=-4;i<=4;i++)put('box','wood',[x+i*.38*s,y+H*.87+.29*s,z+D*.62],[.08*s,.60*s,.09*s],0x73543d,0,wood);
-  if(rng()<.68){const xx=x+W*.65,zz=z-D*.15;if(clear(xx,zz,s*1.95)){put('box','villageAnnex',[xx,y+.85*s,zz],[1.8*s,1.7*s,2.4*s],facade,0,paint);put('roof','slate',[xx,y+1.67*s,zz],[2.12*s,1.96*s,2.78*s],roofColor,0,surfaceStone);}}
+  if(rng()<.68){const xx=x+W*.65,zz=z-D*.15;if(clear(xx,zz,s*1.95)){put('box','villageAnnex',[xx,y+.85*s,zz],[1.8*s,1.7*s,2.4*s],facade,0,paint);put('roof','slate',[xx,y+1.67*s,zz],[2.12*s,1.96*s,2.78*s],roofColor,0,{...surfaceStone,map:tex?.roof||tex?.rock||null});}}
   put('box','wood',[x,y+.12*s,z+D*.68],[1.2*s,.24*s,.62*s],0x9b7852,0,wood);
  }
  function lamp(x,z,h=4,col=0xffca72){
   if(!clear(x,z,.2))return;const y=ground(x,z);put('cylinder','metal',[x,y+h*.5,z],[.17,h,.17],0x53646b,0,{metalness:.45,roughness:.36});
   put('box','lamp',[x,y+h,z],[.54,.22,.54],col,0,{emissive:0xffc36d,emissiveIntensity:b==='neon'?1.2:.12,roughness:.4});
  }
+ // Prioritize designed districts and motion immediately beside actual route.
+ const landmarks=createCircuitLandmarks(group,track,spec,{near,ground:groundFn,landTextures:tex,mobile:options.mobile,reserved:reservations});
+ reservations.push(...landmarks.reservations);
+ const activity=createCircuitActivity(group,track,spec,{near,ground:groundFn,mobile:options.mobile,reserved:reservations,waterY:options.waterY??null});
+ reservations.push(...activity.reservations);
  // Bespoke landmarks and repeated fine-scale props, all batched.
  if(b==='alpine'){
   for(let i=0;i<13;i++){const [x,z]=pos(rng()*.85-.4,rng()*.7-.3);chalet(x,z,.82+rng()*.52,0x507a89,true);}
   for(let i=0;i<16;i++){const a=i*tau/16,R=1.25+rng()*.14,[x,z]=pos(Math.cos(a)*R,Math.sin(a)*R),y=ground(x,z),S=12+rng()*13;if(!groundFn.within?.(x,z,S*.15))continue;put('rock','mountain',[x,y+S*.35,z],[S,S*1.15,S*.85],0x7b8d9b,0,surfaceStone);put('rock','mountainSnow',[x,y+S*.8,z],[S*.62,S*.62,S*.64],0xe0ecf5,[.15,rng()*tau,.1],paint);}
  }
  if(b==='neon'){
-  const lights=[0x59dcff,0xff8acc,0x91a6ff,0xffc87b,0x88e1e0];
+  const lights=[0x59dcff,0xff91dc,0x91a6ff,0xffcb7b,0x88e1e0,0xffe4b3];
   for(let x=cx-rx-13;x<cx+rx+14;x+=10)for(let z=cz-rz-13;z<cz+rz+14;z+=10){
-   if(!clear(x,z,5)||rng()<.22)continue;const y=ground(x,z),w=4.8+rng()*3,d=5+rng()*2.5,h=7+rng()*24,H=pick([0x566780,0x394f67,0x686986,0x456b7e]);
-   put('box','tower',[x,y+h*.5,z],[w,h,d],H,0,{roughness:.36,metalness:.25,map:tex?.rock||null});
+   if(!clear(x,z,5)||reservations.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+5)||rng()<.22)continue;const y=ground(x,z),w=4.8+rng()*3,d=5+rng()*2.5,h=Math.min(7+rng()*24,4.3+Math.max(0,near(x,z).d-track.width*.5-8)*.75),H=pick([0x6389d5,0x429cab,0xc76b9a,0xdeac55,0x9982ce,0x5dbfa8,0xe08b70]);
+   put('box','tower',[x,y+h*.5,z],[w,h,d],H,0,{roughness:.65,metalness:.08,map:tex?.plaster||tex?.rock||null,emissive:0x1a2134,emissiveIntensity:.25});
    put('box','towerTrim',[x,y+h+.2,z],[w*1.05,.4,d*1.05],0x9aaac0,0,{roughness:.4,metalness:.36});
    put('box','tower',[x,y+h+.8,z],[w*.55,1.6,d*.5],H,0,paint);
+   // Distinct crowns, horizontal floors, corner pilasters and rooftop
+   // mechanical enclosures; dimensions follow the actual shell.
+   const style=Math.floor(rng()*4),accent=pick([0xa0b9d0,0x69818e,0xd2bd91,0x688f93]);
+   if(style===0||style===2){put('box','towerTrim',[x,y+h+.83,z],[w*.84,.52,d*.82],accent,0,{roughness:.45,metalness:.2});put('box','tower',[x-w*.19,y+h+1.35,z+d*.16],[w*.34,1.1,d*.35],H,0,{roughness:.72,map:tex?.plaster||null});}
+   for(const xx of [-1,1])for(const zz of [-1,1])put('box','towerTrim',[x+xx*w*.48,y+h*.50,z+zz*d*.48],[.12,h,.12],accent,0,{roughness:.45,metalness:.22});
+   for(let floor=3.0;floor<h-1;floor+=style===1?3.3:5.0)put('box','towerTrim',[x,y+floor,z],[w*1.018,.12,d*1.018],accent,0,{roughness:.48,metalness:.22});
    const lc=pick(lights);
-   for(let j=1;j<h-1;j+=1.65){for(let k=-1;k<=1;k++){if(rng()<.18)continue;for(let sign of [-1,1]){put('box','officeWindow',[x+k*w*.27,y+j,z+sign*(d*.5+.035)],[w*.19,.68,.075],lc,0,{emissive:0xc3a9d8,emissiveIntensity:.72,roughness:.21});put('box','officeWindow',[x+sign*(w*.5+.035),y+j,z+k*d*.27],[.075,.68,d*.18],lc,0,{emissive:0xc3a9d8,emissiveIntensity:.72,roughness:.21});}}}
-   for(const sign of [-1,1])put('box','neonLight',[x+sign*w*.46,y+h*.5,z+d*.51],[.075,h*.90,.08],lc,0,{emissive:lc,emissiveIntensity:1.35,roughness:.25});
+   for(let j=1;j<h-1;j+=1.65){for(let k=-1;k<=1;k++){const lit=rng()>.27,windowKey=lit?'officeWindow':'officeWindowDark',color=lit?lc:pick([0x233a55,0x365069,0x405b79]),glass={emissive:lit?0xffffff:0x000000,emissiveIntensity:lit?.54:0,roughness:.28,metalness:.14};for(let sign of [-1,1]){put('box',windowKey,[x+k*w*.27,y+j,z+sign*(d*.5+.035)],[w*.19,.68,.075],color,0,glass);put('box',windowKey,[x+sign*(w*.5+.035),y+j,z+k*d*.27],[.075,.68,d*.18],color,0,glass);}}}
+   for(const sign of [-1,1])put('box','neonLight',[x+sign*w*.46,y+h*.5,z+d*.51],[.075,h*.90,.08],lc,0,{emissive:0xffffff,emissiveIntensity:.85,roughness:.25});
   }
   for(let i=0;i<track.n;i+=34){const p=track.samples[i],s=i%68===0?1:-1;lamp(p.x+p.nx*s*(track.width*.5+2.7),p.z+p.nz*s*(track.width*.5+2.7),4.8,0x9be0ff);}
  }
@@ -501,8 +541,10 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
  decorateScenicLandscape({group,track,spec,near,ground,bb,rng,put,beam,pick,clear,surfaceStone,wood,paint,tex,reservations,chalet});
  // Tree groves come after buildings/landmarks so no cabin disappears inside
  // a tree. Broad clusters contain mature specimens, saplings and clearings.
+ const vegetationPlan=planVegetationCorridor(track,spec,near,groundFn,{mobile:options.mobile,blocked:(x,z,r)=>reservations.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+r)});
+ for(const q of vegetationPlan.trees)tree(q.x,q.z,q.s,q.kind);
  const treeCount=b==='rainforest'?290:b==='autumn'?315:b==='alpine'?205:b==='zen'?185:b==='island'?168:b==='vineyard'?98:b==='canyon'?42:38;
- const cap=options.mobile?Math.round(treeCount*.78):treeCount;
+ const cap=treePoses.length+Math.round(treeCount*(options.mobile?.32:.42));
  const patches=Array.from({length:16},(_,i)=>{const a=i*2.39996,r=.35+rng()*.76;return [cx+Math.cos(a)*(rx+18)*r,cz+Math.sin(a)*(rz+18)*r];});
  for(let i=0;i<cap*8&&treePoses.length<cap;i++){
   let x,z;
@@ -518,7 +560,8 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
  for(let i=0;i<(b==='canyon'?170:b==='alpine'?135:b==='autumn'?110:75);i++){const p=track.samples[Math.floor(rng()*track.n)],off=(rng()<.5?-1:1)*(track.width*.5+3.0+rng()*15);const x=p.x+p.nx*off,z=p.z+p.nz*off;rock(x,z,.65+rng()*(b==='canyon'?4.5:2.9),.7+rng()*.7);}
  // Ground contact shade rings are built on actual terrain triangle elevations.
  createTreeContactShadows(group,track,near,ground,treePoses);
- const groundCoverCount=createDenseGroundcover(group,track,spec,near,ground,treePoses,{mobile:!!options.mobile});
+ const corridor=createRoadsideVegetation(group,track,spec,near,groundFn,vegetationPlan,{mobile:!!options.mobile,leafTex,landTextures:tex});
+ const groundCoverCount=vegetationPlan.details.length;
   const batchCount=B.finish();
  // More detailed crowns use the existing licensed leaf atlas with coverage
  // preserving mipmaps. Geometry is instanced and bends subtly in wind.
@@ -543,11 +586,11 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
  // Conifers: many individual boughs, frosted slope palette, not a single cone.
  const pine=new T.ConeGeometry(.64,1,8,2);addCrowns('Layered alpine boughs',pine,pineItems,material(0xffffff,{map:tex?.grass||null,roughness:.96}));
  if(b==='alpine')addCrowns('Snow on conifer boughs',pine,pineItems.filter((_,i)=>i%3===0).map(([p,s,a])=>[[p[0],p[1]+s[1]*.22,p[2]],[s[0]*.76,s[1]*.86,s[2]*.76],a,0xe4f0fa]),material(0xffffff,{roughness:.89,map:tex?.rock||null}));
- return {update(t,camera){sway.value=t;botanical?.update(t,camera);},batchCount,treeCount:treePoses.length,groundCoverCount,botanical};
+ return {update(t,camera){sway.value=t;botanical?.update(t,camera);corridor.update(t,camera);activity.update(t,camera);landmarks.update(t,camera);},setWeather(w){activity.setWeather(w);},batchCount,treeCount:treePoses.length,groundCoverCount,botanical,corridor,landmarks,activity,vegetationPlan};
 }
 function createTreeContactShadows(group,track,near,ground,poses){
  if(!poses.length)return;const p=[],c=[],idx=[];
- for(const t of poses){const r=Math.max(.5,t.s*.43),k=p.length/3;p.push(t.x,ground(t.x,t.z)+.035,t.z);c.push(.16,.22,.16,.30);
+ for(const t of poses){const r=Math.max(.5,t.s*.54),k=p.length/3;p.push(t.x,ground(t.x,t.z)+.035,t.z);c.push(.075,.11,.075,.50);
   for(let j=0;j<12;j++){const a=j*tau/12,x=t.x+r*Math.cos(a),z=t.z+r*Math.sin(a),y=ground(x,z);p.push(x,y+.04,z);c.push(.15,.19,.14,0);idx.push(k,k+1+j,k+1+(j+1)%12);}
  }
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,4));geo.setIndex(idx);geo.computeVertexNormals();
@@ -689,7 +732,7 @@ function makeWater(group,spec,bb,tex,track,hf){
  };m.customProgramCacheKey=()=> 'dm-circuit-animated-water';
  const ocean=spec.biome==='island'||spec.biome==='docks';const g=ocean?new T.PlaneGeometry(430,430):new T.PlaneGeometry(bb.rx*1.65,bb.rz*1.65);
  g.rotateX(-Math.PI/2);const mesh=new T.Mesh(g,m);mesh.name=spec.biome+' animated water';mesh.position.set(bb.cx,waterY,bb.cz);mesh.receiveShadow=true;group.add(mesh);
- return {update(t){time.value=t;},setWeather(w){rain.value=w==='rain'?1:0;}};
+ return {waterY,update(t){time.value=t;},setWeather(w){rain.value=w==='rain'?1:0;}};
 }
 function addStuntMarkings(group,track,hf){
  if(!track.stunts?.length)return;
@@ -718,6 +761,6 @@ export function createCircuitWorld(scene,track,spec,{scan={},landTextures={},roa
  const near=locator(track),groundNear=locator(track,{groundOnly:true}),bounds=routeBounds(track),hf=heightField(track,spec,groundNear,bounds);
  const terrain=terrainMesh(group,track,spec,groundNear,hf,bounds,landTextures),ground=terrainHeightSampler(terrain),road=createRoad(group,track,spec,scan,roadProbe,landTextures,ground,groundNear);
  addStuntMarkings(group,track,ground);
- const water=makeWater(group,spec,bounds,landTextures,track,ground),scenery=buildScenery(group,track,spec,near,ground,bounds,landTextures,foliage,{treesHigh,treesFar,treesDistant,crags,mobile});
- return {group,terrain,road,fallPaths:[],bounds,update(t,camera){water.update(t);scenery.update(t,camera);},setWeather(w){water.setWeather(w);},get stats(){return {sceneryBatches:scenery.batchCount,trees:scenery.treeCount,groundCover:scenery.groundCoverCount,botanical:scenery.botanical?.stats||null};}};
+ const water=makeWater(group,spec,bounds,landTextures,track,ground),scenery=buildScenery(group,track,spec,near,ground,bounds,landTextures,foliage,{treesHigh,treesFar,treesDistant,crags,mobile,waterY:water.waterY});
+ return {group,terrain,road,fallPaths:[],bounds,update(t,camera){water.update(t);scenery.update(t,camera);},setWeather(w){water.setWeather(w);scenery.setWeather(w);},get stats(){return {sceneryBatches:scenery.batchCount,trees:scenery.treeCount,groundCover:scenery.groundCoverCount,botanical:scenery.botanical?.stats||null,corridor:scenery.corridor.stats,landmarks:scenery.landmarks.stats,activity:scenery.activity.stats,coverage:scenery.vegetationPlan.stats};}};
 }

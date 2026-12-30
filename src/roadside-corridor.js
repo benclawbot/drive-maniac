@@ -1,0 +1,319 @@
+// Route-conforming close-range landscape. Unlike a world-level scatter,
+// every 12-16m roadside segment has its own visible planting/landform palette.
+// No decorative object enters the driving envelope or spans a lower road.
+import * as T from 'three';
+import {tuftSource,bloomSource} from './track-dressing.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+const tau=Math.PI*2,clamp=T.MathUtils.clamp;
+const rand=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),mod=(i,n)=>(i%n+n)%n;
+const palettes={
+ alpine:{grass:[0xb7c7c9,0xc9d5d4,0x8fa7a2],shrub:[0x759087,0x91ada5],rock:[0x91a0a6,0xd6e7ef,0xb6cbd4]},
+ neon:{grass:[0x678d6c,0x7ca375,0x598567],shrub:[0x416f51,0x56885b,0x84b377],rock:[0x758c9d,0xb3c9c9]},
+ vineyard:{grass:[0x799e36,0xb6c34c,0xd5b349,0x8f9b35],shrub:[0x4c8429,0x75ad35,0x8ebc3e],rock:[0xb4a480,0x948764]},
+ rainforest:{grass:[0x4d9e3e,0x7aba47,0x2b7841],shrub:[0x2b7a35,0x579b39,0x77b842],rock:[0x718e78,0x778f83]},
+ canyon:{grass:[0xa59b4f,0xb5a069,0xc1a16b],shrub:[0x7f9149,0xa29c52],rock:[0xb76f42,0xc88a53,0x9f5838,0xdd9b63]},
+ docks:{grass:[0x719567,0x9eb185],shrub:[0x537849,0x729b5b],rock:[0x6b8189,0xb2b6aa]},
+ zen:{grass:[0x80b85d,0x91c270,0x72954a],shrub:[0x5a9849,0x73b458,0x8daf61],rock:[0x879987,0xabb5a1]},
+ autumn:{grass:[0xb09a42,0xdba247,0x7a913e,0xae782f],shrub:[0xbf742e,0x9aa044,0xb44f22,0xe2a33b],rock:[0x887b68,0xaa916c]},
+ island:{grass:[0x84bd45,0xa8ce68,0x699d3a],shrub:[0x5e9e43,0x74ac49,0xa5c652],rock:[0xc9b28a,0x9ba38a,0xebd1a2]}
+};
+const flowers=[0xf3d64d,0xf4eaad,0xef93ac,0xd1b0f3,0xf2b55e];
+const forest=new Set(['rainforest','autumn','alpine','zen','island']);
+function pose(track,i,l){
+ const n=track.n,k=Math.floor(i),u=i-k,a=track.samples[mod(k,n)],b=track.samples[mod(k+1,n)],nx=T.MathUtils.lerp(a.nx,b.nx,u),nz=T.MathUtils.lerp(a.nz,b.nz,u),norm=Math.hypot(nx,nz)||1;
+ return {x:T.MathUtils.lerp(a.x,b.x,u)+nx*l/norm,z:T.MathUtils.lerp(a.z,b.z,u)+nz*l/norm,y:T.MathUtils.lerp(a.y,b.y,u),yaw:Math.atan2(b.x-a.x,b.z-a.z)};
+}
+const onBridge=(track,i)=>(track.crossings||[]).some(s=>i>=s.start-.8&&i<=s.end+.8);
+export function planVegetationCorridor(track,spec,near,ground,{mobile=false,blocked=()=>false}={}){
+ const rng=rand((spec.seed||1729)+48171),p=palettes[spec.biome]||palettes.island,b=spec.biome,n=track.n,unit=track.length/n,h=track.width*.5,trees=[],details=[],sections=[];
+ const step=Math.max(4,Math.round((b==='rainforest'?12.0:14.5)/unit));
+ const treeBins=new Map(),treeCell=5;
+ const cell=(x,z)=>Math.floor(x/treeCell)+','+Math.floor(z/treeCell),pick=a=>a[Math.floor(rng()*a.length)];
+ let reserved=0,water=0,bridge=0;
+ function candidate(i,side,off,r,height=0){
+  i=mod(i,n);
+  if(onBridge(track,i)){bridge++;return null;}
+  const q=pose(track,i,side*off),y=ground(q.x,q.z);
+  if(!Number.isFinite(y)||ground.within?.(q.x,q.z,r)===false)return null;
+  // Terrain may be a legitimate shoreline. Never make plants float above it.
+  if(y<-.04){water++;return null;}
+  const road=near(q.x,q.z);
+  if(road.d<h+r+.38||Math.abs(y-q.y)>7.2||y-height>q.y+6.5)return null;
+  if(blocked(q.x,q.z,r+.28)){reserved++;return {blocked:true};}
+  const x=q.x,z=q.z;
+  return {x,y,z,station:i,side,yaw:q.yaw};
+ }
+ function trySite(i,side,off,r,extra=0){
+  const variations=[[0,0],[.9,1.15],[-1.1,1.1],[1.8,2.1],[-1.8,2.1],[0,3.4]];
+  for(const [di,df] of variations){const a=candidate(i+di/unit,side,off+df,r,extra);if(a&&!a.blocked)return a;}
+  return null;
+ }
+ function plantTree(sec,k){
+  const sg=sec.side,start=sec.index,kind=b==='alpine'?'pine':b==='island'?'palm':b==='rainforest'&&k%3===1?'palm':b==='vineyard'&&k%3===1?'pine':'deciduous';
+  // In-field outer clusters are taller than the nearest race-side trees.
+  const s=b==='alpine'?4.6+rng()*2.4:b==='rainforest'?5.1+rng()*2.6:b==='canyon'?2.3+rng()*1.4:b==='vineyard'?4.1+rng()*1.9:4.3+rng()*2.2;
+  const i=start+(k===0?step*.2:step*.64)+(rng()-.5)*step*.20,off=h+Math.max(4.2,s*.61+2.15)+(k%2?2.6:0),r=s*.47;
+  const q=trySite(i,sg,off,r,s*.15);if(!q)return false;
+  const x=Math.floor(q.x/treeCell),z=Math.floor(q.z/treeCell);
+  for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)if((treeBins.get(x+dx+','+(z+dz))||[]).some(v=>Math.hypot(q.x-v.x,q.z-v.z)<(s+v.s)*.33))return false;
+  const row={...q,s,kind,yaw:q.yaw+(rng()-.5)*tau,corridor:true};
+  if(!treeBins.has(cell(q.x,q.z)))treeBins.set(cell(q.x,q.z),[]);treeBins.get(cell(q.x,q.z)).push(row);trees.push(row);sec.trees++;return true;
+ }
+ function detail(sec,kind,i,off,scale,col,yaw=null,radius=.36){
+  const q=trySite(i,sec.side,off,radius);if(!q)return false;
+  details.push({...q,kind,s:scale,c:col,yaw:yaw==null?q.yaw+(rng()-.5)*.55:yaw,section:sec.id});sec.details++;return true;
+ }
+ const noGreen=b==='neon'||b==='docks';
+ for(let i=0;i<n;i+=step)for(const side of [-1,1]){
+  const sec={id:sections.length,index:i,side,details:0,trees:0,landmark:false,bridge:onBridge(track,i+step*.5)};sections.push(sec);
+  if(sec.bridge)continue;
+  const pre=reserved;
+  const treeCount=forest.has(b)?(mobile?1:2):b==='vineyard'?(mobile?1:2):b==='canyon'?(i%Math.max(1,step*4)===0?1:0):(i%Math.max(1,step*3)===0?1:0);
+  for(let k=0;k<treeCount;k++)plantTree(sec,k);
+  // Dense close edge: real clusters every ~1.8m, but only visible sections
+  // submit geometry. This is the main visual fill in a portrait chase view.
+  const gap=Math.max(1,(mobile?2.2:1.65)/unit);
+  for(let j=.25;j<step-.15;j+=gap){
+   const station=i+j+(rng()-.5)*gap*.30;
+   if(noGreen){
+    if((Math.floor(j/gap)+sec.id)%4===0){
+     detail(sec,'planter',station,h+2.75,.78+rng()*.28,b==='neon'?0x90a6b0:0x84958e,null,.69);
+     detail(sec,'hedge',station,h+2.75,.72+rng()*.18,pick(p.shrub),null,.65);
+    }else if((Math.floor(j/gap)+sec.id)%3===0)detail(sec,'gravel',station,h+2.15,.52+rng()*.25,pick(p.rock),null,.43);
+    continue;
+   }
+   let kind='grass';
+   if((b==='alpine'||b==='canyon')&&(Math.floor(j/gap)%2===0))kind='rock';
+   if((b==='rainforest'||b==='zen'||b==='island'||b==='autumn')&&Math.floor(j/gap)%2===0)kind='fern';
+   if(b==='vineyard'&&(sec.id+Math.floor(j/gap))%3===0)kind='wheat';
+   const clr=kind==='rock'?pick(p.rock):pick(p.grass),scale=kind==='fern'?1.25+rng()*.75:kind==='rock'?.55+rng()*.5:1.15+rng()*.60;
+   detail(sec,kind,station,h+1.45+rng()*1.0,scale,clr,null,kind==='rock'?.58:.45);
+   // Alternating outer brush/leaf clusters; never an identical flower strip.
+   if((Math.floor(j/gap)+sec.id)%2===0){
+    const subtype=b==='canyon'?'cactus':b==='alpine'?'rock':b==='rainforest'?'fern':b==='autumn'?'litter':b==='vineyard'?'flower':b==='zen'?'flower':'hedge';
+    detail(sec,subtype,station+.32/unit,h+3.3+rng()*1.35,subtype==='rock'?.82+rng()*.62:subtype==='cactus'?.70+rng()*.40:1.02+rng()*.56,subtype==='rock'?pick(p.rock):subtype==='flower'?pick(flowers):pick(p.shrub),null,.65);
+   }
+  }
+  if(b==='vineyard'){
+   // Actual terraced crop beds in two close parallel rows. The user sees
+   // planted vines with stakes and furrows, not featureless yellow mounds.
+   const rowStep=Math.max(1.45,(mobile?2.9:2.25)/unit),rows=mobile?2:3;
+   for(let row=0;row<rows;row++)for(let j=.8+row*.32;j<step-1.1;j+=rowStep){
+    const off=h+3.25+row*2.95+(sec.id%2)*.28,station=i+j;
+    const k=(sec.id+Math.floor(i/step)+row)%5===0?'wheat':'vine';
+    detail(sec,k,station,off,k==='vine'?.98+rng()*.22:1.36+rng()*.34,pick(k==='vine'?p.shrub:[0xdac05d,0xc59940,0xe6d268]),null,k==='vine'?.85:.62);
+   }
+  }else if(!noGreen){
+   for(let k=0;k<(mobile?2:3);k++){
+    const station=i+step*(.26+.25*k),off=h+4.1+(k%2)*2.6;
+    const kind=b==='alpine'||b==='canyon'?'rock':b==='rainforest'||b==='autumn'?'hedge':b==='zen'?'hedge':b==='island'?'rock':'hedge';
+    detail(sec,kind,station,off,1.02+rng()*.72,kind==='rock'?pick(p.rock):pick(p.shrub),null,.94);
+   }
+  }
+  sec.landmark=reserved>pre&&sec.details<3;
+ }
+ // Mid-distance parcels carry the composition above the racing line. They
+ // are in world space (not repeated offsets from the road), so rows terminate
+ // along real topography and junctions instead of wrapping every hairpin.
+ const midground=[];
+ const bounds=track.samples.reduce((r,q)=>[Math.min(r[0],q.x),Math.max(r[1],q.x),Math.min(r[2],q.z),Math.max(r[3],q.z)],[Infinity,-Infinity,Infinity,-Infinity]);
+ function fieldSite(x,z,r,margin=12){
+  if(ground.within?.(x,z,r)===false)return null;
+  const q=near(x,z),y=ground(x,z);
+  if(!Number.isFinite(y)||y<.10||q.d<Math.max(margin,h+5+r)||q.d>(b==='vineyard'?90:58)||blocked(x,z,r+.3))return null;
+  if(Math.abs(ground(x+r,z)-y)>r*.85||Math.abs(ground(x-r,z)-y)>r*.85||Math.abs(ground(x,z+r)-y)>r*.85||Math.abs(ground(x,z-r)-y)>r*.85)return null;
+  return {x,y,z,station:q.index??130,side:0,section:-1};
+ }
+ const fr=rand((spec.seed||1729)+7613),pickField=a=>a[Math.floor(fr()*a.length)];
+ if(b==='vineyard'){
+  // Alternating terrain-following vineyard and wheat parcels, angled by
+  // district, with headlands and a real cultivated strip under every row.
+  const size=30;
+  for(let X=Math.floor((bounds[0]-92)/size);X<=Math.ceil((bounds[1]+92)/size);X++)for(let Z=Math.floor((bounds[2]-92)/size);Z<=Math.ceil((bounds[3]+92)/size);Z++){
+   const angle=(.12+((X*7+Z*13)%5)*.13),tx=Math.sin(angle),tz=Math.cos(angle),nx=tz,nz=-tx,ox=X*size+size*.50,oz=Z*size+size*.50;
+   const wheat=((X*23+Z*19)%7+7)%7<2,spacing=wheat?3.1:3.65;
+   for(let u=-12.8;u<=12.8;u+=spacing)for(let v=-12.6;v<=12.6;v+=2.8){
+    const x=ox+u*nx+v*tx,z=oz+u*nz+v*tz;
+    const q=fieldSite(x,z,1.8);if(!q)continue;
+    const kind=wheat?'fieldwheat':'fieldvine',c=wheat?pickField([0xd8bd56,0xc5a04b,0xe5cb6b,0xd2a74e]):pickField([0x3d782b,0x568b31,0x72a449,0x578331,0x81a949]);
+    midground.push({...q,kind,c,s:.96+fr()*.12,yaw:angle,field:true});
+   }
+  }
+ }else{
+  // Groves and parkland occupy sloping terrain between road-side dressing
+  // and distant scenery. Dense irregular patches alternate with clearings.
+  const desert=b==='canyon'||b==='alpine',urban=b==='neon'||b==='docks',size=urban?23:18;
+  for(let X=Math.floor((bounds[0]-54)/size);X<=Math.ceil((bounds[1]+54)/size);X++)for(let Z=Math.floor((bounds[2]-54)/size);Z<=Math.ceil((bounds[3]+54)/size);Z++){
+   if(fr()<(urban?.61:.16))continue;
+   const cx=(X+.25+fr()*.50)*size,cz=(Z+.25+fr()*.50)*size;
+   const count=urban?4:desert?7:9;
+   for(let k=0;k<count;k++){
+    const radius=Math.sqrt(fr())*(urban?5:8.7),a=k*2.39996+fr()*.62,x=cx+Math.cos(a)*radius,z=cz+Math.sin(a)*radius;
+    const s=desert?1.6+fr()*2.4:urban?1.45+fr()*1.1:2.1+fr()*1.6,q=fieldSite(x,z,s*.69,14);
+    if(!q)continue;
+    const kind=desert?'outcrop':'grove',c=desert?pickField(p.rock):pickField(p.shrub);
+    midground.push({...q,kind,c,s,yaw:fr()*tau,field:true});
+    if(!desert&&!urban&&k%3===0){
+     const treeSize=(b==='rainforest'?5.5:4.5)+fr()*3.2,tree=fieldSite(x,z,treeSize*.46,14);
+     if(!tree)continue;
+     const xx=Math.floor(x/treeCell),zz=Math.floor(z/treeCell);
+     let spaced=true;for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)if((treeBins.get(xx+dx+','+(zz+dz))||[]).some(v=>Math.hypot(x-v.x,z-v.z)<(treeSize+v.s)*.44))spaced=false;
+     if(spaced){const item={...tree,s:treeSize,kind:b==='island'?'palm':b==='rainforest'&&fr()<.40?'palm':'deciduous',yaw:fr()*tau,corridor:true,field:true};trees.push(item);if(!treeBins.has(cell(x,z)))treeBins.set(cell(x,z),[]);treeBins.get(cell(x,z)).push(item);}
+    }
+   }
+  }
+ }
+ return {midground,trees,details,sections,step,unit,stats:{segments:sections.length,trees:trees.length,details:details.length,midground:midground.length,covered:sections.filter(s=>s.details>=3||s.trees||s.landmark||s.bridge).length,reserved,water,bridge}};
+}
+function geoMerge(parts){return mergeGeometries(parts.map(g=>g.index?g.toNonIndexed():g),false);}
+const gTransform=(g,x,y,z,sx=1,sy=sx,sz=sx)=>{g.scale(sx,sy,sz);g.translate(x,y,z);return g;};
+function leafCluster(atlas=true,complexity=1){
+ const p=[],n=[],uv=[],c=[],idx=[],R=rand(20179),N=complexity===1?20:11;
+ for(let j=0;j<N;j++){
+  const a=j*2.39996,h=.12+R()*.72,rr=(.18+.34*R())*Math.sin(Math.PI*(.12+h*.78)),cx=Math.cos(a)*rr,cz=Math.sin(a)*rr,cy=h*.84;
+  const u=V(Math.cos(a+.3),.14*Math.sin(a),Math.sin(a+.3)).normalize(),v=V(-u.z*.35,.93,u.x*.35).normalize(),nor=V(cx,cy+.08,cz).normalize(),span=.18+.12*R(),ax=(j%2)*.5,ay=(Math.floor(j/2)%2)*.5;
+  if(atlas){
+   const k=p.length/3;for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const q=V(cx,cy,cz).addScaledVector(u,x*span).addScaledVector(v,y*span*.75);p.push(...q.toArray());n.push(...nor.toArray());uv.push(ax+.016+(x+1)*.234,ay+.015+(y+1)*.234);const f=.72+R()*.27;c.push(f,f,f);}
+   idx.push(k,k+1,k+2,k,k+2,k+3);
+  }else{
+   // True curved leaf surfaces in the untextured compatibility fixture.
+   const k=p.length/3;for(const [x,y] of [[0,-1],[-.63,-.1],[-.50,.55],[0,1],[.50,.55],[.63,-.1],[0,0]]){const q=V(cx,cy,cz).addScaledVector(u,x*span).addScaledVector(v,y*span);if(x===0&&y===0)q.addScaledVector(nor,.045);p.push(...q.toArray());n.push(...nor.toArray());uv.push((x+1)*.5,(y+1)*.5);c.push(.80,.91,.72);}
+   for(let i=0;i<6;i++)idx.push(k+i,k+(i+1)%6,k+6);
+  }
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(idx);return g;
+}
+function fernGeometry(high=true){
+ const p=[],c=[],idx=[],N=high?7:5,M=high?6:4;
+ for(let k=0;k<N;k++){const a=k*2.39996,L=.56+.16*Math.sin(k*9.76),ux=Math.cos(a),uz=Math.sin(a);
+  for(let j=1;j<=M;j++){const t=j/(M+1),h=.36*Math.sin(t*Math.PI*.87),r=L*t,s=.17*Math.sin(Math.PI*t);
+   for(const sign of [-1,1]){const x=r*ux,z=r*uz,xx=x-sign*uz*s+ux*.075,zz=z+sign*ux*s+uz*.075,k=p.length/3;p.push(x,h,z,xx,h-.025,zz,x+ux*.085,h+.018,z+uz*.085);idx.push(k,k+1,k+2);c.push(.54,.77,.39,.81,.98,.58,.67,.88,.47);}
+  }
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(idx);g.computeVertexNormals();return g;
+}
+function stoneGeometry(high=true){
+ const sides=high?9:6,rings=high?5:3,p=[],uv=[],idx=[],R=rand(8314);
+ for(let j=0;j<rings;j++){const t=j/(rings-1),scale=.44+.15*Math.sin(Math.PI*t)+(j===0||j===rings-1?-.16:0);
+  for(let i=0;i<sides;i++){const a=i*tau/sides,r=scale*(.82+.23*R());p.push(Math.cos(a)*r,t*.68+.055*(R()-.5),Math.sin(a)*r);uv.push(i/sides,t);}
+ }
+ for(let j=0;j<rings-1;j++)for(let i=0;i<sides;i++){const a=j*sides+i,b=j*sides+(i+1)%sides,c=(j+1)*sides+(i+1)%sides,d=(j+1)*sides+i;idx.push(a,b,c,a,c,d);}
+ const bottom=p.length/3;p.push(0,.0,0);uv.push(.5,0);const top=bottom+1;p.push(0,.70,0);uv.push(.5,1);for(let i=0;i<sides;i++){idx.push(bottom,(i+1)%sides,i,top,(rings-1)*sides+i,(rings-1)*sides+(i+1)%sides);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
+}
+function cactusGeometry(high=true){
+ return geoMerge([gTransform(new T.CapsuleGeometry(.10,.68,high?4:2,high?10:7),0,.43,0),
+  ...[-1,1].flatMap(s=>[gTransform(new T.CapsuleGeometry(.075,.21,high?3:2,7),s*.20,.47,0),gTransform(new T.CylinderGeometry(.074,.078,.22,7).rotateZ(Math.PI*.5),s*.13,.35,0)])]);
+}
+function planterGeometry(){return geoMerge([gTransform(new T.BoxGeometry(1.54,.34,.88),0,.17,0),gTransform(new T.BoxGeometry(1.65,.10,.96),0,.38,0),...[-1,1].map(s=>gTransform(new T.BoxGeometry(1.66,.08,.06),0,.45,s*.43))]);}
+function vineStakeGeo(){return geoMerge([gTransform(new T.CylinderGeometry(.045,.056,1.08,6),0,.54,0),gTransform(new T.CylinderGeometry(.023,.023,1.23,5).rotateZ(Math.PI*.5),0,.62,0)]);}
+function tintMaterial(tex,vertexColors=false,alpha=false){
+ const m=new T.MeshStandardMaterial({color:0xffffff,map:tex||null,vertexColors,alphaTest:alpha?.29:0,alphaToCoverage:alpha,side:alpha||vertexColors?T.DoubleSide:T.FrontSide,roughness:.86,depthWrite:true});
+ if(tex){m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP
+ vec4 dmCorridorSource=texture2D(map,vMapUv);float dmTint=dot(dmCorridorSource.rgb,vec3(.21,.72,.07));
+ diffuseColor.rgb*=clamp(.57+dmTint*1.22,.53,1.30);diffuseColor.a*=dmCorridorSource.a;
+ #endif`);};m.customProgramCacheKey=()=> 'dm31-verge-tint-'+alpha+'-'+vertexColors;}
+ return m;
+}
+function addVineBeds(root,rows,ground,near,track,tex){
+ const p=[],uv=[],col=[],idx=[];const ordered=rows.slice().sort((a,b)=>a.side-b.side||a.section-b.section||a.station-b.station);
+ // Soil beds are 2.3m elongated individual patches, following true terrain.
+ // Small spaces at trellis rows create visibly planted field texture.
+ for(const q of ordered){
+  const width=q.field?1.20:.76,L=q.field?1.36:1.30,tx=Math.sin(q.yaw),tz=Math.cos(q.yaw),nx=tz,nz=-tx,k=p.length/3;
+  let verts=[];for(const [along,lat] of [[-L,-width],[-L,width],[L,-width],[L,width]]){const x=q.x+tx*along+nx*lat,z=q.z+tz*along+nz*lat;
+   if(near(x,z).d<track.width*.5+1.25){verts=[];break;}verts.push([x,ground(x,z)+.028,z]);}
+  if(verts.length!==4)continue;
+  for(const [x,y,z] of verts){p.push(x,y,z);uv.push(x*.84,z*.84);col.push(q.field?.49:.68,q.field?.38:.57,q.field?.23:.43);}
+  idx.push(k,k+2,k+1,k+1,k+2,k+3);
+ }
+ if(!idx.length)return;
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
+ const m=tintMaterial(tex,true,false);m.side=T.DoubleSide;m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-1;const o=new T.Mesh(g,m);o.name='Cultivated vineyard earth beds';o.receiveShadow=true;root.add(o);
+}
+export function createRoadsideVegetation(group,track,spec,near,ground,plan,{mobile=false,leafTex,landTextures={}}={}){
+ const root=new T.Group();root.name='Continuous biome-specific roadside landscape';group.add(root);
+ const atlas=!!leafTex?.isTexture,plantMat=tintMaterial(null,true,true),gravelMat=tintMaterial(landTextures.rock),leafMat=tintMaterial(atlas?leafTex:null,true,atlas),hardMat=tintMaterial(landTextures.rock),postMat=tintMaterial(landTextures.sand);
+ const defaults={
+  grass:[tuftSource(7812),tuftSource(12),plantMat,42],wheat:[tuftSource(7841),tuftSource(71),plantMat,58],
+  fern:[fernGeometry(true),fernGeometry(false),plantMat,48],flower:[bloomSource(),bloomSource(),plantMat,37],
+  hedge:[leafCluster(atlas,1),leafCluster(atlas,0),leafMat,70],vine:[leafCluster(atlas,1),leafCluster(atlas,0),leafMat,70],
+  litter:[tuftSource(31091),tuftSource(23),plantMat,27],
+  rock:[stoneGeometry(true),stoneGeometry(false),gravelMat,76],gravel:[stoneGeometry(false),stoneGeometry(false),gravelMat,40],
+  cactus:[cactusGeometry(true),cactusGeometry(false),new T.MeshStandardMaterial({color:0xffffff,roughness:.84}),64],
+  fieldvine:[leafCluster(atlas,1),leafCluster(atlas,0),leafMat,150],
+  fieldwheat:[tuftSource(7841),tuftSource(71),plantMat,150],
+  fieldcrown:[stoneGeometry(false),stoneGeometry(false),tintMaterial(landTextures.grass),150],
+  grove:[leafCluster(atlas,1),leafCluster(atlas,0),leafMat,106],
+  outcrop:[stoneGeometry(true),stoneGeometry(false),gravelMat,106],
+  planter:[planterGeometry(),planterGeometry(),hardMat,85],stake:[vineStakeGeo(),vineStakeGeo(),postMat,67]
+ };
+ const records=new Map(),d=new T.Object3D(),tint=new T.Color(),R=rand((spec.seed||171)+720),bins=[];
+ for(const q of [...plan.details,...(plan.midground||[])]){const e={...q,sx:q.s,sy:q.s,sz:q.s};
+  if(q.kind==='fieldvine'){e.sx=q.s*1.75;e.sy=q.s*1.65;e.sz=q.s*3.2;}
+  if(q.kind==='fieldwheat'){e.sx=q.s*2.3;e.sy=q.s*2.15;e.sz=q.s*3.1;}
+  if(q.kind==='grove'){e.sx=q.s*1.45;e.sy=q.s*.79;e.sz=q.s*1.29;}
+  if(q.kind==='outcrop'){e.sx=q.s*1.58;e.sy=q.s*.96;e.sz=q.s*1.28;}
+  if(q.kind==='vine'){e.sx=q.s*.94;e.sy=q.s*1.13;e.sz=q.s*1.94;}
+  if(q.kind==='hedge'){e.sx=q.s*1.06;e.sy=q.s*.88;e.sz=q.s*1.25;if(spec.biome==='neon'||spec.biome==='docks')e.y+=.38;}
+  if(q.kind==='wheat'){e.sx=q.s*.71;e.sy=q.s*2.05;e.sz=q.s*.94;}
+  if(q.kind==='grass'){e.sx=q.s*.85;e.sy=q.s*.94;e.sz=q.s*.85;}
+  if(q.kind==='litter'){e.sx=q.s;e.sy=q.s*.15;e.sz=q.s;}
+  if(q.kind==='rock'){e.sx=q.s*(1.25+R()*.52);e.sy=q.s*(.78+R()*.38);e.sz=q.s*(1.05+R()*.45);}
+  if(!records.has(e.kind))records.set(e.kind,[]);records.get(e.kind).push(e);
+  // Low rounded inner volume remains behind each detailed leaf cluster at
+  // distance. This is real vegetation volume, not an alpha billboard: the
+  // cultivated slope stays readable when its fine leaves become subpixel.
+  if(q.kind==='fieldvine'||q.kind==='fieldwheat'){
+   if(!records.has('fieldcrown'))records.set('fieldcrown',[]);
+   const wheat=q.kind==='fieldwheat';
+   records.get('fieldcrown').push({...q,kind:'fieldcrown',c:wheat?0xb69c48:q.c,sx:q.s*(wheat?1.85:1.60),sy:q.s*(wheat?.78:.88),sz:q.s*3.05});
+  }
+  if(q.kind==='vine'){if(!records.has('stake'))records.set('stake',[]);records.get('stake').push({...q,kind:'stake',c:0x876542,sx:q.s,sy:q.s,sz:q.s});}
+ }
+ if(spec.biome==='vineyard')addVineBeds(root,[...(records.get('vine')||[]),...(records.get('fieldvine')||[]),...(records.get('fieldwheat')||[])],ground,near,track,landTextures.sand);
+ // Build immutable transforms once; per camera update just copy visible
+ // transforms and colors into the compact instances. Max 24 material draws.
+ for(const [kind,items] of records){
+  const specData=defaults[kind];if(!specData)continue;
+  const [hi,lo,m,range]=specData,meshes=[];
+  const compiled=items.map(e=>{
+   d.position.set(e.x,e.y-.012,e.z);d.rotation.set(0,e.yaw,0);d.scale.set(e.sx,e.sy,e.sz);d.updateMatrix();
+   return {matrix:d.matrix.clone(),color:new T.Color(e.c),center:V(e.x,e.y+e.sy*.35,e.z),r:Math.max(e.sx,e.sy,e.sz)*.70+.14,range,station:e.station,side:e.side,kind};
+  });
+  for(let l=0;l<2;l++){const g=l?lo:hi,o=new T.InstancedMesh(g,m,compiled.length);o.name='Roadside '+kind+' LOD'+l;o.instanceMatrix.setUsage(T.DynamicDrawUsage);o.receiveShadow=true;o.castShadow=false;o.frustumCulled=false;o.count=0;o.visible=false;root.add(o);meshes.push(o);}
+  bins.push({kind,compiled,meshes});
+ }
+ const frustum=new T.Frustum(),pv=new T.Matrix4(),sphere=new T.Sphere(),eye=V(),lastEye=V(Infinity,Infinity,Infinity),look=V(),lastLook=V();let last=-1,stats={visible:0,triangles:0,draws:0,kinds:0,near:0};
+ const empty=()=>({visible:0,triangles:0,draws:0,kinds:0,near:0});
+ function fill(camera){
+  let count=empty();if(camera){camera.updateMatrixWorld();pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(pv);camera.getWorldPosition(eye);}
+  for(const {kind,compiled,meshes} of bins){
+   let hi=0,lo=0,shown=0;
+   for(const p of compiled){
+    let lod=1;
+    if(camera){
+     const distance=p.center.distanceTo(eye),nearRange=mobile?21:27;
+     if(distance>p.range*(mobile?.82:1))continue;
+     sphere.center.copy(p.center);sphere.radius=p.r+1.2;
+     if(!frustum.intersectsSphere(sphere))continue;
+     // Sub-pixel leaves disappear before distant field forms do. All close
+     // roadside details are kept, even on a narrow portrait view.
+     if(distance>27&&p.r/distance<(mobile?.010:.0075)&&!['rock','hedge','vine','planter','cactus','wheat','fieldvine','fieldwheat','fieldcrown','grove','outcrop'].includes(kind))continue;
+     lod=distance<nearRange?0:1;if(distance<25)count.near++;
+    }else{
+     // Start with the first road area. The real camera initializes the full
+     // visible subset on its first update instead of drawing the entire map.
+     if(Math.abs(p.station-130)>45)continue;
+    }
+    const i=lod?lo++:hi++,o=meshes[lod];o.setMatrixAt(i,p.matrix);o.setColorAt(i,p.color);shown++;
+   }
+   for(const [l,c] of [[0,hi],[1,lo]]){const o=meshes[l];o.count=c;o.visible=c>0;if(c){o.instanceMatrix.needsUpdate=true;if(o.instanceColor)o.instanceColor.needsUpdate=true;count.triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*c;count.draws++;}}
+   count.visible+=shown;if(shown)count.kinds++;
+  }
+  stats=count;
+ }
+ fill(null);
+ return {root,update(t,camera){if(!camera)return;camera.getWorldPosition(eye);camera.getWorldDirection(look);const rotated=lastLook.lengthSq()>0&&look.dot(lastLook)<.992;if(last>=0&&t-last<(mobile?.12:.09)&&eye.distanceToSquared(lastEye)<1.40&&!rotated)return;last=t;lastEye.copy(eye);lastLook.copy(look);fill(camera);},get stats(){return {planned:plan.details.length,sections:plan.sections.length,...stats};},plan};
+}

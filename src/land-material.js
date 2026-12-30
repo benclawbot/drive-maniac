@@ -8,13 +8,22 @@ vec3 dmErosionTone(vec3 base,vec3 eroded,float beach,float exposed){
 }
 `;
 
-export async function loadLandMaterials(renderer){
+export const BIOME_SCANS=Object.freeze({
+ alpine:['snow','rocky-dirt'],neon:['pavers','field-soil'],vineyard:['grass','field-soil'],
+ rainforest:['forest-moss','leaf-litter'],canyon:['rocky-dirt','coastal-sand'],docks:['pavers','coastal-sand'],
+ zen:['grass','pavers'],autumn:['leaf-litter','forest-moss'],island:['grass','coastal-sand']
+});
+export async function loadLandMaterials(renderer,biome=null){
  const loader=new T.TextureLoader(),files=['cliff-stone-original.jpg','meadow-original.jpg','shore-sand-original.jpg'];
- const [rock,grass,sand,detail,erosion]=await Promise.all([...files.map(f=>loader.loadAsync('./assets/pbr/'+f)),loader.loadAsync('./assets/pbr/bloodshot-stone-v1.png').catch(()=>null),loader.loadAsync('./assets/pbr/erosion-detail-v22.png').catch(()=>null)]);
- for(const t of [rock,grass,sand]){t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
+ const biomeFiles=BIOME_SCANS[biome];
+ const extra=biomeFiles?[...biomeFiles,"plaster","roof","pavers"]:[];
+ const pending=new Map();
+ const loadBiome=f=>{if(!pending.has(f))pending.set(f,loader.loadAsync('./assets/pbr/ground-v31/'+f+'.jpg').catch(()=>null));return pending.get(f);};
+ const [rock,grass,sand,detail,erosion,...scans]=await Promise.all([...files.map(f=>loader.loadAsync('./assets/pbr/'+f)),loader.loadAsync('./assets/pbr/bloodshot-stone-v1.png').catch(()=>null),loader.loadAsync('./assets/pbr/erosion-detail-v22.png').catch(()=>null),...extra.map(loadBiome)]);
+ for(const t of new Set([rock,grass,sand,...scans].filter(Boolean))){t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
  if(detail){detail.colorSpace=T.NoColorSpace;detail.wrapS=detail.wrapT=T.RepeatWrapping;detail.generateMipmaps=true;detail.minFilter=T.LinearMipmapLinearFilter;detail.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
  if(erosion){erosion.colorSpace=T.NoColorSpace;erosion.flipY=false;erosion.wrapS=erosion.wrapT=T.ClampToEdgeWrapping;erosion.generateMipmaps=true;erosion.minFilter=T.LinearMipmapLinearFilter;erosion.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
- return {rock,grass,sand,detail,erosion};
+ return {rock,grass,sand,detail,erosion,biomeBase:scans[0],biomeAccent:scans[1],plaster:scans[2],roof:scans[3],pavers:scans[4]};
 }
 export function naturalMaterial(m,textures,terrain){
  m.roughness=terrain?.91:.86;m.metalness=0;

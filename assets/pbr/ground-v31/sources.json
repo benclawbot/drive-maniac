@@ -1,0 +1,102 @@
+[
+  {
+    "filename": "grass.jpg",
+    "asset": "leafy_grass",
+    "source": "https://polyhaven.com/a/leafy_grass",
+    "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_diff_1k.jpg",
+    "original_md5": "0dbc071e91d6905edfcfbe8eb785a1ab",
+    "derived_sha256": "cb08e88cfc58732e930c9c0fe5e25cda74df7e6ae421bd2d3b0f39b013d785d6",
+    "license": "CC0-1.0",
+    "derivative": "Resized and recompressed JPEG, no artistic alteration"
+  },
+  {
+    "filename": "leaf-litter.jpg",
+    "asset": "forest_floor",
+    "source": "https://polyhaven.com/a/forest_floor",
+    "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_floor/forest_floor_diff_1k.jpg",
+    "original_md5": "d67f308e4b8be6a65989e8dc76ec40fe",
+    "derived_sha256": "cd5f0978aaf80c793c6543c19201b30de7c77739957f2db1943220396932d116",
+    "license": "CC0-1.0",
+    "derivative": "Resized and recompressed JPEG, no artistic alteration"
+  },
+  {
+    "filename": "forest-moss.jpg",
+    "asset": "forest_leaves_02",
+    "source": "https://polyhaven.com/a/forest_leaves_02",
+    "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_leaves_02/forest_leaves_02_diffuse_1k.jpg",
+    "original_md5": "13e9bfac07cb72ca143e153cc2f589a8",
+    "derived_sha256": "9e018f15958c628ac8553a3329e3ed814bb3c07e51d1a259021764a6a93965b7",
+    "license": "CC0-1.0",
+    "derivative": "Resized and recompressed JPEG, no artistic alteration"
+  },
+  {
+    "filename": "field-soil.jpg",
+    "asset": "raked_dirt",
+    "source": "https://polyhaven.com/a/raked_dirt",
+    "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/raked_dirt/raked_dirt_diff_1k.jpg",
+    "original_md5": "1ce815fd8d61720459af58116e2a4884",
+    "derived_sha256": "d852f1729175662d9bde41670ef8b9fbf63eed5a46b6c73e6fa7662eaa62d59f",
+    "license": "CC0-1.0",
+    "derivative": "Resized and recompressed JPEG, no artistic alteration"
+  },
+  {
+    "filename": "rocky-dirt.jpg",
+    "asset": "dry_ground_rocks",
+    "source": "https://polyhaven.com/a/dry_ground_rocks",
+    "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dry_ground_rocks/dry_ground_rocks_diff_1k.jpg",
+    "original_md5": "7cc10e3eb12ce7bb8235d3e3c3041ded",
+    "derived_sha256": "b4dc43366077c41d750b422c6c9f29a535891e01375460620a71fe1fd759402b",
+    "license": "CC0-1.0",
+    "derivative": "Resized and recompressed JPEG, no artistic alteration"
+  },
+  {
+    "filename": "snow.jpg",
+    "asset": "snow_02",
+    "source": "https://polyhaven.com/a/snow_02",
+    "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_02/snow_02_diff_1k.jpg",
+    "original_md5": "fc54766c6b36ff298699115a619d440b",
+    "derived_sha256": "12987a2abbae260ed16f8536d57585e14780c65fec41c5c535b37e0efa43110c",
+    "license": "CC0-1.0",
+    "derivative": "Resized and recompressed JPEG, no artistic alteration"
+  },
+  {
+    "filename": "coastal-sand.jpg",
+    "asset": "coast_sand_01",
+    "source": "https://polyhaven.com/a/coast_sand_01",
+    "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_diff_1k.jpg",
+    "original_md5": "a1e243fc8635806381505c7dc44b192a",
+    "derived_sha256": "ae391e12b7a7bbaba984d9d72c3399e80811ec8970675d0f498c8eddecb4b309",
+    "license": "CC0-1.0",
+    "derivative": "Resized and recompressed JPEG, no artistic alteration"
+  },
+  {
+    "filename": "pavers.jpg",
+    "asset": "cobblestone_pavement",
+    "source": "https://polyhaven.com/a/cobblestone_pavement",
+    "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_pavement/cobblestone_pavement_diff_1k.jpg",
+    "original_md5": "a1b10c497b682a04084316527efb497d",
+    "derived_sha256": "0adfffab5dc9515581d3b0b6900b293bd11776eba7959b67cb89983aa202ca5f",
+    "license": "CC0-1.0",
+    "derivative": "Resized and recompressed JPEG, no artistic alteration"
+  },
+  {
+    "filename": "plaster.jpg",
+    "asset": "painted_plaster_wall",
+    "source": "https://polyhaven.com/a/painted_plaster_wall",
+    "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+    "original_md5": "15ba8c1f63a5ab412b1eabe31728540a",
+    "derived_sha256": "52dfab6687980670d89758ca9ea33523f1ad015f167b0c7952e4759d731309ec",
+    "license": "CC0-1.0",
+    "derivative": "Resized and recompressed JPEG, no artistic alteration"
+  },
+  {
+    "filename": "roof.jpg",
+    "asset": "clay_roof_tiles",
+    "source": "https://polyhaven.com/a/clay_roof_tiles",
+    "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles/clay_roof_tiles_diff_1k.jpg",
+    "original_md5": "d862ac9932b09b0918b5971ddb77099c",
+    "derived_sha256": "d2abb6ac1e78f4aa91e2ca12cdc50907efc7365976f19db5102bef1da77efbfa",
+    "license": "CC0-1.0",
+    "derivative": "Resized and recompressed JPEG, no artistic alteration"
+  }
+]
