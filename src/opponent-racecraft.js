@@ -158,7 +158,7 @@ export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geome
  let desired=paceAt(bend);
  if(wantsBox&&Math.abs(preferred-c.lateral)>1.3)desired=Math.min(desired,15.5);
  if(crest&&p<=crest.lip){
-  const landingReserve=difficulty==='expert'?1.13:1;
+  const landingReserve=difficulty==='expert'?1.13:difficulty==='hard'?1.045:1;
   const margin=Math.max(12,Math.min(crestSafeSpeed(r,crest,routePose),(14.2+2.8*grip)*landingReserve)),metres=Math.max(0,(crest.start-p)/step-1.0);
   // Arrive at the *start* settled, not at the lip already sliding. The
   // normal throttle applies on the ascent; airborne momentum is unchanged.

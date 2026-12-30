@@ -54,9 +54,9 @@ test('Defender and attacker have different lane commitment but invariant safety 
   assert.equal(cmd.throttle,0);assert.ok(cmd.brake>0.95);assert.equal(cmd.noReverse,true);
   assert.ok(Math.abs(cmd.steer)<=1&&cmd.brake<=1&&cmd.handbrake<=1);
   assert.deepEqual({x:c.x,z:c.z,vx:c.vx,vz:c.vz,distance:c.distance,rank:c.rank},before);
-  // At 13 m/s all upgraded drivers may legitimately command full throttle.
+  // At low speed all upgraded drivers may legitimately command full throttle.
   // Compare their real unsaturated decisions near the corner speed instead.
-  const moving={...car(id),vz:16};output.push(opponentRacecraft(track,moving,1,[],'normal',geometry).throttle);
+  const moving={...car(id),vz:Math.sqrt(5.9/.067)*AI_DIFFICULTIES.normal.pace-.3};output.push(opponentRacecraft(track,moving,1,[],'normal',geometry).throttle);
  }
  assert.ok(new Set(output.map(v=>v.toFixed(4))).size>=3);
 });

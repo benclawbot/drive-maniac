@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V48**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V49**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,12 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V49 — difficulty calibrated to an actual player result
+
+- The five-lap wet Rainforest Run reference time is **5:01.6**. Rather than only ranking bots against one another, the existing global difficulty settings are calibrated against that real result.
+- Repeatable five-car tests use the shipped terrain, surfaces, hazards, wet grip and 60 Hz race engine. The four opponents' median finish times: Easy 6:02.07 (+20%), Normal 5:29.39 (+9%), Hard 5:01.77 (within 0.2 s of the reference), Expert 4:44.82 (−5.6%). Hard's four finishing times span 5:00.05–5:02.43; no missed jumps in this benchmark.
+- The same tuning applies to every track, weather condition and custom circuit. This is a static racecraft calibration, not adaptive rubber-banding or a scripted timing target. An AI-driven fifth car acts as the benchmark field, not a replay of the human's driving. Player controls, engine, traction, boost and stored records are unchanged.
 
 ## V48 — full-performance rivals
 
