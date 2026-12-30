@@ -1,0 +1,131 @@
+[
+  {
+    "id": "wine_barrel_01",
+    "modelPage": "https://polyhaven.com/a/wine_barrel_01",
+    "license": "CC0-1.0",
+    "licensePage": "https://polyhaven.com/license",
+    "inputs": [
+      {
+        "name": "wine_barrel_01_1k.gltf",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wine_barrel_01/wine_barrel_01_1k.gltf",
+        "md5": "5397e6d959dd3ef20d1fc14436d0eb70",
+        "bytes": 6673
+      },
+      {
+        "name": "wine_barrel_01.bin",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wine_barrel_01/wine_barrel_01.bin",
+        "md5": "84f578460020912056a1e3fbe3ec1b97",
+        "bytes": 385912
+      },
+      {
+        "name": "textures/wine_barrel_01_diff_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wine_barrel_01/wine_barrel_01_diff_1k.jpg",
+        "md5": "fdea9538acf01a04a61626919a84b3fb",
+        "bytes": 195980
+      },
+      {
+        "name": "textures/wine_barrel_01_arm_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wine_barrel_01/wine_barrel_01_arm_1k.jpg",
+        "md5": "2f0cc81ac07fdbe8c22927feac722927",
+        "bytes": 172531
+      },
+      {
+        "name": "textures/wine_barrel_01_nor_gl_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wine_barrel_01/wine_barrel_01_nor_gl_1k.jpg",
+        "md5": "6b3ce558fa74d3760fa0192dfc4564a3",
+        "bytes": 163587
+      }
+    ],
+    "file": "assets/runtime/ph-wine_barrel_01.glb",
+    "sha256": "004b12c62df2d3dd29a1e58166ce273f6067831dcf2aacbc6895d46aea0a098d",
+    "bytes": 646740,
+    "triangles": 10820,
+    "textureProcess": "Original geometry/UVs/normals/material slots unchanged; source 1K JPG maps resampled to 512 with Lanczos, JPEG q89 4:4:4, embedded in GLB."
+  },
+  {
+    "id": "wooden_crate_01",
+    "modelPage": "https://polyhaven.com/a/wooden_crate_01",
+    "license": "CC0-1.0",
+    "licensePage": "https://polyhaven.com/license",
+    "inputs": [
+      {
+        "name": "wooden_crate_01_1k.gltf",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_crate_01/wooden_crate_01_1k.gltf",
+        "md5": "33df4d2ae00186d4b64e878466c9e22e",
+        "bytes": 5612
+      },
+      {
+        "name": "textures/wooden_crate_01_diff_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_crate_01/wooden_crate_01_diff_1k.jpg",
+        "md5": "266e0462d06e77c5745f66e89820544f",
+        "bytes": 711292
+      },
+      {
+        "name": "textures/wooden_crate_01_nor_gl_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_crate_01/wooden_crate_01_nor_gl_1k.jpg",
+        "md5": "e31626a1fcf6f7062c2ffd9fc982b942",
+        "bytes": 594076
+      },
+      {
+        "name": "wooden_crate_01.bin",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wooden_crate_01/wooden_crate_01.bin",
+        "md5": "8318f76b0c24b5538ce23051dbcb79a0",
+        "bytes": 189408
+      },
+      {
+        "name": "textures/wooden_crate_01_arm_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_crate_01/wooden_crate_01_arm_1k.jpg",
+        "md5": "67c4aeb1154af98f95516b21ef62291c",
+        "bytes": 776699
+      }
+    ],
+    "file": "assets/runtime/ph-wooden_crate_01.glb",
+    "sha256": "44cdf927b9bca3ead253357a76cbcaa84b8bb9a8ae00c02e7532f297a859fe0a",
+    "bytes": 435444,
+    "triangles": 6576,
+    "textureProcess": "Original geometry/UVs/normals/material slots unchanged; source 1K JPG maps resampled to 512 with Lanczos, JPEG q89 4:4:4, embedded in GLB."
+  },
+  {
+    "id": "painted_wooden_bench",
+    "modelPage": "https://polyhaven.com/a/painted_wooden_bench",
+    "license": "CC0-1.0",
+    "licensePage": "https://polyhaven.com/license",
+    "inputs": [
+      {
+        "name": "painted_wooden_bench_1k.gltf",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/painted_wooden_bench/painted_wooden_bench_1k.gltf",
+        "md5": "784a49250144aa5299a93c1f3b6968d7",
+        "bytes": 2835
+      },
+      {
+        "name": "textures/painted_wooden_bench_diff_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_bench/painted_wooden_bench_diff_1k.jpg",
+        "md5": "60c7d0f34f52b1003345d318e35f468d",
+        "bytes": 545216
+      },
+      {
+        "name": "textures/painted_wooden_bench_nor_gl_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_bench/painted_wooden_bench_nor_gl_1k.jpg",
+        "md5": "08b74bebcff262c14beae35a4f7b3405",
+        "bytes": 830104
+      },
+      {
+        "name": "textures/painted_wooden_bench_arm_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_bench/painted_wooden_bench_arm_1k.jpg",
+        "md5": "754ecc7f47b1e5d032e45e22334954f1",
+        "bytes": 586040
+      },
+      {
+        "name": "painted_wooden_bench.bin",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/painted_wooden_bench/painted_wooden_bench.bin",
+        "md5": "ed331b50f955852f007313c1a75c2e2d",
+        "bytes": 25444
+      }
+    ],
+    "file": "assets/runtime/ph-painted_wooden_bench.glb",
+    "sha256": "05ca62454237e3af55cb1e68c499628cbf7293eaeb912c9fdf18f5c431500b30",
+    "bytes": 232260,
+    "triangles": 630,
+    "textureProcess": "Original geometry/UVs/normals/material slots unchanged; source 1K JPG maps resampled to 512 with Lanczos, JPEG q89 4:4:4, embedded in GLB."
+  }
+]

@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V24**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V32**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,13 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V32 — vivid, living circuits and one-click start
+
+- Selecting a circuit, weather and graphics, then pressing Load starts the countdown automatically after the world is ready. A normal standalone visit or refresh still opens the menu.
+- Nine themed circuits receive more detailed plants, architectural fittings, roadside viewing hubs, moving activity, and scanned wood, masonry and metal materials with normal/roughness/occlusion maps. Original CC0 scanned benches, barrels and crates retain their real geometry.
+- A hue-preserving cinematic grade strengthens midtone color while controlling highlights and preserving night and snow. All assets are local and instanced/merged where practical. Physical-device performance remains to be measured.
+- Existing race physics, car models, music and Cascade Cove layout remain intact. [New CC0 asset provenance](licenses/polyhaven-detail-scans-v32.md).
 
 ## V24 — grounded cinematic lighting
 

@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {installGltfDiagnosticImages} from './gltf-diagnostic-images.mjs';
+installGltfDiagnosticImages();
 import {CIRCUITS,makeCircuitRoute} from '../src/circuit-catalog.js';
 import {createCircuitWorld} from '../src/circuit-world.js';
 import {createCircuitLife} from '../src/circuit-life.js';
@@ -19,13 +21,13 @@ import {CAMERA_FOV,CAMERA_TARGET_HEIGHT,SmoothOrbit,previewFov} from '../src/cam
 import {roadQuaternion,sprungQuaternion,sprungOrigin} from '../src/vehicle-presentation.js';
 import {createBridgeFootprint} from '../src/bridge-visibility.js';
 import {resolutionLimits,playerLod} from '../src/render-resolution.js';
-const horizonModule=await import('../src/circuit-horizon.js').catch(()=>null),occlusionModule=await import('../src/scenery-occlusion.js').catch(()=>null),landModule=await import('../src/land-material.js');
+const horizonModule=await import('../src/circuit-horizon.js').catch(()=>null),occlusionModule=await import('../src/scenery-occlusion.js').catch(()=>null),landModule=await import('../src/land-material.js'),scannedPropsModule=await import('../src/scanned-props-v32.js').catch(()=>null);
 const output=path.resolve(process.argv[2]||'/tmp/dm31-coverage'),selected=process.argv.slice(3);
 fs.mkdirSync(output,{recursive:true});
 const loader=new GLTFLoader();
 async function model(name){const b=fs.readFileSync(new URL('../assets/runtime/'+name+'.glb',import.meta.url));return (await loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')).scene;}
 const [treesHigh,treesFar,treesDistant,crags,carFar,carMedium,carDistant]=await Promise.all(['hero-botanical','hero-botanical-far','hero-botanical-distant','crag-variants','gt3-far','gt3-medium','gt3-distant'].map(model));
-const tx=()=>new T.Texture(),foliage=tx(),landTextures=Object.fromEntries(['rock','grass','sand','detail','erosion','biomeBase','biomeAccent','plaster','roof','pavers'].map(k=>[k,tx()])),scan={map:tx(),normalMap:tx(),roughnessMap:tx()},roadProbe={field:tx(),detail:tx()};
+const tx=()=>new T.Texture(),foliage=tx(),landTextures=Object.fromEntries(['rock','grass','sand','detail','erosion','biomeBase','biomeAccent','plaster','roof','pavers','wood','woodNormal','woodArm','metal','metalNormal','metalArm','brick','brickNormal','brickArm','brickAlt','brickAltNormal','brickAltArm','stone','stoneNormal','stoneArm'].map(k=>[k,tx()])),scan={map:tx(),normalMap:tx(),roughnessMap:tx()},roadProbe={field:tx(),detail:tx()};
 const classLegend={0:'sky',1:'terrain/bare',2:'drivable road/kerbs',3:'water',4:'trees and canopies',5:'structures and trackside life',6:'rocks and stonework',7:'groundcover, crops and shrubs',8:'car'};
 const aspect=390/844,renderHeight=844*resolutionLimits(390,844,3,true,'auto').start,colors=[0xe51b24,0x20a8bc,0xfac52e,0x348e5d,0x765cc0];
 const dummy=new T.Object3D(),tmp=new T.Matrix4(),p3=new T.Vector3(),q1=new T.Quaternion(),q2=new T.Quaternion(),center=new T.Vector3(),box=new T.Box3();
@@ -58,12 +60,13 @@ function roadIndex(track){
  }return -1;}
  return {point,candidates};
 }
-function auditScenery(world,track){
- const idx=roadIndex(track),hits=[],mat=new T.Matrix4(),worldMat=new T.Matrix4(),bb=new T.Box3(),v=new T.Vector3();
+function auditScenery(world,track,{idx=roadIndex(track),dynamicOnly=false}={}){
+ const hits=[],mat=new T.Matrix4(),worldMat=new T.Matrix4(),bb=new T.Box3(),v=new T.Vector3();
  let checked=0,objects=0;
  world.group.updateMatrixWorld(true);
  world.group.traverseVisible(o=>{
   if(!o.isMesh||Array.isArray(o.material)||!o.geometry.attributes.position||!solid(classify(o,o.material)))return;
+  if(dynamicOnly&&!(o.isInstancedMesh&&o.instanceMatrix.usage===T.DynamicDrawUsage))return;
   // Near-road intentional signage/guard devices are not dense scenery.
   if(/yellow crest|stunt|sign|gantry|race marker|bridge|roadside embankment/i.test(o.name))return;
   const geom=o.geometry,attr=geom.attributes.position;geom.computeBoundingBox();
@@ -128,8 +131,9 @@ globalThis.document={createElement(){return {width:1024,height:128,getContext(){
 for(const spec of CIRCUITS.slice(1).filter(s=>!selected.length||selected.includes(s.id))){
  const started=performance.now(),track=makeCircuitRoute(spec),scene=new T.Scene();
  track.name=spec.name;track.surfaceSectors=planCircuitSurfaces(track,spec);track.hazards=planCircuitHazards(track,spec);
- const world=createCircuitWorld(scene,track,spec,{scan,landTextures,roadProbe,foliage,treesHigh,treesFar,treesDistant,crags,mobile:true});
- const audit=auditScenery(world,track),horizon=horizonModule?.createCircuitHorizon(scene,track,spec,{terrain:world.terrain,bounds:world.bounds,landTextures,mobile:true});createRoundedKerbs(scene,track);createTrackDressing(scene,track);createCircuitHazards(scene,track,spec);const life=createCircuitLife(scene,track,spec,{mobile:true});const place=carSet(scene),occlusion=occlusionModule?.createSceneryOcclusion(scene,track);
+ const scannedProps=await scannedPropsModule?.loadScannedPropKit(file=>model(file.replace(/\.glb$/,'')),spec.biome);
+ const world=createCircuitWorld(scene,track,spec,{scan,landTextures,roadProbe,foliage,treesHigh,treesFar,treesDistant,crags,mobile:true,scannedProps});
+ const audit=auditScenery(world,track),dynamicAudit={samples:0,objects:0,checkedVertices:0,hits:[]},roadAuditIndex=roadIndex(track),horizon=horizonModule?.createCircuitHorizon(scene,track,spec,{terrain:world.terrain,bounds:world.bounds,landTextures,mobile:true});createRoundedKerbs(scene,track);createTrackDressing(scene,track);createCircuitHazards(scene,track,spec);const life=createCircuitLife(scene,track,spec,{mobile:true});const place=carSet(scene),occlusion=occlusionModule?.createSceneryOcclusion(scene,track);
  const footprint=createBridgeFootprint(track),race=createRace(track,{count:5}),start=startingCameraPose(race.cars[0],aspect);
  const epi=[...Array.from({length:25},(_,i)=>({station:i*track.n/25,view:'fixed-start',k:i})),...[140,160,180].map((station,k)=>({station,view:'fixed-start',k:25+k})),...Array.from({length:25},(_,i)=>({station:i*track.n/25,view:'angled-closer',k:28+i}))];
  if(spec.id==='vineyard'){for(let i=0;i<288;i++)stepRace(race,{},1/60,{autopilot:true});epi.push({station:race.cars[0].progress,view:'simulation-4.8s',k:53,actualRace:race});}
@@ -141,10 +145,10 @@ for(const spec of CIRCUITS.slice(1).filter(s=>!selected.length||selected.include
   center.set(player.x,player.y+CAMERA_TARGET_HEIGHT,player.z);const pos=orb.position(center,CHASE_DISTANCE);
   const d=CHASE_DISTANCE*orb.distance,cam=new T.PerspectiveCamera(CAMERA_FOV,aspect,.15,maxDist);
   cam.position.set(pos.x,pos.y,pos.z);cam.lookAt(center);cam.fov=previewFov(track,player,orb,d,aspect,startDistance(aspect));cam.updateProjectionMatrix();cam.updateMatrixWorld();
-  world.update(e.k*.25,cam);life.update(e.k*.25);horizon?.update(e.k*.25,cam);place(others,cam);
+  world.update(e.k*.25,cam);const da=auditScenery(world,track,{idx:roadAuditIndex,dynamicOnly:true});dynamicAudit.samples++;dynamicAudit.objects+=da.objects;dynamicAudit.checkedVertices+=da.checkedVertices;dynamicAudit.hits.push(...da.hits.map(h=>({...h,cameraStation:e.station,view:e.view})));life.update(e.k*.25);horizon?.update(e.k*.25,cam);place(others,cam);
   occlusion?.update(cam,player,1,true);const guard=occlusion?Object.fromEntries(Object.entries(occlusion.uniforms).map(([k,u])=>[k,Array.isArray(u.value)?u.value.map(v=>v.toArray()):u.value?.toArray?u.value.toArray():u.value])):null;
   ex.frame({scene,cam,player,station:e.station,view:e.view,track,world,extra:{underBridge:!!footprint.above(player),simulatedSeconds:e.actualRace?.time||null,guard}});
  }
- ex.finish({id:spec.id,name:spec.name,length:track.length,n:track.n,weather:spec.weather,aspect,estimatedRenderHeight:renderHeight,biomeScans:landModule.BIOME_SCANS?.[spec.biome]?.map(k=>'ground-v31/'+k+'.jpg')||['meadow-original.jpg','cliff-stone-original.jpg'],audit,notes:'Actual geometry + material colors, fixed camera/LOD poses. No full game shader lighting, shadows, water shaders, procedural sky, post processing or bridge cutaway; actual V31 scenery cutaway is applied in diagnostic. Native metric excludes underpass frames. Draw counts batch equivalent car geometries, other effects/shadow/post passes omitted; duplicate mesh instances may represent one object.'});
- console.log(spec.id,epi.length+' cameras',Math.round(performance.now()-started)+'ms',JSON.stringify({audit:{objects:audit.objects,hits:audit.hits.length},firstHits:audit.hits.slice(0,4)}));
+ ex.finish({id:spec.id,name:spec.name,length:track.length,n:track.n,weather:spec.weather,aspect,estimatedRenderHeight:renderHeight,biomeScans:landModule.BIOME_SCANS?.[spec.biome]?.map(k=>'ground-v31/'+k+'.jpg')||['meadow-original.jpg','cliff-stone-original.jpg'],audit,dynamicAudit,notes:'Actual geometry + material colors, fixed camera/LOD poses. No full game shader lighting, shadows, water shaders, procedural sky, post processing or bridge cutaway; actual V31 scenery cutaway is applied in diagnostic. Native metric excludes underpass frames. Draw counts batch equivalent car geometries, other effects/shadow/post passes omitted; duplicate mesh instances may represent one object.'});
+ console.log(spec.id,epi.length+' cameras',Math.round(performance.now()-started)+'ms',JSON.stringify({audit:{objects:audit.objects,hits:audit.hits.length},dynamicAudit:{samples:dynamicAudit.samples,objects:dynamicAudit.objects,hits:dynamicAudit.hits.length},firstHits:[...audit.hits,...dynamicAudit.hits].slice(0,4)}));
 }

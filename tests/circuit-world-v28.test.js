@@ -24,9 +24,11 @@ for(const spec of CIRCUITS.slice(1))test(spec.id+' builds physically coherent te
  assert.ok(maxTerrain<-.06,'terrain intersects driveable road');
  const closures=w.group.children.filter(o=>o.name==='Roadside embankment closure');assert.equal(closures.length,2);
  const counts={draw:0,tri:0};scene.traverse(o=>{if(o.isMesh){counts.draw++;counts.tri+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.count||1);assert.ok(o.material.isMaterial);}});
- // V31 includes 17–22 landmark districts and 10–16 activity bays. This
- // legacy fixture counts *all* meshes (even culled), not visible render calls.
- assert.ok(counts.draw<90&&counts.tri<600000);
+ // V32 adds landmark fittings, botanical banks and viewing hubs. This
+ // legacy desktop fixture counts every mesh, including culled/empty LODs.
+ // Measured maximum: 97 mesh objects and 657,968 nominal triangles.
+ // Keep a narrow structural margin; V30 and camera QA retain separate visible limits.
+ assert.ok(counts.draw<105&&counts.tri<680000);
  assert.ok(w.terrain.material.map&&w.road.material.map);
  const water=w.group.children.find(o=>o.name===spec.biome+' animated water');
  if(water)assert.ok(water.position.y<Math.min(...t.samples.map(p=>p.y-Math.abs(p.bank)*t.width*.5)));

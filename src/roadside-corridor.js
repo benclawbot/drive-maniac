@@ -3,6 +3,7 @@
 // No decorative object enters the driving envelope or spans a lower road.
 import * as T from 'three';
 import {tuftSource,bloomSource} from './track-dressing.js';
+import {fernKit,flowerBankKit,agaveKit,reedKit} from './botanical-microkits.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const tau=Math.PI*2,clamp=T.MathUtils.clamp;
 const rand=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -18,7 +19,7 @@ const palettes={
  autumn:{grass:[0xb09a42,0xdba247,0x7a913e,0xae782f],shrub:[0xbf742e,0x9aa044,0xb44f22,0xe2a33b],rock:[0x887b68,0xaa916c]},
  island:{grass:[0x84bd45,0xa8ce68,0x699d3a],shrub:[0x5e9e43,0x74ac49,0xa5c652],rock:[0xc9b28a,0x9ba38a,0xebd1a2]}
 };
-const flowers=[0xf3d64d,0xf4eaad,0xef93ac,0xd1b0f3,0xf2b55e];
+const flowers=[0xffd337,0xfff1ad,0xf04d90,0xb374f2,0xff9d43];
 const forest=new Set(['rainforest','autumn','alpine','zen','island']);
 function pose(track,i,l){
  const n=track.n,k=Math.floor(i),u=i-k,a=track.samples[mod(k,n)],b=track.samples[mod(k+1,n)],nx=T.MathUtils.lerp(a.nx,b.nx,u),nz=T.MathUtils.lerp(a.nz,b.nz,u),norm=Math.hypot(nx,nz)||1;
@@ -61,7 +62,10 @@ export function planVegetationCorridor(track,spec,near,ground,{mobile=false,bloc
   if(!treeBins.has(cell(q.x,q.z)))treeBins.set(cell(q.x,q.z),[]);treeBins.get(cell(q.x,q.z)).push(row);trees.push(row);sec.trees++;return true;
  }
  function detail(sec,kind,i,off,scale,col,yaw=null,radius=.36){
-  const q=trySite(i,sec.side,off,radius);if(!q)return false;
+  // Curved fern fronds extend much farther than their small root. Reserve
+  // the actual scaled canopy footprint for every fern, including the outer bank.
+  const clearance=kind==='fern'?Math.max(radius,scale*.86):radius;
+  const q=trySite(i,sec.side,off,clearance);if(!q)return false;
   details.push({...q,kind,s:scale,c:col,yaw:yaw==null?q.yaw+(rng()-.5)*.55:yaw,section:sec.id});sec.details++;return true;
  }
  const noGreen=b==='neon'||b==='docks';
@@ -112,6 +116,36 @@ export function planVegetationCorridor(track,spec,near,ground,{mobile=false,bloc
    }
   }
   sec.landmark=reserved>pre&&sec.details<3;
+ }
+ // Orchard edges on Golden Harvest use a second row of smaller trees.
+ // This fills the forward chase view when the near row is reserved by a
+ // market stall/activity bay, while maintaining actual road clearance.
+ if(b==='vineyard'){
+  const orch=rand((spec.seed||1729)+88811);
+  for(const sec of sections){
+   if(sec.bridge)continue;
+   const s=3.8+orch()*1.9;
+   const q=trySite(sec.index+step*(.42+.17*orch()),sec.side,h+9.4+orch()*2.7,s*.56);
+   if(!q||near(q.x,q.z).d<h+2.1+s*.61)continue;
+   const xx=Math.floor(q.x/treeCell),zz=Math.floor(q.z/treeCell);
+   let spaced=true;
+   for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)if((treeBins.get(xx+dx+','+(zz+dz))||[]).some(v=>Math.hypot(q.x-v.x,q.z-v.z)<(s+v.s)*.39))spaced=false;
+   if(!spaced)continue;
+   const item={...q,s,kind:'deciduous',yaw:orch()*tau,corridor:true,field:true};
+   trees.push(item);if(!treeBins.has(cell(q.x,q.z)))treeBins.set(cell(q.x,q.z),[]);treeBins.get(cell(q.x,q.z)).push(item);sec.trees++;
+  }
+ }
+ // Preserve the authored woody positioning RNG before adding new floral banks.
+ for(const sec of sections){if(sec.bridge)continue;
+  // Per-section botanical banks: clusters have their own sculpted
+  // flowers, stems and leaf meshes, not colored triangles on plain grass.
+  if(!noGreen){
+   const k=b==='canyon'?'agave':b==='rainforest'||b==='island'?'reedbank':'flowerbank';
+   for(let j=0;j<2;j++){
+    const station=sec.index+step*(.31+j*.38),off=h+3.4+(j%2)*1.15;
+    detail(sec,k,station,off,(b==='vineyard'?1.75:1.50)+rng()*.46,0xffffff,null,.85);
+   }
+  }else if(sec.id%3===0)detail(sec,'flowerbank',sec.index+step*.5,h+4.2,1.3,0xffffff,null,.74);
  }
  // Mid-distance parcels carry the composition above the racing line. They
  // are in world space (not repeated offsets from the road), so rows terminate
@@ -168,8 +202,8 @@ export function planVegetationCorridor(track,spec,near,ground,{mobile=false,bloc
 }
 function geoMerge(parts){return mergeGeometries(parts.map(g=>g.index?g.toNonIndexed():g),false);}
 const gTransform=(g,x,y,z,sx=1,sy=sx,sz=sx)=>{g.scale(sx,sy,sz);g.translate(x,y,z);return g;};
-function leafCluster(atlas=true,complexity=1){
- const p=[],n=[],uv=[],c=[],idx=[],R=rand(20179),N=complexity===1?20:11;
+function leafCluster(atlas=true,complexity=1,dense=true){
+ const p=[],n=[],uv=[],c=[],idx=[],R=rand(20179),N=dense?(complexity===1?36:17):(complexity===1?20:11);
  for(let j=0;j<N;j++){
   const a=j*2.39996,h=.12+R()*.72,rr=(.18+.34*R())*Math.sin(Math.PI*(.12+h*.78)),cx=Math.cos(a)*rr,cz=Math.sin(a)*rr,cy=h*.84;
   const u=V(Math.cos(a+.3),.14*Math.sin(a),Math.sin(a+.3)).normalize(),v=V(-u.z*.35,.93,u.x*.35).normalize(),nor=V(cx,cy+.08,cz).normalize(),span=.18+.12*R(),ax=(j%2)*.5,ay=(Math.floor(j/2)%2)*.5;
@@ -237,12 +271,15 @@ export function createRoadsideVegetation(group,track,spec,near,ground,plan,{mobi
  const atlas=!!leafTex?.isTexture,plantMat=tintMaterial(null,true,true),gravelMat=tintMaterial(landTextures.rock),leafMat=tintMaterial(atlas?leafTex:null,true,atlas),hardMat=tintMaterial(landTextures.rock),postMat=tintMaterial(landTextures.sand);
  const defaults={
   grass:[tuftSource(7812),tuftSource(12),plantMat,42],wheat:[tuftSource(7841),tuftSource(71),plantMat,58],
-  fern:[fernGeometry(true),fernGeometry(false),plantMat,48],flower:[bloomSource(),bloomSource(),plantMat,37],
+  fern:[fernKit(true),fernKit(false),plantMat,48],flower:[bloomSource(),bloomSource(),plantMat,37],
   hedge:[leafCluster(atlas,1),leafCluster(atlas,0),leafMat,70],vine:[leafCluster(atlas,1),leafCluster(atlas,0),leafMat,70],
+  flowerbank:[flowerBankKit(spec.biome==='vineyard'?'sunflower':spec.biome,true),flowerBankKit(spec.biome==='vineyard'?'sunflower':spec.biome,false),plantMat,76],
+  agave:[agaveKit(true),agaveKit(false),plantMat,75],
+  reedbank:[reedKit(true),reedKit(false),plantMat,76],
   litter:[tuftSource(31091),tuftSource(23),plantMat,27],
   rock:[stoneGeometry(true),stoneGeometry(false),gravelMat,76],gravel:[stoneGeometry(false),stoneGeometry(false),gravelMat,40],
   cactus:[cactusGeometry(true),cactusGeometry(false),new T.MeshStandardMaterial({color:0xffffff,roughness:.84}),64],
-  fieldvine:[leafCluster(atlas,1),leafCluster(atlas,0),leafMat,150],
+  fieldvine:[leafCluster(atlas,1,false),leafCluster(atlas,0,false),leafMat,150],
   fieldwheat:[tuftSource(7841),tuftSource(71),plantMat,150],
   fieldcrown:[stoneGeometry(false),stoneGeometry(false),tintMaterial(landTextures.grass),150],
   grove:[leafCluster(atlas,1),leafCluster(atlas,0),leafMat,106],
@@ -294,7 +331,7 @@ export function createRoadsideVegetation(group,track,spec,near,ground,plan,{mobi
    for(const p of compiled){
     let lod=1;
     if(camera){
-     const distance=p.center.distanceTo(eye),nearRange=mobile?21:27;
+     const distance=p.center.distanceTo(eye),nearRange=(kind==='flowerbank'||kind==='fern')?(mobile?17:24):(mobile?21:27);
      if(distance>p.range*(mobile?.82:1))continue;
      sphere.center.copy(p.center);sphere.radius=p.r+1.2;
      if(!frustum.intersectsSphere(sphere))continue;

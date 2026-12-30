@@ -13,9 +13,19 @@ export const BIOME_SCANS=Object.freeze({
  rainforest:['forest-moss','leaf-litter'],canyon:['rocky-dirt','coastal-sand'],docks:['pavers','coastal-sand'],
  zen:['grass','pavers'],autumn:['leaf-litter','forest-moss'],island:['grass','coastal-sand']
 });
+export const PROP_SCAN_KEYS=Object.freeze({wood:'wood',metal:'metal',brick:'brick',brickAlt:'brick-alt',stone:'stone'});
+export async function loadPropScans(renderer,loader){
+ const entries=Object.entries(PROP_SCAN_KEYS),loaded=await Promise.all(entries.map(async ([key,file])=>{
+  const [diff,normal,arm]=await Promise.all(['diff','normal','arm'].map(kind=>loader.loadAsync('./assets/pbr/detail-v32/'+file+'-'+kind+'.jpg').catch(()=>null)));
+  for(const [t,color] of [[diff,true],[normal,false],[arm,false]])if(t){t.colorSpace=color?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
+  return [[key,diff],[key+'Normal',normal],[key+'Arm',arm]];
+ }));
+ return Object.fromEntries(loaded.flat());
+}
 export async function loadLandMaterials(renderer,biome=null){
  const loader=new T.TextureLoader(),files=['cliff-stone-original.jpg','meadow-original.jpg','shore-sand-original.jpg'];
  const biomeFiles=BIOME_SCANS[biome];
+ const propReady=biomeFiles?loadPropScans(renderer,loader):Promise.resolve({});
  const extra=biomeFiles?[...biomeFiles,"plaster","roof","pavers"]:[];
  const pending=new Map();
  const loadBiome=f=>{if(!pending.has(f))pending.set(f,loader.loadAsync('./assets/pbr/ground-v31/'+f+'.jpg').catch(()=>null));return pending.get(f);};
@@ -23,7 +33,7 @@ export async function loadLandMaterials(renderer,biome=null){
  for(const t of new Set([rock,grass,sand,...scans].filter(Boolean))){t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
  if(detail){detail.colorSpace=T.NoColorSpace;detail.wrapS=detail.wrapT=T.RepeatWrapping;detail.generateMipmaps=true;detail.minFilter=T.LinearMipmapLinearFilter;detail.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
  if(erosion){erosion.colorSpace=T.NoColorSpace;erosion.flipY=false;erosion.wrapS=erosion.wrapT=T.ClampToEdgeWrapping;erosion.generateMipmaps=true;erosion.minFilter=T.LinearMipmapLinearFilter;erosion.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
- return {rock,grass,sand,detail,erosion,biomeBase:scans[0],biomeAccent:scans[1],plaster:scans[2],roof:scans[3],pavers:scans[4]};
+ return {rock,grass,sand,detail,erosion,biomeBase:scans[0],biomeAccent:scans[1],plaster:scans[2],roof:scans[3],pavers:scans[4],...await propReady};
 }
 export function naturalMaterial(m,textures,terrain){
  m.roughness=terrain?.91:.86;m.metalness=0;

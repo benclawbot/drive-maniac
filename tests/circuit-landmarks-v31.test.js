@@ -19,7 +19,7 @@ test('all crafted sites are deterministic, terrain grounded and outside every ra
  }
 });
 test('each biome has real instanced geometry within a small draw and triangle budget',()=>{
- for(const spec of routes){const t=makeCircuitRoute(spec),group=new T.Group(),tex=new T.Texture(),x=createCircuitLandmarks(group,t,spec,{ground:()=>3,landTextures:{grass:tex,rock:tex,sand:tex,plaster:tex,roof:tex,pavers:tex}});assert(x.stats.instances>400);assert(x.stats.triangles<85000,spec.id+' triangle budget '+x.stats.triangles);assert(x.stats.draws<=13);assert(group.children.every(c=>c.isInstancedMesh&&c.boundingSphere?.radius>0));x.update(1);}
+ for(const spec of routes){const t=makeCircuitRoute(spec),group=new T.Group(),tex=new T.Texture(),x=createCircuitLandmarks(group,t,spec,{ground:()=>3,landTextures:{grass:tex,rock:tex,sand:tex,plaster:tex,roof:tex,pavers:tex}});assert(x.stats.instances>400);assert(x.stats.triangles<120000,spec.id+' triangle budget '+x.stats.triangles);assert(x.stats.draws<=20);assert(group.children.every(c=>c.isInstancedMesh&&c.boundingSphere?.radius>0));x.update(1);}
 });
 test('Cascade and unknown biomes retain their original authored world',()=>{
  const x=createCircuitLandmarks(new T.Group(),{samples:[{}]},CIRCUITS[0]);assert.deepEqual(x.reservations,[]);assert.equal(x.stats.instances,0);

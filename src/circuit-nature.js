@@ -10,11 +10,11 @@ const rand=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
 const speciesByBiome={alpine:[5,5,5,0],neon:[0,1,2],vineyard:[0,1,1,6],rainforest:[0,0,1,6],canyon:[5,6,1],docks:[0,1],zen:[2,3,4,0],autumn:[2,2,3,4,3,0],island:[6,6,0,1]};
 const colors={
  alpine:{0:0x648578,5:0x577c70},neon:{0:0x355f54,1:0x567e68,2:0x779e6b},
- vineyard:{0:0x639b36,1:0x9cb755,5:0x537b36,6:0x749a39},rainforest:{0:0x4d9e3e,1:0x77af43,6:0x4da751},
+ vineyard:{0:0x68ab32,1:0xaacb48,5:0x4c8734,6:0x83b444},rainforest:{0:0x2baf45,1:0x82c24b,6:0x50b758},
  canyon:{1:0x75995c,5:0x638850,6:0x799a53},docks:{0:0x527f69,1:0x688e65},
- zen:{0:0x83a95c,2:0xf4a1b8,3:0xffc7db,4:0xe76a9d},
- autumn:{0:0x779747,2:0xe56b27,3:0xf4b639,4:0xad3f23,5:0x537b49},
- island:{0:0x70ad4a,1:0x75b34b,6:0x6db74c}
+ zen:{0:0x80ba4e,2:0xff8fc0,3:0xffcddd,4:0xee428d},
+ autumn:{0:0x78a43c,2:0xf77820,3:0xffc224,4:0xd74a1b,5:0x4c8a44},
+ island:{0:0x71c73b,1:0x8ac944,6:0x54b837}
 };
 function createWindMaterial(m,time,key,amplitude=.028){
  const compile=m.onBeforeCompile,oldKey=m.customProgramCacheKey();
@@ -60,10 +60,10 @@ export function buildBotanicalWorld(group,spec,poses,{treesHigh,treesFar,treesDi
  const scatter=poses.map((p,i)=>{
   const variant=.86+R()*.29,k=p.kind==='palm'?6:p.kind==='pine'?5:choices[Math.floor(R()*choices.length)];
   dummy.position.set(p.x,p.y-.016,p.z);dummy.rotation.set(0,p.yaw,0);dummy.scale.set(p.s,p.s*(.94+.06*variant),p.s*(.87+.13*variant));dummy.updateMatrix();
-  return {...p,k,variant,id:i,matrix:dummy.matrix.clone(),pigment:new T.Color().setScalar(variant),center:V(p.x,p.y+p.s*.57,p.z)};
+  return {...p,k,variant,id:i,matrix:dummy.matrix.clone(),pigment:new T.Color().setRGB(variant*(.91+.16*rand(801+i*17)()),variant*(.96+.10*rand(319+i*27)()),variant*(.86+.25*rand(561+i*31)())),center:V(p.x,p.y+p.s*.57,p.z)};
  });
  for(const p of scatter){if(!groups.has(p.k))groups.set(p.k,{poses:[],batches:[[],[],[]],previous:[[],[],[]]});groups.get(p.k).poses.push(p);}
- const levels=[treesHigh,treesFar,treesDistant],cells=[.072,.117,.211];let fullTri=0;
+ const levels=[treesHigh,treesFar,treesDistant],cells=mobile?[.068,.111,.199]:[.059,.101,.188];let fullTri=0;
  for(const [k,g] of groups){
   const high=meshChildren(treesHigh,'Botanical-'+k),leaf=high.find(o=>o.material?.name?.includes('Leaf shade'))?.geometry;
   if(!high.length||!leaf)return null;

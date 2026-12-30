@@ -238,7 +238,7 @@ export function makeAudio({context=null}={}){
  }
  return{
   // Browsers only allow sound after a gesture; the menu calls this on first touch.
-  unlock(){if(unlocked){if(!soundtrack.failed&&!soundtrack.playing&&musicEnabled)syncMusic();return;}if(begin()){mix();if(!active)song('menu');}},
+  unlock(){if(unlocked){if(ctx?.state==='suspended')ctx.resume?.().catch(()=>{});if(!soundtrack.failed&&!soundtrack.playing&&musicEnabled)syncMusic();return;}if(begin()){mix();if(!active)song('menu');}},
   start(fresh=true){
    if(!begin())return;active=true;
    if(fresh||finished){finished=false;Object.assign(drivetrain,createDrivetrain());for(const voice of rivals){voice.id=null;Object.assign(voice.box,createDrivetrain());}rivalClock=kerbPhase=0;music.setIntensity(0);music.setSong(null);}

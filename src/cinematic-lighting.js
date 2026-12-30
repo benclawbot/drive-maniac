@@ -3,8 +3,8 @@
 // missing mobile sunlight shadows; existing real shadow maps remain authoritative.
 import * as T from 'three';
 export const WORLD_LIGHTS=Object.freeze({
- sun:{sky:0xb7d7ff,ground:0x69764b,hemisphere:.73,occlusion:.88,staticSun:.92,leaf:1.0},
- rain:{sky:0xb5c4dc,ground:0x46554b,hemisphere:.81,occlusion:.94,staticSun:.40,leaf:.38},
+ sun:{sky:0xb5d8ff,ground:0x637743,hemisphere:.68,occlusion:.88,staticSun:.92,leaf:1.0},
+ rain:{sky:0xb4c6e4,ground:0x455a4b,hemisphere:.75,occlusion:.94,staticSun:.40,leaf:.38},
  snow:{sky:0xcddfff,ground:0xb4c5cd,hemisphere:.74,occlusion:.88,staticSun:.62,leaf:.24},
  night:{sky:0x7294c8,ground:0x263341,hemisphere:.23,occlusion:.72,staticSun:0,leaf:0}
 });

@@ -5,11 +5,14 @@
 import fs from 'node:fs';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {installGltfDiagnosticImages} from './gltf-diagnostic-images.mjs';
+installGltfDiagnosticImages();
 import {WebGLProgram} from 'three/src/renderers/webgl/WebGLProgram.js';
 import {WebGLPrograms} from 'three/src/renderers/webgl/WebGLPrograms.js';
 import {WebGLLights} from 'three/src/renderers/webgl/WebGLLights.js';
 import {CIRCUITS,makeCircuitRoute} from '../src/circuit-catalog.js';
 import {createCircuitWorld} from '../src/circuit-world.js';
+import {loadScannedPropKit} from '../src/scanned-props-v32.js';
 import {createCircuitHorizon} from '../src/circuit-horizon.js';
 import {createSceneryOcclusion} from '../src/scenery-occlusion.js';
 import {createCircuitLife} from '../src/circuit-life.js';
@@ -25,7 +28,7 @@ import {createRace,routePose} from '../src/race-engine.js';
 import {createActionFX} from '../src/action-fx.js';
 import {createRaceEffects} from '../src/race-effects.js';
 const texture=()=>new T.Texture();
-const tex=Object.fromEntries(['rock','grass','sand','detail','erosion','biomeBase','biomeAccent','plaster','roof','pavers'].map(k=>[k,texture()]));
+const tex=Object.fromEntries(['rock','grass','sand','detail','erosion','biomeBase','biomeAccent','plaster','roof','pavers','wood','woodNormal','woodArm','metal','metalNormal','metalArm','brick','brickNormal','brickArm','brickAlt','brickAltNormal','brickAltArm','stone','stoneNormal','stoneArm'].map(k=>[k,texture()]));
 const scan={map:texture(),normalMap:texture(),roughnessMap:texture()};
 const foliage=texture();
 const roadProbe={field:texture(),detail:texture(),lightField:texture(),texture:new T.CubeTexture(),position:new T.Vector3()};
@@ -51,7 +54,7 @@ function capture(name,params){
  if(tested.has(key))return;tested.add(key);
  result.push({name,...captured,lights:params.numSpotLights,shadow:params.shadowMapEnabled,uv1:params.vertexUv1s,instancing:params.instancing});
 }
-let combined=0,expectedCombined=0,guarded=0,guardedBridges=0,horizonCases=0;
+let combined=0,expectedCombined=0,guarded=0,guardedBridges=0,horizonCases=0,propPbrCases=0,scannedGltfCases=0;
 for(const spec of CIRCUITS.slice(1)){
  const scene=new T.Scene(),track=makeCircuitRoute(spec);
  const sun=new T.DirectionalLight(0xffd6a0,3.25);sun.castShadow=true;sun.name='Sun';scene.add(sun,sun.target,new T.HemisphereLight(0xb7d7ff,0x3f4a30,.79));
@@ -59,7 +62,8 @@ for(const spec of CIRCUITS.slice(1)){
  track.surfaceSectors=planCircuitSurfaces(track,spec);track.hazards=planCircuitHazards(track,spec);
  if(track.crossings?.length&&track.surfaceSectors?.length)expectedCombined++;
  let localCombined=0;
- const world=createCircuitWorld(scene,track,spec,{scan,landTextures:tex,foliage,roadProbe,treesHigh,treesFar,treesDistant,crags,mobile:false});
+ const scannedProps=await loadScannedPropKit(model,spec.biome);
+ const world=createCircuitWorld(scene,track,spec,{scan,landTextures:tex,foliage,roadProbe,treesHigh,treesFar,treesDistant,crags,mobile:false,scannedProps});
  const horizon=createCircuitHorizon(scene,track,spec,{terrain:world.terrain,bounds:world.bounds,landTextures:tex,mobile:false});
  const kerbs=createRoundedKerbs(scene,track);
  createCircuitHazards(scene,track,spec);createCircuitLife(scene,track,spec);
@@ -90,6 +94,8 @@ for(const spec of CIRCUITS.slice(1)){
     if(dirt&&bridge&&fan){combined++;localCombined++;}
     const occlusion=/\bdmSceneCover\b/.test(p.fragmentShader);if(occlusion){guarded++;if(bridge)guardedBridges++;}
     if(o===horizon.mesh||o===horizon.sky)horizonCases++;
+    if(o.name.startsWith('Scanned roadside ')){scannedGltfCases++;if(!p.map||!p.normalMap||!p.roughnessMap||!p.aoMap)throw Error('Missing original GLTF map/normal/ARM flag: '+o.name);}
+    if(/\bdmArm\b/.test(p.fragmentShader)&&m.normalMap&&m.roughnessMap){propPbrCases++;if(!p.normalMap||!p.roughnessMap)throw Error('Missing normal/roughness Three parameter for '+m.name);}
     const name=(spec.id+'-'+v.name+'-'+(o.name||m.name||m.type)+'-'+result.length).replace(/[^a-zA-Z0-9_]+/g,'_');
     p.shaderName=name;capture(name,p);
    }
@@ -101,5 +107,8 @@ if(expectedCombined>0&&combined===0)throw Error('No actual material combines dir
 console.error('Confirmed combined dirt + bridge + headlights material cases:',combined,'across',expectedCombined,'mixed grade-separated tracks');
 if(!guarded||!guardedBridges||horizonCases!==CIRCUITS.slice(1).length*variants.length*2)throw Error('Missing composed V31 guard/horizon cases');
 console.error('V31 composed scenery guard cases:',guarded,'of which bridge + guard:',guardedBridges,'; actual horizon and sky:',horizonCases);
+if(!propPbrCases||!scannedGltfCases)throw Error('Missing actual V32 scanned landmark or original GLTF normal/ARM material cases');
+console.error('Original textured GLTF prop cases:',scannedGltfCases);
+console.error('Actual V32 scanned landmark normal/ARM cases:',propPbrCases);
 console.error('Unique actual expanded programs:',result.length);
 console.log(JSON.stringify(result));

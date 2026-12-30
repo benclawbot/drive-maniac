@@ -4,6 +4,7 @@
 // updates, deterministic motion. Decorations never enter the race physics.
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const TAU=Math.PI*2,clamp=T.MathUtils.clamp;
 const rng=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -40,7 +41,7 @@ function safePath(track,near,ground,reserved,station,side,waterY=null,water=fals
 export function planCircuitActivity(track,spec,{near,ground,mobile=false,reserved=[],waterY=null}={}){
  if(!track||!ground||track.stuntGap)return [];
  near??=((x,z)=>nearestRoute(track,x,z));
- const n=track.n,desired=mobile?11:16,spacing=n/desired,base=Number(spec.seed)||325,rand=rng(base^0xbb301);
+ const n=track.n,desired=mobile?12:18,spacing=n/desired,base=Number(spec.seed)||325,rand=rng(base^0xbb301);
  const out=[],occupied=reserved.slice(),theme=spec.biome||'vineyard';
  // Include the opening straight explicitly, plus equivalent spacing throughout
  // the longer nested loops. Alternate sides; use only a safe side.
@@ -50,7 +51,7 @@ export function planCircuitActivity(track,spec,{near,ground,mobile=false,reserve
   let path=boat?(safePath(track,near,ground,occupied,station,side,waterY,true,k)||safePath(track,near,ground,occupied,station,-side,waterY,true,k)):null;
   if(!path)path=safePath(track,near,ground,occupied,station,side,waterY,false,k)||safePath(track,near,ground,occupied,station,-side,waterY,false,k);
   if(!path)continue;
-  path.theme=theme;path.phase=rand()*TAU;path.speed=.038+rand()*.021;path.color=[0xdf5937,0x54b343,0xe4b84d,0x4285c5,0xca7cda][k%5];
+  path.theme=theme;path.phase=rand()*TAU;path.speed=.038+rand()*.021;path.color=[0xf25d45,0x6dd34d,0xffbf32,0x318ff2,0xe26ddf,0x26c9ce,0xff8c31][k%7];
   out.push(path);
   // The whole moving lane is reserved, not just the starting position.
   for(let i=0;i<path.points.length;i+=3){const a=path.points[i];occupied.push({x:a.x,z:a.z,r:3.1,kind:'activity'});}
@@ -58,43 +59,121 @@ export function planCircuitActivity(track,spec,{near,ground,mobile=false,reserve
  }
  return out;
 }
+// Compact viewing stations are closer to the road than a scenic service lane,
+// but their complete footprint remains outside both kerbs and servicing tracks.
+// They are distributed independently of landmark districts, then reserved for
+// the subsequent static scenery/foliage pass.
+export function planActivityHubs(track,spec,{near,ground,mobile=false,reserved=[],waterY=null}={}){
+ if(!track||!ground||track.stuntGap)return [];
+ near??=((x,z)=>nearestRoute(track,x,z));const half=track.width*.5,step=track.length/track.n,n=track.n,occupied=reserved.slice(),out=[],count=mobile?12:18;
+ for(let k=0;k<count;k++){
+  const station=Math.round((130+k*n/count)%n);
+  let found=null;
+  for(const side of (k%2?[1,-1]:[-1,1]))for(const shift of [0,-6,6,-12,12,-18,18]){
+   if(found)break;const q=(station+Math.round(shift/step)+n)%n,p=track.samples[q];
+   for(const extra of [3.6,5.4,7.1,9.0]){
+    const x=p.x+p.nx*(half+extra)*side,z=p.z+p.nz*(half+extra)*side,y=ground(x,z),radius=2.35;
+    if(!Number.isFinite(y)||Math.abs(y-p.y)>2.9||near(x,z).d<half+radius+.85||!footprintClear(occupied,x,z,radius)||ground.blocked?.(x,z,radius))continue;
+    if(Number.isFinite(waterY)&&y<waterY+.30)continue;
+    let lo=y,hi=y,valid=true;
+    for(let i=0;i<8;i++){const a=i*TAU/8,xx=x+Math.cos(a)*radius,zz=z+Math.sin(a)*radius,gy=ground(xx,zz);
+     if(!Number.isFinite(gy)||near(xx,zz).d<half+.52||Number.isFinite(waterY)&&gy<waterY+.18){valid=false;break;}
+     lo=Math.min(lo,gy);hi=Math.max(hi,gy);
+    }
+    if(!valid||hi-lo>1.15)continue;
+    found={x,y:hi,baseY:lo,z,r:radius,station:q,yaw:Math.atan2(p.x-x,p.z-z),phase:k*.89,theme:spec.biome,style:k%3};
+    break;
+   }
+  }
+  if(found){out.push(found);occupied.push({...found,kind:'activity-hub'});}
+ }
+ return out;
+}
+function coloredGeometry(parts){
+ const geoms=[];
+ for(const [src,pos,scale,col] of parts){
+  const g=src.index?src.toNonIndexed():src.clone();g.scale(...scale);g.translate(...pos);
+  const c=new T.Color(col),p=g.attributes.position,colors=new Float32Array(p.count*3);
+  for(let i=0;i<p.count;i++)colors.set([c.r,c.g,c.b],i*3);
+  g.setAttribute('color',new T.BufferAttribute(colors,3));geoms.push(g);
+ }
+ return mergeGeometries(geoms,false);
+}
+function fanLowerGeometry(){
+ const parts=[];
+ for(const s of [-1,1]){
+  parts.push([new T.CapsuleGeometry(.085,.28,2,6),[s*.105,.35,0],[1,1,1],0x35455d]);
+  parts.push([new T.BoxGeometry(.19,.12,.26),[s*.105,.09,.04],[1,1,1],0x263039]);
+ }
+ parts.push([new T.SphereGeometry(.158,8,6),[0,1.37,0],[1,1.1,1],0xd4a27c]);
+ parts.push([new T.SphereGeometry(.162,8,5,0,TAU,0,Math.PI*.57),[0,1.42,0],[1,1,1],0x553c29]);
+ return coloredGeometry(parts);
+}
+function pennantGeometry(){const s=new T.Shape();s.moveTo(-.5,.5);s.lineTo(.5,.5);s.lineTo(0,-.55);s.closePath();const g=new T.ExtrudeGeometry(s,{depth:.025,bevelEnabled:false});return g;}
+function balloonGeometry(){
+ const g=new T.SphereGeometry(.5,18,12),p=g.attributes.position,ca=new Float32Array(p.count*3);
+ for(let i=0;i<p.count;i++){const a=(Math.atan2(p.getZ(i),p.getX(i))+TAU)%TAU,j=Math.floor(a/TAU*12),c=new T.Color(j%2?0xfff4cf:0xffffff);const scale=j%2?.72:1;ca.set([c.r*scale,c.g*scale,c.b*scale],i*3);}
+ g.setAttribute('color',new T.BufferAttribute(ca,3));g.scale(3.45,4.3,3.45);g.translate(0,2.6,0);
+ const parts=[[new T.BoxGeometry(1.10,.83,1.0),[0,-.04,0],[1,1,1],0xc38b48]];
+ for(const x of [-.43,.43])for(const z of [-.38,.38])parts.push([new T.CylinderGeometry(.024,.024,1.32,5),[x,.76,z],[1,1,1],0x6e5945]);
+ const base=coloredGeometry(parts);return mergeGeometries([g.toNonIndexed(),base],false);
+}
 const material=(color,o={})=>new T.MeshStandardMaterial({color,roughness:.75,...o});
-function createBatcher(root){
+function createBatcher(root,textures={}){
+ const tex=(...keys)=>{for(const k of keys)if(textures[k]?.isTexture)return textures[k];return null;};
  const shapes={
   box:new T.BoxGeometry(1,1,1),round:new RoundedBoxGeometry(1,1,1,1,.095),cyl:new T.CylinderGeometry(.5,.5,1,10),
   ball:new T.SphereGeometry(.5,10,6),capsule:new T.CapsuleGeometry(.5,1,2,8),
-  torus:new T.TorusGeometry(.4,.1,6,20),cone:new T.ConeGeometry(.5,1,8)
+  torus:new T.TorusGeometry(.4,.1,6,20),cone:new T.ConeGeometry(.5,1,8),fanLower:fanLowerGeometry(),balloon:balloonGeometry(),pennant:pennantGeometry()
  },mats={
   paint:material(0xffffff,{roughness:.42,metalness:.08}),rubber:material(0x23272b,{roughness:.95}),
-  metal:material(0x7a8b95,{metalness:.48,roughness:.52}),glass:material(0x3a6579,{roughness:.19,metalness:.25}),
+  metal:material(0xb8c6cc,{metalness:.48,roughness:.52,map:tex('metal')}),glass:material(0x3a6579,{roughness:.19,metalness:.25}),
   cloth:material(0xffffff,{roughness:.9}),face:material(0xb98765,{roughness:.8}),
-  ground:material(0xffffff,{roughness:.96}),stone:material(0x8a8c82,{roughness:.93}),
+  ground:material(0xffffff,{roughness:.96,map:tex('gravel','sand','rock')}),stone:material(0xa5a79d,{roughness:.93,map:tex('stone','rock')}),
+  wood:material(0xffffff,{roughness:.86,map:tex('wood')}),fanBase:material(0xffffff,{roughness:.87,vertexColors:true}),balloonMat:material(0xffffff,{roughness:.48,vertexColors:true}),
   ember:material(0xffffff,{emissive:0xffbe64,emissiveIntensity:.62,roughness:.4}),
   lamp:new T.MeshBasicMaterial({color:0xffe9c3,toneMapped:false}),
   redLamp:new T.MeshBasicMaterial({color:0xff5555,toneMapped:false}),
   neon:new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}),
   water:material(0x3eacb5,{roughness:.17,metalness:.16,emissive:0x12504c,emissiveIntensity:.20})
  };
- const batches=new Map(),d=new T.Object3D(),parent=new T.Matrix4(),q=new T.Quaternion(),axis=v(0,1,0),c=new T.Color();
+ const batches=new Map(),d=new T.Object3D(),parent=new T.Matrix4(),q=new T.Quaternion(),axis=v(0,1,0),c=new T.Color(),posV=v(),unitV=v(1,1,1);
  function add(shape,mat,position,scale,color=0xffffff,rotation=[0,0,0],actor=null,motion=null){
   const key=shape+'|'+mat+'|'+(actor?'moving':'fixed');let b=batches.get(key);if(!b){b={shape,mat,records:[],dynamic:!!actor};batches.set(key,b);}
   b.records.push({position,scale,color,rotation,actor,motion});
  }
  function matrix(p,pose,t){
-  const rotation=p.rotation.slice(),position=p.position.slice();
+  const rotation=p.motion?p.rotation.slice():p.rotation,position=p.motion?p.position.slice():p.position;
   if(p.motion)p.motion(t,position,rotation,pose);
   d.position.set(...position);d.rotation.set(rotation[0],rotation[1],rotation[2],'YXZ');d.scale.set(...p.scale);d.updateMatrix();
-  if(p.actor){q.setFromAxisAngle(axis,pose.yaw);parent.compose(v(pose.x,pose.y,pose.z),q,v(1,1,1));d.matrix.premultiply(parent);}
+  if(p.actor){q.setFromAxisAngle(axis,pose.yaw);parent.compose(posV.set(pose.x,pose.y,pose.z),q,unitV);d.matrix.premultiply(parent);}
   return d.matrix;
  }
  const groups=[];
  function finish(){
+  // Static pieces are baked by material, not split by shape. Preserve their
+  // per-object hues using vertex colors. The dynamic actors still use lean
+  // compact instance batches, with no per-frame geometry allocation.
+  const fixed=new Map();
   for(const [key,b] of batches){
-   const inst=new T.InstancedMesh(shapes[b.shape],mats[b.mat],b.records.length);inst.name='Roadside activity '+key;inst.receiveShadow=true;inst.castShadow=false;
-   if(b.dynamic){inst.instanceMatrix.setUsage(T.DynamicDrawUsage);inst.frustumCulled=false;}else{
-    b.records.forEach((p,i)=>{inst.setMatrixAt(i,matrix(p,null,0));inst.setColorAt(i,c.setHex(p.color));});inst.computeBoundingSphere();
+   if(!b.dynamic){
+    if(!fixed.has(b.mat))fixed.set(b.mat,[]);
+    for(const p of b.records){
+     const src=shapes[b.shape],g=src.index?src.toNonIndexed():src.clone();g.applyMatrix4(matrix(p,null,0));
+     const col=g.getAttribute('color'),n=g.attributes.position.count,colors=new Float32Array(n*3);c.setHex(p.color);
+     for(let i=0;i<n;i++){colors[i*3]=c.r*(col?col.getX(i):1);colors[i*3+1]=c.g*(col?col.getY(i):1);colors[i*3+2]=c.b*(col?col.getZ(i):1);}
+     g.setAttribute('color',new T.BufferAttribute(colors,3));fixed.get(b.mat).push(g);
+    }
+    continue;
    }
-   b.mesh=inst;root.add(inst);groups.push(b);
+   const inst=new T.InstancedMesh(shapes[b.shape],mats[b.mat],b.records.length);inst.name='Roadside activity '+key;inst.receiveShadow=true;inst.castShadow=false;
+   inst.instanceMatrix.setUsage(T.DynamicDrawUsage);inst.frustumCulled=false;b.mesh=inst;root.add(inst);groups.push(b);
+  }
+  for(const [key,list] of fixed){
+   if(!list.length)continue;const m=mats[key].clone();m.vertexColors=true;
+   const g=mergeGeometries(list,false);if(!g)throw new Error('Cannot merge roadside geometry '+key);
+   const mesh=new T.Mesh(g,m);mesh.name='Roadside activity baked '+key;mesh.receiveShadow=true;mesh.castShadow=false;root.add(mesh);
+   groups.push({dynamic:false,records:list});
   }
  }
  return {add,finish,update(t,poses){
@@ -119,20 +198,23 @@ function pathStrip(batch,path,color,width=1.45,rail=false){
   // Very thin surface detail; follows sampled terrain grades and doesn't float.
   const pos=[(a.x+b.x)*.5,(a.y+b.y)*.5+.06,(a.z+b.z)*.5];
   batch.add('box','ground',pos,[width,.075,len+.07],color,[-Math.atan2(dy,len),yaw,0]);
+  if(!rail&&width>=1.7&&i%2===0){for(const side of [-1,1])batch.add('box','paint',[pos[0]+Math.cos(yaw)*side*(width*.46),pos[1]+.055,pos[2]-Math.sin(yaw)*side*(width*.46)],[.045,.012,len*.53],0xf2ddad,[-Math.atan2(dy,len),yaw,0]);}
   if(rail){
    for(const side of [-1,1])batch.add('box','metal',[pos[0]+Math.cos(yaw)*side*.46,pos[1]+.13,pos[2]-Math.sin(yaw)*side*.46],[.08,.12,len+.06],0xb8bdc1,[-Math.atan2(dy,len),yaw,0]);
-   batch.add('box','ground',[pos[0],pos[1]+.05,pos[2]],[1.27,.10,.19],0x68564a,[0,yaw,0]);
+   batch.add('box','wood',[pos[0],pos[1]+.05,pos[2]],[1.27,.10,.19],0x997450,[0,yaw,0]);
   }
  }
 }
 function actorParts(batch,actor,kind,color){
  const add=(s,m,p,sc,c=0xffffff,r=[0,0,0],motion)=>batch.add(s==='box'&&(m==='paint'||m==='glass')?'round':s,m,p,sc,c,r,actor,motion);
- const wheel=(x,z,r=.35,w=.22)=>{const spin=(t,p,e,pose)=>{e[0]=t*8*clamp(pose.speed/2,.1,2);};add('cyl','rubber',[x,r,z],[2*r,w,2*r],0xffffff,[0,0,Math.PI/2],spin);add('cyl','metal',[x+Math.sign(x)*(w*.52),r,z],[r*1.15,.07,r*1.15],0xffffff,[0,0,Math.PI/2]);};
+ const wheel=(x,z,r=.35,w=.22)=>{const spin=(t,p,e,pose)=>{e[0]=t*8*clamp(pose.speed/2,.1,2);};add('cyl','rubber',[x,r,z],[2*r,w,2*r],0xffffff,[0,0,Math.PI/2],spin);add('cyl','metal',[x+Math.sign(x)*(w*.52),r,z],[r*1.15,.07,r*1.15],0xffffff,[0,0,Math.PI/2]);add('cyl','metal',[x+Math.sign(x)*(w*.60),r,z],[r*.47,.05,r*.47],0xf0c95a,[0,0,Math.PI/2]);};
  if(kind==='tractor'){
   // Wide rear tires, narrower steering wheels, compact cabin/hood/exhaust.
   add('box','paint',[0,.67,.23],[1.10,.56,1.75],color);
   add('box','paint',[0,.97,.66],[.81,.41,.78],color);
   add('box','metal',[0,.89,1.08],[.83,.32,.08],0x343d3f);
+  for(let i=-2;i<=2;i++)add('box','rubber',[i*.13,.89,1.13],[.075,.25,.045],0xffffff);
+  for(const side of [-1,1]){add('box','paint',[side*.58,.95,-.5],[.24,.12,.70],color);add('box','metal',[side*.47,1.27,-.54],[.035,.66,.04],0xffffff);add('box','paint',[side*.57,.74,.52],[.04,.09,.65],0xffdf78);}
   add('box','glass',[0,1.32,-.54],[.92,.63,.71],0xffffff);
   add('box','paint',[0,1.69,-.54],[1.08,.14,.91],0xe8e2c3);
   add('cyl','metal',[-.37,1.26,.70],[.115,.56,.115],0x30383a);
@@ -144,6 +226,8 @@ function actorParts(batch,actor,kind,color){
   add('box','paint',[0,.68,-.11],[1.32,.13,2.52],color);
   add('box','glass',[0,.87,-.33],[1.10,.42,1.22]);
   add('box','paint',[0,1.11,-.33],[1.15,.12,1.08],color);
+  add('box','metal',[0,.35,1.35],[1.25,.14,.12]);add('box','metal',[0,.35,-1.34],[1.25,.13,.12]);
+  for(const s of [-1,1]){add('box','metal',[s*.68,.69,.40],[.23,.12,.22]);add('box','paint',[s*.70,.55,-.25],[.04,.12,1.95],0xebdeb4);add('box','metal',[s*.56,.84,-.29],[.045,.36,.04]);}
   for(const s of [-1,1]){wheel(s*.65,.87,.26,.16);wheel(s*.65,-.87,.26,.16);add('box','lamp',[s*.48,.53,1.35],[.33,.13,.05]);add('box','redLamp',[s*.48,.53,-1.35],[.33,.13,.06]);}
  }else if(kind==='forklift'){
   add('box','paint',[0,.49,-.29],[1.10,.69,1.31],0xe5a832);
@@ -152,12 +236,15 @@ function actorParts(batch,actor,kind,color){
   for(const s of [-1,1]){wheel(s*.55,.55,.27,.20);wheel(s*.50,-.70,.25,.18);add('box','metal',[s*.38,.96,.57],[.10,1.72,.12]);}
   const lift=(t,p)=>p[1]+=.22+.19*Math.sin(t*1.55+actor.phase);
   for(const s of [-1,1])add('box','metal',[s*.26,.20,1.12],[.12,.10,1.08],0xffffff,[0,0,0],lift);
-  add('box','ground',[0,.41,1.04],[.72,.31,.72],0xa87e4f,[0,0,0],lift);
+  add('box','wood',[0,.41,1.04],[.72,.31,.72],0xb99766,[0,0,0],lift);
+  for(const side of [-1,1])for(let i=-1;i<=1;i++)add('box','paint',[side*.56,.65,.15+i*.18],[.035,.12,.14],i%2?0x2a343b:0xffd95a,[0,0,0]);
   add('ball','ember',[0,1.67,-.31],[.18,.19,.18],0xffac24);
  }else if(kind==='cart'){
   // Industrial ore wagon runs on the explicitly reserved miniature rail bed.
   add('box','metal',[0,.30,0],[.88,.22,1.80]);
-  add('box','paint',[0,.63,0],[1.03,.49,1.42],0xb58a45);
+  add('box','paint',[0,.63,0],[1.03,.49,1.42],color);
+  for(const side of [-1,1])for(let i=-1;i<=1;i++)add('box','metal',[side*.53,.63,i*.49],[.055,.47,.075],0xffffff);
+  add('box','paint',[0,.90,0],[1.09,.095,1.48],0xd8aa66);
   for(const s of [-1,1]){wheel(s*.46,.60,.21,.14);wheel(s*.46,-.60,.21,.14);}
   for(let i=0;i<4;i++)add('ball','stone',[(i%2-.5)*.42,.90,((i/2|0)-.5)*.55],[.44,.36,.45],0xffffff);
  }else if(kind==='boat'){
@@ -167,6 +254,7 @@ function actorParts(batch,actor,kind,color){
   add('box','paint',[0,.87,.17],[.93,.15,.71],0xf9ecdd);
   add('box','metal',[0,.20,-1.28],[.42,.48,.31]);
   add('box','paint',[0,.40,.87],[.55,.32,.68],color);
+  for(const side of [-1,1]){add('box','paint',[side*.59,.34,0],[.045,.13,2.24],color);add('box','metal',[side*.45,.88,.06],[.06,.044,1.10]);}
  }else if(kind==='hiker'){
   // Segmented walker, swinging boots and arms rather than a sliding statue.
   add('capsule','cloth',[0,.99,0],[.39,.41,.33],color);
@@ -182,7 +270,7 @@ function actorParts(batch,actor,kind,color){
  }else if(kind==='bird'){
   add('ball','cloth',[0,0,0],[.17,.18,.37],0xf7f3df);
   for(const side of [-1,1])add('box','cloth',[side*.26,0,-.04],[.48,.035,.27],0xf4f1df,[0,0,0],(t,p,e)=>{e[2]=side*Math.sin(t*7+actor.phase)*.62;});
-  add('ball','cloth',[0,.04,.16],[.13,.14,.14],0xf0e7d3);add('cone','paint',[0,.01,.24],[.08,.12,.08],0xeeb73b,[Math.PI/2,0,0]);
+  add('ball','cloth',[0,.04,.16],[.13,.14,.14],0xf0e7d3);add('ball','cloth',[0,.01,.24],[.08,.09,.13],0xeeb73b);
  }else if(kind==='koi'){
   add('ball','paint',[0,.02,0],[.34,.18,.78],color);
   add('ball','paint',[0,.03,-.23],[.26,.15,.45],0xfff2d9);
@@ -194,6 +282,69 @@ function flag(batch,path,k,flagColor){
  batch.add('cyl','metal',[p.x,p.y+1.30,p.z],[.075,2.60,.075],0xffffff);
  batch.add('box','cloth',[.37,2.32,0],[.72,.43,.045],flagColor,[0,.0,0],actor,(t,p,r)=>{r[1]=.32*Math.sin(t*4+actor.phase);r[2]=.06*Math.sin(t*5+actor.phase);});
  return actor;
+}
+const HUB_COLORS={
+ alpine:[0xe84848,0xf7d26a,0x42a8da],neon:[0x43d4ec,0xf564ce,0xb38af8],vineyard:[0xffbe31,0xef5e42,0x49bd98],rainforest:[0xf98639,0x34ccc5,0xe7d956],canyon:[0xec6334,0xf9c85a,0x50a8df],docks:[0xe86649,0xffce39,0x268bce],zen:[0xf49ebd,0xe76984,0xe3cf82],autumn:[0xe98833,0xe14f45,0xf9cf56],island:[0x25c7d3,0xf8775f,0xf9dd60]
+};
+function buildHub(batch,site,k,mobile,actors){
+ const colors=HUB_COLORS[site.theme]||HUB_COLORS.vineyard,main=colors[k%3],accent=colors[(k+1)%3],yaw=site.yaw,cs=Math.cos(yaw),sn=Math.sin(yaw);
+ const local=(x,y,z)=>[site.x+x*cs+z*sn,site.y+y,site.z-x*sn+z*cs];
+ const fixed=(shape,mat,p,sc,col=0xffffff,r=[0,0,0])=>batch.add(shape,mat,local(...p),sc,col,[r[0],yaw+r[1],r[2]]);
+ const H=Math.max(.16,site.y-site.baseY+.17);
+ fixed('box','stone',[0,-H*.5+.03,0],[3.30,H,2.50],0xc9c0aa);
+ fixed('box','wood',[0,.09,0],[3.32,.17,2.51],0xd0a573);
+ // Kiosk variants make an opening, actual roof, side frames, counter and trim,
+ // rather than a single featureless rectangle under a colored lid.
+ if(site.style===0||site.style===1){
+  fixed('box','wood',[0,.72,-.62],[2.72,1.17,1.02],0xf0d9ad);
+  fixed('box','paint',[0,.65,-.08],[2.75,.76,.22],main);
+  fixed('box','wood',[0,1.09,.06],[2.84,.13,.47],0xf4d5a1);
+  for(const x of [-1.29,1.29]){
+   fixed('box','paint',[x,1.56,-.57],[.12,1.04,.12],accent);
+   fixed('box','paint',[x,1.56,.14],[.12,1.04,.12],main);
+  }
+  if(site.style===0){
+   for(let i=0;i<6;i++){const x=(i-2.5)*.47;fixed('box','cloth',[x,2.12,-.23],[.48,.10,1.70],i%2?0xffedc8:main,[-.12,0,0]);}
+   fixed('box','paint',[0,1.95,.66],[2.95,.17,.11],accent);
+  }else{
+   fixed('cone','cloth',[0,2.30,-.24],[3.20,.72,2.60],main);
+   fixed('box','paint',[0,2.03,.68],[2.60,.14,.12],accent);
+  }
+  for(let i=0;i<3;i++){fixed('box','paint',[(i-1)*.46,1.29,-.08],[.30,.27,.12],colors[i]);}
+ }else{
+  // Open viewing deck, benches and striped route noticeboard.
+  for(const x of [-1.15,1.15])fixed('box','wood',[x,.44,-.50],[.65,.63,.42],main);
+  fixed('box','wood',[0,.69,-.48],[2.70,.18,.55],0xd5b36f);
+  fixed('box','paint',[0,1.46,-.94],[2.58,.63,.13],accent);
+  for(let i=-1;i<=1;i++){fixed('box','paint',[i*.58,1.46,-.855],[.32,.12,.045],0xfff4d6,[0,0,.25]);}
+ }
+ // Front-facing visual pennants, their own batched animation, and a side sign.
+ const signX=1.49;fixed('cyl','metal',[signX,.88,.38],[.055,1.62,.055]);
+ fixed('box','paint',[signX,1.51,.40],[.56,.39,.09],accent);
+ fixed('box','paint',[signX,1.55,.46],[.28,.065,.035],0xfff2d0,[0,0,.39]);
+ fixed('box','paint',[signX,1.44,.46],[.28,.065,.035],0xfff2d0,[0,0,-.39]);
+ // Poles and a high string of flags remain completely inside the stand footprint.
+ for(const side of [-1,1])fixed('cyl','metal',[side*1.43,1.50,.65],[.055,2.85,.055]);
+ fixed('box','metal',[0,2.76,.65],[2.86,.035,.04]);
+ const pennants={path:{center:site},static:true,phase:site.phase,pose:{x:site.x,y:site.y,z:site.z,yaw}};
+ for(let j=0;j<5;j++)batch.add('pennant','cloth',[(j-2)*.53,2.55,.65],[.35,.34,.8],colors[j%3],[0,0,0],pennants,(t,p,r)=>{r[1]=Math.sin(t*4.3+site.phase+j*.73)*.43;r[2]=Math.sin(t*3.+j)*.16;});
+ actors.push(pennants);
+ // Friendly fans on the spectator platform in bright outfits. Legs/faces
+ // share one baked vertex-colored model, shirts/cheering arms stay animated.
+ const spectators=mobile?2:site.style===2?3:2;
+ for(let j=0;j<spectators;j++){
+  const x=(j-(spectators-1)*.5)*.91,z=site.style===2?.63:.97,pos=local(x,.19,z),fan={path:{center:site},static:true,phase:site.phase+j*1.47,pose:{x:pos[0],y:pos[1],z:pos[2],yaw}};
+  batch.add('fanLower','fanBase',pos,[1,1,1],0xffffff,[0,yaw,0]);
+  batch.add('box','cloth',[0,.94,0],[.37,.48,.27],colors[(k+j)%3],[0,0,0],fan);
+  for(const side of [-1,1])batch.add('box','cloth',[side*.23,1.11,0],[.12,.25,.12],colors[(k+j)%3],[0,0,side*.19],fan,(t,p,r)=>{const a=.85+.59*Math.sin(t*4.0+fan.phase+side);p[0]=side*.22+side*Math.sin(a)*.15;p[1]=1.15+Math.cos(a)*.12;r[2]=-side*a;});
+  actors.push(fan);
+ }
+ return spectators;
+}
+function addBalloon(batch,site,actors,k,color){
+ const a={path:{center:site},phase:site.phase+k*.74,balloon:true,base:site};
+ batch.add('balloon','balloonMat',[0,0,0],[1,1,1],color,[0,0,0],a);
+ actors.push(a);
 }
 function pointParticles(root,n,theme){
  const positions=new Float32Array(n*3),g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage));g.setDrawRange(0,0);
@@ -215,9 +366,9 @@ function creek(batch,path,root,uniform){
  m.onBeforeCompile=s=>{s.uniforms.dmFlow=uniform;s.vertexShader='varying vec2 dmStreamUV;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n dmStreamUV=uv;');s.fragmentShader='varying vec2 dmStreamUV; uniform float dmFlow;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n float f=smoothstep(.70,.99,.5+.5*sin(dmStreamUV.y*77.-dmFlow*5.+sin(dmStreamUV.x*13.+dmStreamUV.y*8.)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.95,.94),f*.70);');};m.customProgramCacheKey=()=> 'dm31-roadside-flow';
  const o=new T.Mesh(g,m);o.name='Animated stone-lined roadside creek';o.receiveShadow=true;root.add(o);return o;
 }
-export function createCircuitActivity(group,track,spec,{near,ground,mobile=false,reserved=[],waterY=null}={}){
+export function createCircuitActivity(group,track,spec,{near,ground,mobile=false,reserved=[],waterY=null,landTextures={}}={}){
  const root=new T.Group();root.name='Purposeful moving roadside activity';group.add(root);
- const paths=planCircuitActivity(track,spec,{near,ground,mobile,reserved,waterY}),batch=createBatcher(root),theme=spec.biome||'vineyard',flow={value:0},actors=[],reservations=[];
+ const paths=planCircuitActivity(track,spec,{near,ground,mobile,reserved,waterY}),batch=createBatcher(root,landTextures),theme=spec.biome||'vineyard',flow={value:0},actors=[],reservations=[];
  let creekCount=0,waterwheels=0,flags=0,boats=0,trains=0,signs=0,birds=0;
  for(const [k,path] of paths.entries()){
   for(let i=0;i<path.points.length;i+=3){const p=path.points[i];reservations.push({x:p.x,z:p.z,r:3.1,kind:'activity'});}
@@ -228,8 +379,8 @@ export function createCircuitActivity(group,track,spec,{near,ground,mobile=false
    if(kind==='wheel'){
     const p=path.points[6],actor={path,phase:path.phase,static:true,pose:{x:p.x,y:p.y,z:p.z,yaw:Math.atan2(path.tx,path.tz)}};
     const spin=(t,pos,r)=>{r[2]+=t*1.1;const x=pos[0],y=pos[1]-1.2,a=t*1.1;pos[0]=x*Math.cos(a)-y*Math.sin(a);pos[1]=1.2+x*Math.sin(a)+y*Math.cos(a);};
-    for(let j=0;j<8;j++){const a=j*TAU/8;batch.add('box','ground',[Math.cos(a)*.94,1.2+Math.sin(a)*.94,0],[.10,.72,.30],0x795a40,[0,0,a-Math.PI/2],actor,spin);}
-    batch.add('torus','ground',[0,1.2,0],[2.54,2.54,2.0],0x8b6b4d,[0,0,0],actor,(t,p,r)=>r[2]=t*1.1);
+    for(let j=0;j<8;j++){const a=j*TAU/8;batch.add('box','wood',[Math.cos(a)*.94,1.2+Math.sin(a)*.94,0],[.10,.72,.30],0x795a40,[0,0,a-Math.PI/2],actor,spin);}
+    batch.add('torus','wood',[0,1.2,0],[2.54,2.54,2.0],0x8b6b4d,[0,0,0],actor,(t,p,r)=>r[2]=t*1.1);
     batch.add('cyl','metal',[p.x,p.y+1.15,p.z],[.23,1.2,.23],0xffffff,[Math.PI/2,0,0]);actors.push(actor);waterwheels++;
    }
   }else if(kind==='koi'){
@@ -237,7 +388,10 @@ export function createCircuitActivity(group,track,spec,{near,ground,mobile=false
    const actor2={path,phase:path.phase+2.8,pool:p,fish:true};actorParts(batch,actor2,'koi',0xe6d4a1);actors.push(actor2);
   }else{
    const rail=kind==='cart';if(!path.water){pathStrip(batch,path,theme==='neon'||theme==='docks'?0x4b5960:theme==='alpine'?0xabb6b8:theme==='canyon'?0xa9784a:0xb8a280,rail?1.38:kind==='hiker'?1.1:1.75,rail);}
-   const actor={path,phase:path.phase,kind};actorParts(batch,actor,kind,path.color);actors.push(actor);if(kind==='boat')boats++;if(kind==='cart')trains++;
+   const actor={path,phase:path.phase,kind};actorParts(batch,actor,kind,path.color);actors.push(actor);if(kind==='boat')boats++;if(kind==='cart'){
+    trains++;const p=path.points[0],yaw=Math.atan2(path.tx,path.tz),sx=Math.cos(yaw),sz=-Math.sin(yaw),px=p.x+sx*1.15,pz=p.z+sz*1.15,py=ground(px,pz);
+    if(Number.isFinite(py)){batch.add('cyl','metal',[px,py+.77,pz],[.06,1.54,.06]);for(const sign of [-1,1])batch.add('box','paint',[px,py+1.53,pz],[.75,.13,.075],0xf7e4ae,[0,yaw,sign*.77]);batch.add('ball','redLamp',[px,py+1.19,pz],[.15,.15,.15]);}
+   }
    if(kind==='hiker'&&!mobile&&k%2===0){const other={path,phase:path.phase+1.6,kind,walkCompanion:true};actorParts(batch,other,kind,0xf8ad42);actors.push(other);}
   }
   if(theme==='island'&&k%3===0){
@@ -257,14 +411,21 @@ export function createCircuitActivity(group,track,spec,{near,ground,mobile=false
    if(k%3===0&&!mobile){actors.push(flag(batch,path,path.points.length-2,0xffffff));flags++;}
   }
  }
+ const hubs=planActivityHubs(track,spec,{near,ground,mobile,reserved:[...reserved,...reservations],waterY});
+ let spectators=0,balloons=0;
+ for(let i=0;i<hubs.length;i++){
+  const h=hubs[i];reservations.push({...h,kind:'activity-hub'});spectators+=buildHub(batch,h,i,mobile,actors);
+  if(['vineyard','autumn','island','alpine'].includes(theme)&&i%(mobile?12:8)===0){addBalloon(batch,h,actors,i,(HUB_COLORS[theme]||HUB_COLORS.vineyard)[i%3]);balloons++;}
+ }
  batch.finish();const particles=pointParticles(root,mobile?88:160,theme),poses=new Map();let weather=spec.weather||'sun',visible=0,movingParts=0,particleCount=0,last=-Infinity;
  function update(t,camera){
   flow.value=t;if(t-last<1/30&&t>=last)return;last=t;poses.clear();const cameraPos=camera?.position,fx=[];visible=0;
   for(const a of actors){
    const center=a.path.center;if(cameraPos&&Math.hypot(cameraPos.x-center.x,cameraPos.z-center.z)>(mobile?115:168))continue;
-   let pose=a.static?a.pose:pathPose(a.path,t+(a.walkCompanion?1.8:0));
+   let pose=a.static?a.pose:a.balloon?null:pathPose(a.path,t+(a.walkCompanion?1.8:0));
    if(!a.static&&['tractor','forklift','cart'].includes(a.kind))pose.yaw=Math.atan2(a.path.tx,a.path.tz);
    if(a.flight){if(weather==='snow'||weather==='night')continue;const p=a.path.points[6],f=t*.45+a.phase;pose={x:p.x+Math.cos(f)*2.0,y:p.y+4.2+.44*Math.sin(f*2),z:p.z+Math.sin(f)*2.0,yaw:-f,speed:.9};}
+   if(a.balloon){if(weather==='snow'||weather==='rain')continue;const f=t*.08+a.phase;pose={x:a.base.x+Math.sin(f)*2.2,y:a.base.y+10.3+Math.cos(f*.73)*1.35,z:a.base.z+Math.cos(f)*2.2,yaw:f,speed:.2};}
    if(a.fish){const f=t*.58+a.phase;pose={x:a.pool.x+Math.cos(f)*.91,y:a.pool.y+.49,z:a.pool.z+Math.sin(f)*.91,yaw:-f, speed:.55};}
    poses.set(a,pose);visible++;
    if((a.kind==='tractor'||a.kind==='cart')&&weather==='sun'&&pose.speed>.4){
@@ -276,5 +437,5 @@ export function createCircuitActivity(group,track,spec,{near,ground,mobile=false
   }
   movingParts=batch.update(t,poses);particleCount=particles.set(fx);
  }
- update(0);return {root,paths,reservations,update,setWeather(w){weather=w;},get stats(){return {activityBays:paths.length,actors:actors.length,visibleActors:visible,movingParts,particles:particleCount,creeks:creekCount,waterwheels,flags,boats,trains,signs,birds,...batch.stats};}};
+ update(0);return {root,paths,hubs,reservations,update,setWeather(w){weather=w;},get stats(){return {activityBays:paths.length,actors:actors.length,visibleActors:visible,movingParts,particles:particleCount,creeks:creekCount,waterwheels,flags,boats,trains,signs,birds,hubs:hubs.length,spectators,balloons,...batch.stats};}};
 }

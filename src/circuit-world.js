@@ -7,6 +7,7 @@ import {buildBotanicalWorld} from './circuit-nature.js';
 import {planVegetationCorridor,createRoadsideVegetation} from './roadside-corridor.js';
 import {createCircuitLandmarks} from './circuit-landmarks-v31.js';
 import {createCircuitActivity} from './circuit-activity-v31.js';
+import {createScannedPropKit} from './scanned-props-v32.js';
 import {installDirtSurfaceShader} from './circuit-surfaces.js';
 const clamp=T.MathUtils.clamp,mix=T.MathUtils.lerp;
 const smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -16,13 +17,13 @@ const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const colors={
  alpine:{grass:0xdeeefa,rock:0x72879b,sand:0xc5d8e7,roadside:0xc5d8e7,trees:[0x527d76,0x41635c,0x78968d]},
  neon:{grass:0x41535d,rock:0x555d66,sand:0x637480,roadside:0x596b77,trees:[0x476969,0x3b6460]},
- vineyard:{grass:0x65943c,rock:0x8f865c,sand:0xa98a51,roadside:0x877342,trees:[0x79a43d,0x527d2b,0xa4b94e]},
- rainforest:{grass:0x368b56,rock:0x587375,sand:0x8e8e63,roadside:0x5c8350,trees:[0x419e53,0x2c8051,0x69ba45]},
+ vineyard:{grass:0x6cae34,rock:0x9c885a,sand:0xb18b50,roadside:0x917744,trees:[0x79a43d,0x527d2b,0xa4b94e]},
+ rainforest:{grass:0x269c50,rock:0x587375,sand:0x8e8e63,roadside:0x5c8350,trees:[0x419e53,0x2c8051,0x69ba45]},
  canyon:{grass:0xe1ab65,rock:0xaf6941,sand:0xe3ab65,roadside:0xc78c49,trees:[0x78884e,0x849959]},
  docks:{grass:0xa0a6a7,rock:0x747f82,sand:0xa2a29a,roadside:0x909da0,trees:[0x426b60]},
- zen:{grass:0x85bc67,rock:0x7c9890,sand:0xc5b598,roadside:0xa5a283,trees:[0xef87b0,0xffb7ce,0xde568e]},
- autumn:{grass:0xbd9a45,rock:0x776b57,sand:0xb79a63,roadside:0xa29258,trees:[0xf3a037,0xc64b28,0xe9c355,0x963b29,0xe26c2a]},
- island:{grass:0x80b747,rock:0xaaa08c,sand:0xe5cd98,roadside:0xe3cf9e,trees:[0x54954b,0x6eae4b,0x309050]}
+ zen:{grass:0x79c45f,rock:0x7c9890,sand:0xc5b598,roadside:0xa5a283,trees:[0xef87b0,0xffb7ce,0xde568e]},
+ autumn:{grass:0xcfa249,rock:0x776b57,sand:0xb79a63,roadside:0xa29258,trees:[0xf3a037,0xc64b28,0xe9c355,0x963b29,0xe26c2a]},
+ island:{grass:0x76c43e,rock:0xaaa08c,sand:0xe5cd98,roadside:0xe3cf9e,trees:[0x54954b,0x6eae4b,0x309050]}
 };
 const waterBiomes=new Set(['island','docks','rainforest','zen','autumn']);
 const material=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.79,...extra});
@@ -182,7 +183,7 @@ function terrainMesh(group,track,spec,near,hf,bounds,tex){
   }else if(b==='rainforest'){tint.copy(a).lerp(new T.Color(0x3f663b),wave*.55);forest=.60+.4*wave;stone=Math.max(stone,smooth(.68,.91,wave)*.35);}
   else if(b==='vineyard'){
    const fields=.5+.5*Math.sin(X*.094+Z*.037+Math.sin(Z*.13)*.47)*Math.cos(Z*.118-X*.021);
-   deep.setHex(0x426d2d).lerp(new T.Color(0x9bb54e),smooth(.30,.69,fields));
+   deep.setHex(0x437d24).lerp(new T.Color(0xaac447),smooth(.30,.69,fields));
    tint.copy(deep).lerp(new T.Color(0x8c683c),smooth(.75,.95,fields)*.62);
    sandMask=Math.max(sandMask,.52*smooth(.65,.88,fields));forest=fields;
   }else if(b==='alpine'){tint.copy(a).lerp(new T.Color(0xdbe7ed),wave*.45);stone=Math.max(stone,smooth(.23,1.45,slope)*.89);sandMask=Math.max(sandMask,.14*wave);}
@@ -406,8 +407,9 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
  const leaflet=leavesGeometries(),leafItems=[],palmItems=[],pineItems=[];
  const darkBark={roughness:.98,map:tex?.rock||null};
  const surfaceStone={map:tex?.rock||null,roughness:.94};
- const wood={roughness:.78,map:tex?.sand||null};
+ const wood={roughness:.78,map:tex?.wood||tex?.sand||null,normalMap:tex?.woodNormal||null,roughnessMap:tex?.woodArm||null,normalScale:new T.Vector2(.48,.48)};
  const paint={roughness:.72,map:tex?.plaster||null};
+ const masonry={roughness:.91,map:tex?.stone||tex?.rock||null};
  function tree(x,z,s,kind='deciduous'){
   const y=ground(x,z);if(y<-.2||!plantClear(x,z,s*.61))return;
   const shade=pick(palette.trees),angle=rng()*tau;treePoses.push({x,y,z,s:s*.83,yaw:angle,kind});
@@ -434,7 +436,7 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
   if(!clear(x,z,s*2.9)||ground(x,z)<.2||reservations.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+s*2.6))return;
   const y=ground(x,z),W=(3.8+rng()*.65)*s,D=(3.0+rng()*.65)*s,H=(2.4+rng()*.43)*s,facade=pick([0xeeb45e,0xde7250,0xf3e2a8,0x77bdab,0xe9c8b8,0x8ca9d4]);
   const cornerMin=Math.min(...[-1,1].flatMap(a=>[-1,1].map(b=>ground(x+a*W*.48,z+b*D*.48)))),foundation=y-cornerMin+.48*s;
-  put('box','stone',[x,cornerMin+foundation*.5,z],[W+.12,foundation,D+.12],0x938878,0,surfaceStone);
+  put('box','stone',[x,cornerMin+foundation*.5,z],[W+.12,foundation,D+.12],0x938878,0,masonry);
   // Half-timber frames and shutters read as architectural detail, not a
   // single untextured rectangle under a roof.
   for(const side of [-1,1])for(let k of [-1,1]){
@@ -466,8 +468,10 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
  // Prioritize designed districts and motion immediately beside actual route.
  const landmarks=createCircuitLandmarks(group,track,spec,{near,ground:groundFn,landTextures:tex,mobile:options.mobile,reserved:reservations});
  reservations.push(...landmarks.reservations);
- const activity=createCircuitActivity(group,track,spec,{near,ground:groundFn,mobile:options.mobile,reserved:reservations,waterY:options.waterY??null});
+ const activity=createCircuitActivity(group,track,spec,{near,ground:groundFn,mobile:options.mobile,reserved:reservations,waterY:options.waterY??null,landTextures:tex});
  reservations.push(...activity.reservations);
+ const scannedProps=createScannedPropKit(group,track,spec,{kit:options.scannedProps,near,ground:groundFn,reserved:reservations,mobile:options.mobile,waterY:options.waterY??null});
+ reservations.push(...scannedProps.reservations);
  // Bespoke landmarks and repeated fine-scale props, all batched.
  if(b==='alpine'){
   for(let i=0;i<13;i++){const [x,z]=pos(rng()*.85-.4,rng()*.7-.3);chalet(x,z,.82+rng()*.52,0x507a89,true);}
@@ -586,7 +590,7 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
  // Conifers: many individual boughs, frosted slope palette, not a single cone.
  const pine=new T.ConeGeometry(.64,1,8,2);addCrowns('Layered alpine boughs',pine,pineItems,material(0xffffff,{map:tex?.grass||null,roughness:.96}));
  if(b==='alpine')addCrowns('Snow on conifer boughs',pine,pineItems.filter((_,i)=>i%3===0).map(([p,s,a])=>[[p[0],p[1]+s[1]*.22,p[2]],[s[0]*.76,s[1]*.86,s[2]*.76],a,0xe4f0fa]),material(0xffffff,{roughness:.89,map:tex?.rock||null}));
- return {update(t,camera){sway.value=t;botanical?.update(t,camera);corridor.update(t,camera);activity.update(t,camera);landmarks.update(t,camera);},setWeather(w){activity.setWeather(w);},batchCount,treeCount:treePoses.length,groundCoverCount,botanical,corridor,landmarks,activity,vegetationPlan};
+ return {update(t,camera){sway.value=t;botanical?.update(t,camera);corridor.update(t,camera);activity.update(t,camera);landmarks.update(t,camera);},setWeather(w){activity.setWeather(w);},batchCount,treeCount:treePoses.length,groundCoverCount,botanical,corridor,landmarks,activity,scannedProps,vegetationPlan};
 }
 function createTreeContactShadows(group,track,near,ground,poses){
  if(!poses.length)return;const p=[],c=[],idx=[];
@@ -756,11 +760,11 @@ function addStuntMarkings(group,track,hf){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(ind);g.computeVertexNormals();
  const m=material(0xf3ca39,{roughness:.51,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});const mesh=new T.Mesh(g,m);mesh.name='Stunt ramp edge chevrons';mesh.receiveShadow=true;group.add(mesh);
 }
-export function createCircuitWorld(scene,track,spec,{scan={},landTextures={},roadProbe=null,foliage=null,treesHigh=null,treesFar=null,treesDistant=null,crags=null,mobile=false}={}){
+export function createCircuitWorld(scene,track,spec,{scan={},landTextures={},roadProbe=null,foliage=null,treesHigh=null,treesFar=null,treesDistant=null,crags=null,mobile=false,scannedProps=null}={}){
  const group=new T.Group();group.name=spec.name+' generated world';scene.add(group);
  const near=locator(track),groundNear=locator(track,{groundOnly:true}),bounds=routeBounds(track),hf=heightField(track,spec,groundNear,bounds);
  const terrain=terrainMesh(group,track,spec,groundNear,hf,bounds,landTextures),ground=terrainHeightSampler(terrain),road=createRoad(group,track,spec,scan,roadProbe,landTextures,ground,groundNear);
  addStuntMarkings(group,track,ground);
- const water=makeWater(group,spec,bounds,landTextures,track,ground),scenery=buildScenery(group,track,spec,near,ground,bounds,landTextures,foliage,{treesHigh,treesFar,treesDistant,crags,mobile,waterY:water.waterY});
- return {group,terrain,road,fallPaths:[],bounds,update(t,camera){water.update(t);scenery.update(t,camera);},setWeather(w){water.setWeather(w);scenery.setWeather(w);},get stats(){return {sceneryBatches:scenery.batchCount,trees:scenery.treeCount,groundCover:scenery.groundCoverCount,botanical:scenery.botanical?.stats||null,corridor:scenery.corridor.stats,landmarks:scenery.landmarks.stats,activity:scenery.activity.stats,coverage:scenery.vegetationPlan.stats};}};
+ const water=makeWater(group,spec,bounds,landTextures,track,ground),scenery=buildScenery(group,track,spec,near,ground,bounds,landTextures,foliage,{treesHigh,treesFar,treesDistant,crags,mobile,waterY:water.waterY,scannedProps});
+ return {group,terrain,road,fallPaths:[],bounds,update(t,camera){water.update(t);scenery.update(t,camera);},setWeather(w){water.setWeather(w);scenery.setWeather(w);},get stats(){return {sceneryBatches:scenery.batchCount,trees:scenery.treeCount,groundCover:scenery.groundCoverCount,botanical:scenery.botanical?.stats||null,corridor:scenery.corridor.stats,landmarks:scenery.landmarks.stats,activity:scenery.activity.stats,scannedProps:scenery.scannedProps.stats,coverage:scenery.vegetationPlan.stats};}};
 }

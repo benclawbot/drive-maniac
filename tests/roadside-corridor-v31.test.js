@@ -78,7 +78,7 @@ test('Golden Harvest actual portrait start contains visible trees and planting a
     }
    }
   });
-  min=Math.min(min,details);minTrees=Math.min(minTrees,trees);
+  min=Math.min(min,details);minTrees=Math.min(minTrees,trees);if(trees<2||details<35)console.log('Sparse actual camera',i,fixed,details,trees);
   assert.ok(triangles<420000&&draws<110,'world scene exceeds close-portrait budget');
   if(i===150&&fixed)reported={details,trees,triangles,draws};
  }

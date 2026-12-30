@@ -3,9 +3,9 @@
 // depth changes: a cutaway remains a cutaway and the car stays opaque.
 import * as T from 'three';
 export const AIR_LOOKS=Object.freeze({
- sun:{color:0xa4c3d7,density:.010},
- rain:{color:0x899fb2,density:.018},
- snow:{color:0xc3d8e4,density:.016},
+ sun:{color:0xa1c6df,density:.0075},
+ rain:{color:0x879fb6,density:.0155},
+ snow:{color:0xc4dae9,density:.0145},
  night:{color:0x263b60,density:.012}
 });
 export const AIR_CLEAR_DISTANCE=43;

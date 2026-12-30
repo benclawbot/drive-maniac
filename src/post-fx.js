@@ -4,11 +4,34 @@ import * as T from 'three';
 import {Pass,FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 
 export const GRADES=Object.freeze({
- sun:{exposure:1.06,saturation:1.10,contrast:1.06,bloom:.38,threshold:1.10,vignette:.10,shadows:[.97,1.0,1.06],highlights:[1.05,1.01,.95]},
- rain:{exposure:1.00,saturation:1.02,contrast:1.07,bloom:.36,threshold:1.15,vignette:.13,shadows:[.95,1.0,1.08],highlights:[.98,1.01,1.04]},
- snow:{exposure:.92,saturation:1.00,contrast:1.06,bloom:.20,threshold:1.45,vignette:.10,shadows:[.96,.99,1.08],highlights:[1.01,1.01,1.02]},
- night:{exposure:1.22,saturation:1.06,contrast:1.05,bloom:.72,threshold:.74,vignette:.14,shadows:[.90,.98,1.18],highlights:[1.06,1.0,.94]}
+ sun:{exposure:1.03,saturation:1.48,contrast:1.16,bloom:.26,threshold:1.22,vignette:.055,shadows:[.965,1.0,1.05],highlights:[1.025,1.008,.985]},
+ rain:{exposure:1.00,saturation:1.31,contrast:1.12,bloom:.28,threshold:1.25,vignette:.075,shadows:[.96,1.0,1.06],highlights:[.99,1.008,1.02]},
+ snow:{exposure:.94,saturation:1.23,contrast:1.10,bloom:.14,threshold:1.48,vignette:.06,shadows:[.97,1.0,1.05],highlights:[1.005,1.005,1.005]},
+ night:{exposure:1.14,saturation:1.32,contrast:1.10,bloom:.57,threshold:.84,vignette:.10,shadows:[.93,.985,1.10],highlights:[1.03,1.005,.97]}
 });
+export const VIVID_GRADE_GLSL=`
+  vec3 fit(vec3 v){return (v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);}
+  vec3 filmic(vec3 c){const mat3 i=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777);const mat3 o=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);
+   return clamp(o*fit(i*(c*exposure/.6)),0.,1.);}
+  vec3 toSRGB(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c));}
+  // Hue-preserving compression: preserve display luma and limit the chroma
+  // by its available headroom instead of clipping individual channels.
+  vec3 vivid(vec3 c){
+   float l=dot(c,vec3(.2126,.7152,.0722));
+   c*=mix(shadows,highlights,smoothstep(.0,.65,l));
+   c=toSRGB(clamp(c,0.,1.));
+   l=dot(c,vec3(.2126,.7152,.0722));
+   float edge=4.*l*(1.-l);
+   float shaped=l+(contrast-1.)*(l-.5)*edge;
+   vec3 d=c-vec3(l);
+   float hi=max(d.r,max(d.g,d.b));
+   float lo=-min(d.r,min(d.g,d.b));
+   float gamut=min((1.-shaped)/max(hi,1e-4),shaped/max(lo,1e-4));
+   // Keep the last glints neutral, preserve rich paint rather than neon.
+   float boost=mix(saturation,1.,smoothstep(.78,.99,l));
+   return clamp(vec3(shaped)+d*min(boost,gamut*.98),0.,1.);
+  }
+`;
 export const speedEffect=speed=>{const k=Math.max(0,Math.min(1,(speed-14)/12));return k*k;};
 
 const vertexShader='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
@@ -30,10 +53,7 @@ export function createPostFX(renderer,{mobile=false}={}){
   gl_FragColor=vec4(c/16.,1.);}`,{map:{value:null},texel:{value:new T.Vector2()}},{blending:T.AdditiveBlending,transparent:true});
  const uniforms={map:{value:null},glow:{value:null},exposure:{value:1},saturation:{value:1},contrast:{value:1},bloom:{value:0},vignette:{value:0},speed:{value:0},shadows:{value:new T.Vector3()},highlights:{value:new T.Vector3()},aspect:{value:1}};
  const finish=shader(`varying vec2 vUv;uniform sampler2D map,glow;uniform float exposure,saturation,contrast,bloom,vignette,speed,aspect;uniform vec3 shadows,highlights;
-  vec3 fit(vec3 v){return (v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);}
-  vec3 filmic(vec3 c){const mat3 i=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777);const mat3 o=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);
-   return clamp(o*fit(i*(c*exposure/.6)),0.,1.);}
-  vec3 toSRGB(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c));}
+  ${VIVID_GRADE_GLSL}
   void main(){
    vec2 d=vUv-.5;float r=length(d*vec2(aspect,1.))/length(vec2(aspect,1.)*.5);
    vec3 c=texture2D(map,vUv).rgb;
@@ -41,11 +61,7 @@ export function createPostFX(renderer,{mobile=false}={}){
    if(s>.001){vec3 sum=c;for(int i=1;i<=2;i++){sum+=texture2D(map,vUv-d*s*.004*float(i)).rgb;}c=sum/3.;}
    c+=texture2D(glow,vUv).rgb*bloom;
    c=filmic(c);
-   float l=dot(c,vec3(.2126,.7152,.0722));
-   c=mix(vec3(l),c,saturation);
-   c*=mix(shadows,highlights,smoothstep(.0,.55,l));
-   c=toSRGB(clamp(c,0.,1.));
-   c=clamp((c-.5)*contrast+.5,0.,1.);
+   c=vivid(c);
    c*=1.-vignette*smoothstep(.45,1.15,r);
    gl_FragColor=vec4(c,1.);
   }`,uniforms);

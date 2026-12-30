@@ -1,6 +1,7 @@
 // Crafted roadside micro-scenes, shared material/geometry batches. Placements
 // are conservative horizontal reservations against ALL road levels.
 import * as T from 'three';
+import { addMiniatureLandmarkDetail } from './circuit-landmark-details-v32.js';
 const TAU=Math.PI*2;
 const rngFor=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const mod=(i,n)=>(i%n+n)%n;
@@ -47,16 +48,18 @@ export function planCircuitLandmarks(track,spec,{near=fallbackNear(track),ground
  return result;
 }
 function makeBatches(group,tex){
- const box=new T.BoxGeometry(1,1,1),cylinder=new T.CylinderGeometry(.48,.5,1,8),leaf=new T.SphereGeometry(.5,7,3),rock=new T.DodecahedronGeometry(.5,0);
+ const box=new T.BoxGeometry(1,1,1),cylinder=new T.CylinderGeometry(.48,.5,1,8),leaf=new T.SphereGeometry(.5,7,3),rock=new T.DodecahedronGeometry(.5,0),cone=new T.ConeGeometry(.5,1,12);
  const rp=[-.5,0,-.5,.5,0,-.5,0,.4,-.5,-.5,0,.5,.5,0,.5,0,.4,.5],ri=[0,2,1,3,4,5,0,3,5,0,5,2,1,2,5,1,5,4,0,1,4,0,4,3],roof=new T.BufferGeometry();
  roof.setAttribute('position',new T.Float32BufferAttribute(rp,3));roof.setIndex(ri);roof.computeVertexNormals();roof.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,.5,1,0,0,1,0,.5,1],2));
  const leafP=leaf.attributes.position;for(let i=0;i<leafP.count;i++){const x=leafP.getX(i),y=leafP.getY(i),z=leafP.getZ(i),f=1+.12*Math.sin(x*17+y*19+z*23);leafP.setXYZ(i,x*f,y*f,z*f);}leaf.computeVertexNormals();
  const sharpRoof=roof.toNonIndexed();sharpRoof.computeVertexNormals();
- const geometries={box,cylinder,leaf,rock,roof:sharpRoof},mats={},batches=new Map();
- const opts={stone:{map:tex?.rock,roughness:.93},wood:{map:tex?.sand,roughness:.82},plaster:{map:tex?.plaster||tex?.sand,roughness:.88},paver:{map:tex?.pavers||tex?.rock,roughness:.93},foliage:{map:tex?.grass,roughness:.9},roof:{map:tex?.roof||tex?.rock,roughness:.66},glass:{roughness:.2,metalness:.3},paint:{roughness:.65},lamp:{emissive:0x525050,emissiveIntensity:.82,roughness:.45}};
+ const geometries={box,cylinder,leaf,rock,cone,roof:sharpRoof},mats={},batches=new Map();
+ const opts={stone:{map:tex?.stone||tex?.rock,roughness:.93},wood:{map:tex?.wood||tex?.sand,roughness:.82},brick:{map:tex?.brick||tex?.rock,roughness:.84},brickAlt:{map:tex?.brickAlt||tex?.brick||tex?.rock,roughness:.86},metal:{map:tex?.metal||tex?.rock,roughness:.48,metalness:.42},plaster:{map:tex?.plaster||tex?.sand,roughness:.88},paver:{map:tex?.pavers||tex?.rock,roughness:.93},foliage:{map:tex?.grass,roughness:.9},roof:{map:tex?.roof||tex?.rock,roughness:.66},glass:{roughness:.2,metalness:.3},paint:{roughness:.65},lamp:{emissive:0x525050,emissiveIntensity:.82,roughness:.45}};
  const o=new T.Object3D(),v=new T.Vector3(),up=new T.Vector3(0,1,0);
  function mat(key){if(mats[key])return mats[key];const data=opts[key]||opts.paint,map=data.map?.isTexture?data.map:null;
-  const m=new T.MeshStandardMaterial({...data,map});if(map){
+  const textureKey=key==='paver'?'pavers':key==='foliage'?'grass':key;
+  const normalMap=map&&tex?.[textureKey+'Normal']?.isTexture?tex[textureKey+'Normal']:null,roughnessMap=map&&tex?.[textureKey+'Arm']?.isTexture?tex[textureKey+'Arm']:null;
+  const m=new T.MeshStandardMaterial({...data,map,normalMap,roughnessMap,normalScale:new T.Vector2(.56,.56)});if(map){
    // Preserve saturated miniature pigments while using scanned luminance and
    // world-scale mapping. Texture repeats never stretch over a tall wall.
    m.onBeforeCompile=s=>{s.vertexShader='varying vec3 dmLandWorld;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -68,8 +71,26 @@ function makeBatches(group,tex){
    s.fragmentShader='varying vec3 dmLandWorld;\n'+s.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP
    vec3 dmLN=normalize(cross(dFdx(dmLandWorld),dFdy(dmLandWorld)));vec3 dmLW=pow(abs(dmLN),vec3(4.));dmLW/=max(.001,dmLW.x+dmLW.y+dmLW.z);
    vec3 dmScan=texture2D(map,dmLandWorld.zy*.55).rgb*dmLW.x+texture2D(map,dmLandWorld.xz*.55).rgb*dmLW.y+texture2D(map,dmLandWorld.xy*.55).rgb*dmLW.z;
-   diffuseColor.rgb*=clamp(.70+dot(dmScan,vec3(.21,.72,.07))*.8,.62,1.21);
-   #endif`);};m.customProgramCacheKey=()=> 'dm31Landmark-'+key;
+   vec2 dmTextureUv=(dmLW.x>dmLW.y&&dmLW.x>dmLW.z?dmLandWorld.zy:dmLW.y>dmLW.z?dmLandWorld.xz:dmLandWorld.xy)*.55;
+   float dmTextureRelief=dot(dmScan,vec3(.21,.72,.07));
+   diffuseColor.rgb*=clamp(.53+dmTextureRelief*1.25,.48,1.35);
+   #endif`).replace('#include <roughnessmap_fragment>',`float roughnessFactor=roughness;
+#ifdef USE_ROUGHNESSMAP
+ vec3 dmArm=texture2D(roughnessMap,dmTextureUv).rgb;
+ roughnessFactor=clamp(mix(roughness,dmArm.g,.80),.22,.99);
+ diffuseColor.rgb*=mix(1.,dmArm.r,.18);
+#else
+ roughnessFactor*=clamp(1.07-(dmTextureRelief-.35)*.20,.83,1.17);
+#endif`).replace('#include <metalnessmap_fragment>',`float metalnessFactor=metalness;
+#ifdef USE_ROUGHNESSMAP
+ metalnessFactor*=dmArm.b;
+#endif`).replace('#include <normal_fragment_maps>',`
+#ifdef USE_NORMALMAP_TANGENTSPACE
+ vec3 dmNormal=texture2D(normalMap,dmTextureUv).xyz*2.-1.;
+ dmNormal.xy*=normalScale;
+ mat3 dmTBN=getTangentFrame(-vViewPosition,normal,dmTextureUv);
+ normal=normalize(dmTBN*dmNormal);
+#endif`);};m.customProgramCacheKey=()=> 'dm32Landmark-'+key;
   }mats[key]=m;return m;
  }
  function add(shape,key,x,y,z,sx,sy,sz,c,a=0){if(sx<=0||sy<=0||sz<=0)return;const id=shape+'|'+key;if(!batches.has(id))batches.set(id,{shape,key,poses:[]});o.position.set(x,y,z);o.scale.set(sx,sy,sz);if(a?.isQuaternion)o.quaternion.copy(a);else o.rotation.set(0,a,0);o.updateMatrix();batches.get(id).poses.push({m:o.matrix.clone(),c:new T.Color(c)});}
@@ -80,7 +101,7 @@ function makeBatches(group,tex){
 const tint=(hex,f)=>new T.Color(hex).multiplyScalar(f);
 export function createCircuitLandmarks(group,track,spec,{near,ground,landTextures={},mobile=false,reserved=[]}={}){
  const reservations=planCircuitLandmarks(track,spec,{near,ground,mobile,reserved}),B=makeBatches(group,landTextures),rng=rngFor((spec.seed||81)^0x123ab);
- const g=ground||(()=>1),theme=spec.biome,counts={};
+ const g=ground||(()=>1),theme=spec.biome,counts={};let details=0,detailBeams=0,detailSkipped=0;
  for(const p of reservations){
   counts[p.type]=(counts[p.type]||0)+1;const c=Math.cos(p.angle),s=Math.sin(p.angle);
   const xy=(u,v)=>[p.x+u*c+v*s,p.z-u*s+v*c],height=(u,v)=>g(...xy(u,v));
@@ -102,6 +123,17 @@ export function createCircuitLandmarks(group,track,spec,{near,ground,landTexture
    for(const u of [-w*.49,w*.49])for(const v of [-d*.49,d*.49])box('wood',u,y+h*.52,v,.18,h,.19,wood);
    roof('roof',0,y+h,0,w+.62,h*.95,d+.63,cap);
    box('wood',0,y+h-.04,0,w+.62,.19,d+.63,wood);
+   // Eaves have actual metal gutters, ridge capping and rainwater pipes.
+   const roofY=y+h+(snow?.13:0),ridgeY=roofY+h*.95*.4+.034;
+   bar('roof',0,ridgeY,-d*.5-.32,0,ridgeY,d*.5+.32,.105,cap);
+   for(const u of [-w*.5-.30,w*.5+.30]){
+     bar('metal',u,roofY+.02,-d*.5-.35,u,roofY+.02,d*.5+.34,.10,0x69787c);
+     bar('metal',u,roofY+.02,-d*.5+.12,u,Math.max(y+.17,roofY-1.0),-d*.5+.12,.09,0x69787c);
+     bar('metal',u,Math.max(y+.17,roofY-1.),-d*.5+.12,u,y+.18,-d*.5+.12,.09,0x69787c);
+   }
+   for(const u of [-w*.49,w*.49])for(let k=0;k<3;k++)box(theme==='alpine'||theme==='canyon'?'brickAlt':'brick',u,y+.25+k*.34,-d*.5-.013,.27,.25,.13,stone);
+   box('wood',0,y+h-.15,-d*.5-.045,w*.86,.11,.12,wood);
+
    box('stone',w*.22,y+h+.55,-d*.16,.55,1.44,.56,stone);
    box('roof',w*.22,y+h+1.30,-d*.16,.73,.13,.75,cap);
    if(snow)roof('roof',0,y+h+.14,0,w+.69,h*.96,d+.7,0xe8f4ff);
@@ -110,8 +142,16 @@ export function createCircuitLandmarks(group,track,spec,{near,ground,landTexture
      box('wood',u,y+1.66,front,.95,1.14,.11,trim);box('glass',u,y+1.66,front-.067,.74,.92,.04,0x668ca1);
      box('wood',u,y+1.66,front-.098,.06,.88,.07,trim);box('wood',u,y+1.66,front-.098,.74,.06,.06,trim);
      box('wood',u,y+1.10,front-.09,1.12,.12,.31,0x804c39);
+     const shutter=theme==='alpine'?0x6d8579:theme==='island'?0x397b97:[0x95564a,0x3c8277,0x667f9c,0x968348][p.variant];
+     for(const side of [-1,1]){const su=u+side*.67;box('wood',su,y+1.66,front-.045,.34,1.05,.09,shutter);for(let j=0;j<4;j++)box('wood',su,y+1.29+j*.24,front-.10,.31,.055,.055,shutter);}
+     box('brickAlt',u,y+2.24,front-.06,1.05,.13,.19,stone);
+     if(theme!=='alpine'&&theme!=='canyon'&&theme!=='docks'){
+       box('wood',u,y+.99,front-.23,.96,.25,.32,0xa85d39);
+       for(let j=-1;j<=1;j++){shape('leaf','foliage',u+j*.27,y+1.21,front-.23,.29,.23,.27,0x4d9d49);shape('leaf','paint',u+j*.27,y+1.34,front-.23,.14,.12,.14,[0xdb5866,0xf6c24a,0xf08a3b][(j+1+p.variant)%3]);}
+     }
+
    }
-   box('wood',0,y+1.05,front-.03,1.0,2.1,.14,wood);box('paint',.35,y+1.06,front-.12,.09,.13,.09,0xe1b969);
+   box('wood',0,y+1.05,front-.03,1.0,2.1,.14,wood);for(const side of [-1,1])box('wood',side*.51,y+1.06,front-.10,.10,2.18,.14,trim);box('wood',0,y+2.14,front-.10,1.15,.13,.15,trim);box('paint',.35,y+1.06,front-.12,.09,.13,.09,0xe1b969);box('metal',0,y+2.36,front-.13,.34,.12,.34,0x526264);box('lamp',0,y+2.26,front-.24,.20,.18,.20,0xf4d192);
    for(const side of [-1,1]){box('wood',side*(w*.5+.04),y+1.65,0,.13,1.04,1.1,trim);box('glass',side*(w*.5+.12),y+1.65,0,.05,.82,.88,0x597d8d);}
    if(deck||canopy){box('wood',0,y+.09,-d*.5-.87,w+.28,.19,1.65,0xa98256);for(const u of [-w*.43,w*.43])box('wood',u,y+1.31,-d*.5-1.43,.17,2.46,.17,wood);
     box('roof',0,y+2.59,-d*.5-.8,w+.46,.20,1.85,cap);}
@@ -179,7 +219,16 @@ export function createCircuitLandmarks(group,track,spec,{near,ground,landTexture
    case 'gazebo':footing(4.6,3.8);for(let u of [-1.9,1.9])for(let v of [-1.5,1.5])box('wood',u,y+1.34,v,.26,2.65,.26,0xa28860);roof('roof',0,y+2.6,0,5.7,2.85,4.75,0x824234);path(0,-6,0,-2.1,1.8);break;
    case 'beach-hut':house({w:4.7,d:4,h:2.6,wall:p.variant%2?0xefa64a:0x68bdac,cap:p.variant%2?0x417c99:0xe6c491,canopy:true});break;
   }
+  // Keep every additional object within the deliberately reserved landmark
+  // footprint, including its rotated extents. This is stricter than just
+  // checking the center against the racing line.
+  const fit=(u,v,w,d)=>Math.hypot(u,v)+Math.hypot(w,d)*.5<=p.r;
+  const detailShape=(kind,key,u,Y,v,w,h,d,col,rot=0)=>{
+   if(!fit(u,v,w,d)){detailSkipped++;return;}details++;shape(kind,key,u,Y,v,w,h,d,col,rot);
+  };
+  const detailBar=(key,u,Y,v,xx,YY,zz,w,col)=>{if(Math.max(Math.hypot(u,v),Math.hypot(xx,zz))+w*.5>p.r){detailSkipped++;return;}detailBeams++;bar(key,u,Y,v,xx,YY,zz,w,col);};
+  addMiniatureLandmarkDetail(p,theme,{height,y,mobile,shape:detailShape,bar:detailBar,box:(...a)=>detailShape('box',...a),cyl:(...a)=>detailShape('cylinder',...a),roof:(...a)=>detailShape('roof',...a)});
  }
- const stats={...B.finish(),landmarks:reservations.length,types:counts};
+ const stats={...B.finish(),landmarks:reservations.length,types:counts,details,detailBeams,detailSkipped};
  return {reservations,stats,update(){}};
 }
