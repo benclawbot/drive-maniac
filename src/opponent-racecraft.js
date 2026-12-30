@@ -8,10 +8,10 @@ const mod=(x,n)=>((x%n)+n)%n;
 const signed=(a,b,n)=>mod(a-b+n/2,n)-n/2;
 const speedOf=c=>Math.hypot(c.vx,c.vz);
 const raceTraits=Object.freeze({
- easy:{aggression:.51,headway:.68,passDelay:1.25,mistakeRate:.22,mistakeLoss:.19},
- normal:{aggression:.75,headway:.54,passDelay:.97,mistakeRate:.13,mistakeLoss:.13},
- hard:{aggression:.89,headway:.44,passDelay:.80,mistakeRate:.06,mistakeLoss:.085},
- expert:{aggression:1,headway:.39,passDelay:.68,mistakeRate:.015,mistakeLoss:.045}
+ easy:{aggression:.60,headway:.63,passDelay:1.15,mistakeRate:.16,mistakeLoss:.16},
+ normal:{aggression:.81,headway:.50,passDelay:.90,mistakeRate:.08,mistakeLoss:.10},
+ hard:{aggression:.95,headway:.43,passDelay:.76,mistakeRate:.025,mistakeLoss:.055},
+ expert:{aggression:1,headway:.39,passDelay:.68,mistakeRate:.005,mistakeLoss:.03}
 });
 // A pure integer hash of station-zone, lap and car ID. One mistake opportunity
 // per sector, stable across frame rates, pauses, and identical race replays.
@@ -124,28 +124,45 @@ export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geome
  const mistake=racecraftMistake(c,r,traits,!neutralJump&&!c.air&&bend<.095&&rivals.every(v=>Math.abs(v.gap)>6));
  lane=clamp(lane+mistake.offset,-lineLimit,lineLimit);
  if(wantsBox&&laneTransitionOpen(preferred,c.lateral,rivals,speed,traits.aggression))lane=preferred;
- const look=clamp((3.7+speed*tune.look*(neutralJump?1:profile.look))*(1-.20*clamp(bend/.18,0,1)),4,neutralJump?8.5:13);
+ const gapTune=gapApproach&&tune.pace<AI_DIFFICULTIES.hard.pace?AI_DIFFICULTIES.hard:tune;
+ const look=clamp((3.7+speed*gapTune.look*(neutralJump?1:profile.look))*(1-.20*clamp(bend/.18,0,1)),4,neutralJump?8.5:13);
  let q=routePose(r,p+look*step,lane);
  // In the last few metres, aim along the physical launch tangent rather
  // than turning early toward a curve beyond the descending catch surface.
  if(crest&&p<=crest.lip&&p>crest.lip-6*step){const lip=routePose(r,crest.lip,lane),ahead=4;q={x:lip.x+Math.sin(lip.yaw)*ahead,z:lip.z+Math.cos(lip.yaw)*ahead};}
  const target=Math.atan2(q.x-c.x,q.z-c.z),err=wrap(target-c.yaw);
  const skill=c.aiSkill??1,top=Math.min(MAX_DRIVE_SPEED,tune.top);
+ // Spend the existing lap charge on an open acceleration window, not on the
+ // first arbitrary throttle tick. Predict both the next curve and any ramp;
+ // the same 2-second boost and same normal drivetrain apply to every driver.
+ const boostRoom=!neutralJump&&!c.air&&(!wantsBox||Math.abs(preferred-c.lateral)<.8)&&Math.abs(err)<.24&&
+  !rivals.some(v=>v.gap>0&&v.gap<26&&Math.abs(v.o.lateral-lane)<2.1);
+ const boostBend=boostRoom?Math.max(bend,curvature(r,p+14*step),curvature(r,p+28*step)):Infinity;
+ const lapFraction=mod(c.distance??0,r.n)/r.n;
+ const broadWindow=lapFraction>.40&&(bend<.065&&curvature(r,p+7*step)<.08&&curvature(r,p+16*step)<.095);
+ const lastWindow=lapFraction>.69&&bend<.095&&curvature(r,p+9*step)<.11;
+ const boostSafe=boostRoom&&(boostBend<.037||broadWindow||lastWindow)&&!(r.stunts||[]).some(st=>st.start>=p&&st.start<p+34*step)&&
+  !(r.stuntGap!==false&&p<RAMP.start&&p+42*step>RAMP.start);
+ const useBoost=Boolean(boostSafe&&speed>7.5&&c.distance>=0&&c.lap>(c.boostLap??-1)&&!(c.boostTime>0)&&!(c.slowTime>0));
+ const boostDrive=boostRoom&&(c.boostTime>0||useBoost)&&bend<.065;
+ const ceiling=boostDrive?34:top;
  // Current force grip already includes the measured dirt contact. Remove
  // only the known soil fraction to predict the upcoming surface, keeping
  // any live adverse hazard/weather penalty conservative.
  const previewGrip=dirt=>grip*(1-.18*dirt)/(1-.18*dirtBlend);
  const paceAt=(k,dirt=dirtBlend)=>{
   const g=previewGrip(dirt),style=neutralJump?1:rivalPaceFactor(profile,k,g,r,dirt);
-  return clamp(Math.min(top,Math.sqrt(5.9*g/Math.max(.010,k))*skill*tune.pace)*style,6.1*tune.pace,top);
+  const corner=Math.sqrt(5.9*g/Math.max(.010,k))*skill*gapTune.pace*style;
+  return clamp(corner,6.1*gapTune.pace,boostDrive&&k<.045?ceiling:top);
  };
  let desired=paceAt(bend);
  if(wantsBox&&Math.abs(preferred-c.lateral)>1.3)desired=Math.min(desired,15.5);
  if(crest&&p<=crest.lip){
-  const margin=Math.max(12,Math.min(crestSafeSpeed(r,crest,routePose),14.2+2.8*grip)),metres=Math.max(0,(crest.start-p)/step-1.0);
+  const landingReserve=difficulty==='expert'?1.13:1;
+  const margin=Math.max(12,Math.min(crestSafeSpeed(r,crest,routePose),(14.2+2.8*grip)*landingReserve)),metres=Math.max(0,(crest.start-p)/step-1.0);
   // Arrive at the *start* settled, not at the lip already sliding. The
   // normal throttle applies on the ascent; airborne momentum is unchanged.
-  const lateralSafe=Math.max(10.5,Math.sqrt(6.6*grip/Math.max(.010,bend))*1.1);
+  const lateralSafe=Math.max(10.5,Math.sqrt(6.6*grip/Math.max(.010,bend))*1.1*landingReserve);
   desired=Math.min(desired,Math.sqrt(margin*margin+2*5.5*grip*metres),lateralSafe);
  }
  // Brake before a bend rather than braking after the steering error appears.
@@ -155,7 +172,7 @@ export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geome
   const future=p+metres*step,dirt=dirtAt(r,future),upcoming=paceAt(curvature(r,future),dirt),reachable=Math.sqrt(upcoming*upcoming+2*8.0*Math.min(grip,previewGrip(dirt))*metres);
   desired=Math.min(desired,reachable);
  }}
- desired*=1-.12*Math.min(1,Math.abs(err));desired*=1-mistake.loss;
+ desired*=1-.09*Math.min(1,Math.abs(err));desired*=1-mistake.loss;
  for(const v of rivals){if(v.gap<=0||v.gap>24)continue;
   const intoLane=Math.abs(v.o.lateral-lane)<1.86,currentlyInLane=Math.abs(v.o.lateral-c.lateral)<1.82;
   if(!intoLane&&!currentlyInLane)continue;
@@ -176,6 +193,6 @@ export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geome
  const governor=1-rolloff*rolloff*(3-2*rolloff)*(1-(MAX_DRIVE_SPEED/26.4)**2);
  const hold=clamp((speed/26.4)**2/Math.max(.6,governor),0,1);
  const clearRoad=!neutralJump&&Math.abs(err)<.25&&bend<.085&&!rivals.some(v=>v.gap>0&&v.gap<18&&Math.abs(v.o.lateral-c.lateral)<2.0);
- const feed=clearRoad?tune.drive*hold*clamp((error+.25)/.65,0,1):0;
- return {steer:clamp(err*tune.turn,-1,1),throttle:error>0?clamp(error*.43+feed,0,1):0,brake:clamp(-error*.34,0,1),handbrake:Math.abs(err)>.77&&speed>8.5?.15:0,headingTarget:target,headingStrength:gapApproach?1:tune.heading,steeringSensitivity:tune.steering,noReverse:true};
+ const feed=clearRoad?tune.drive*hold*clamp((error+.15)/.45,0,1):0;
+ return {steer:clamp(err*gapTune.turn,-1,1),throttle:error>0?clamp(error*.58+feed,0,1):0,brake:clamp(-error*.34,0,1),handbrake:Math.abs(err)>.77&&speed>8.5?.15:0,headingTarget:target,headingStrength:gapApproach?1:tune.heading,steeringSensitivity:gapTune.steering,boost:useBoost&&error>(lastWindow?.75:1.8)&&desired>(lastWindow?10:16),noReverse:true};
 }

@@ -25,9 +25,7 @@ export function powerInput(race,c,cmd,dt,ai){
  if(c.slowTime>0)c.slowTime=c.slowTime<=dt+rim?0:c.slowTime-dt;
  if(c.slowTime===0)c.hitBy=null;
  if(boostReady(c)){
-  const wants=ai?c.distance>race.track.n*(c.lap+.02+.021*(c.id%7))&&!c.air&&
-   c._racecraft?.decision!=='jump'&&Math.abs(cmd.steer)<.31&&cmd.brake<.05&&
-   cmd.throttle>.8&&speed(c)>6:cmd.boost;
+  const wants=ai?Boolean(cmd.boost)&&!c.air&&cmd.brake<.05&&cmd.handbrake<.05:cmd.boost;
   if(wants){
    c.boostLap=c.lap;c.boostTime=BOOST_SECONDS;
    raceEvent(race,'boost',c);
@@ -36,7 +34,7 @@ export function powerInput(race,c,cmd,dt,ai){
  // No free thrust when the wheels leave the road, or against the brake.
  if(c.boostTime>0&&!c.air&&!(cmd.brake>.05||cmd.handbrake>.05)){
   cmd.thrust=1;
-  if(!ai)cmd.throttle=1;
+  if(!ai||cmd.throttle>.8)cmd.throttle=1;
  }
  if(c.slowTime>0)cmd.throttle=(cmd.throttle||0)*.42;
 }

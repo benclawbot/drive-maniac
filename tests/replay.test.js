@@ -87,7 +87,7 @@ test('Complete five-lap Cascade race records successful jumps and drifts as cine
  while(!race.cars[0].finished&&race.time<420){stepRace(race,{},DT,{autopilot:true});r.record(race);}
  r.record(race,{force:true});
  assert.equal(race.cars[0].finished,true);assert.equal(race.cars[0].lap,5);
- close(r.endTime,race.cars[0].finishTime);assert.ok(r.frameCount>3000);assert.ok(r.allocatedBytes<2.5*1024*1024);
+ close(r.endTime,race.cars[0].finishTime);assert.ok(r.frameCount>=Math.floor(r.endTime*r.sampleRate)&&r.frameCount<=Math.ceil(r.endTime*r.sampleRate)+r.eventsBetween(0,r.endTime).length+2,'full cadence plus exact event samples');assert.ok(r.allocatedBytes<2.5*1024*1024);
  const actual=r.eventsBetween(0,r.endTime).filter(e=>e.id===0);
  assert.equal(actual.filter(e=>e.kind==='jump').length,5);assert.equal(actual.filter(e=>e.kind==='landing').length,5);
  const clips=r.highlights();assert.ok(clips.filter(c=>c.kind==='jump').length>=4);assert.ok(clips.some(c=>c.kind==='drift'));

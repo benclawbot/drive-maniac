@@ -36,10 +36,10 @@ export function routePose(track,progress,lateral=0){
  return {x:a.x+dx*u+nx*lateral,z:a.z+dz*u+nz*lateral,y:a.y+ny*u+lateral*bank,yaw,grade,surfaceGrade,roadYaw:yaw,bank,nx,nz};
 }
 export const AI_DIFFICULTIES=Object.freeze({
- easy:{pace:1.27,top:22.5,look:.28,turn:2.65,heading:.72,drive:.48,steering:1.05},
- normal:{pace:1.60,top:MAX_DRIVE_SPEED,look:.31,turn:2.85,heading:.86,drive:.70,steering:1.10},
- hard:{pace:1.90,top:MAX_DRIVE_SPEED,look:.32,turn:3.0,heading:.96,drive:.90,steering:1.18},
- expert:{pace:2.12,top:MAX_DRIVE_SPEED,look:.33,turn:3.15,heading:1,drive:1,steering:1.25}
+ easy:{pace:1.43,top:MAX_DRIVE_SPEED,look:.27,turn:2.75,heading:.78,drive:.78,steering:1.12},
+ normal:{pace:1.79,top:MAX_DRIVE_SPEED,look:.29,turn:2.95,heading:.92,drive:.91,steering:1.20},
+ hard:{pace:2.18,top:MAX_DRIVE_SPEED,look:.30,turn:3.15,heading:1,drive:1,steering:1.35},
+ expert:{pace:2.62,top:MAX_DRIVE_SPEED,look:.29,turn:3.35,heading:1,drive:1,steering:1.50}
 });
 export const DEFAULT_OPPONENT_DIFFICULTY='hard';
 export function setRaceDifficulty(race,level){

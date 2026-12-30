@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V47**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V48**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,13 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V48 — full-performance rivals
+
+- Every difficulty was recalibrated again following player feedback. Hard and Expert use the same 86.4 km/h normal engine ceiling, full available throttle, faster legal steering inputs and fewer hesitation events. All tiers keep their distinct cornering, traffic and error behavior.
+- Corrected an important performance discrepancy: the rival speed controller previously braked back toward its normal ceiling even during a boost. Rivals now select clear acceleration windows, use their ordinary two-second lap charge and can accelerate above the normal ceiling just as the player can. They still brake for turns, traffic and ramp approaches.
+- All difficulties share a safe launch controller for the original gap; Expert uses more of the measured safe landing corridor on continuous crests. No altered engine power, grip, lap credit, rubber band or additional charge. Player physics and controls are unchanged.
+- Replay highlights preserve both clean jumps and drifts even in faster, more aggressive races. Matched simulation benchmarks cover all ten circuits and four difficulty settings. The boosted-car parity check applies identical control inputs through the real drivetrain to the human and rival.
 
 ## V47 — tougher AI competition
 

@@ -171,12 +171,21 @@ export class ReplayRecorder{
   const clips=this.#clips.slice();
   const d=this.#drift;if(d&&d.duration>=.36&&d.integral>=.35)clips.push({kind:'drift',start:d.start-.65,end:this.endTime,score:d.integral+d.peak*.4,peak:d.peakTime});
   const j=this.#jump;if(j&&this.endTime-j.time>.25)clips.push({kind:'jump',start:j.time-1.1,end:this.endTime,score:5+j.verticalSpeed*2,peak:j.time});
-  const result=[];
-  for(const q of clips.sort((a,b)=>b.score-a.score||a.start-b.start)){
-   const start=Math.max(this.startTime,q.start),end=Math.min(this.endTime,q.end);if(end-start<.25)continue;
-   if(result.some(v=>v.kind===q.kind&&Math.min(v.end,end)-Math.max(v.start,start)>(end-start)*.60))continue;
-   result.push({...q,start,end,peak:clamp(q.peak,start,end)});if(result.length>=limit)break;
+  const result=[],ranked=clips.sort((a,b)=>b.score-a.score||a.start-b.start);
+  const append=q=>{
+   if(result.length>=limit)return false;
+   const start=Math.max(this.startTime,q.start),end=Math.min(this.endTime,q.end);if(end-start<.25)return false;
+   if(result.some(v=>v.kind===q.kind&&Math.min(v.end,end)-Math.max(v.start,start)>(end-start)*.60))return false;
+   result.push({...q,start,end,peak:clamp(q.peak,start,end)});return true;
+  };
+  // Faster drivers can generate so much sustained drift that an unweighted
+  // score list buries every successful jump. Reserve half the default reel
+  // for actual clean landings when present, then rank all remaining action.
+  if(limit>=2){
+   let saved=0;for(const q of ranked)if(q.kind==='jump'&&append(q)&&++saved>=Math.floor(limit/2))break;
+   for(const q of ranked)if(q.kind==='drift'&&append(q))break;
   }
+  for(const q of ranked){if(result.length>=limit)break;append(q);}
   return result.sort((a,b)=>a.start-b.start);
  }
 }
