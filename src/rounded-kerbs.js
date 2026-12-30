@@ -1,25 +1,27 @@
-// V23: closed rounded blocks, with UV-independent molded surface curvature.
-// Built once from the exact route and original lateral curb envelopes. No
+// V39: a narrower convex elliptical enamel kerb, with true molded geometry.
+// Built once from the exact route and original inner toe. No
 // collision, handling, road geometry, ramp profile or track layout changes.
 import * as T from 'three';
 import {routePose,rampElevation,RAMP,JUMP_LANDING} from './race-engine.js';
 
-// Inner toe -> round entry shoulder -> shallow raised crown -> rounded outer
-// shoulder -> underside. A closed profile has real side faces and end caps.
+// Inner toe -> continuous half-ellipse dome -> outer toe -> underside. The
+// 9 angularly spaced arc samples retain the old crown height, but the narrower
+// footprint and symmetric arc make the rounded crown visibly more pronounced.
 export const KERB_PROFILE=Object.freeze([
- [0,-.018],[0,.036],[.025,.080],[.082,.150],[.17,.195],[.36,.219],
- [.68,.206],[.86,.167],[.965,.090],[1,.032],[1,-.018]
+ [0,-.018],[0,.032],[.038060,.103562],[.146447,.164229],[.308658,.204766],[.5,.219],
+ [.691342,.204766],[.853553,.164229],[.961940,.103562],[1,.032],[1,-.018]
 ].map(Object.freeze));
 export const KERB_SECTORS=8;
-const FAR_PROFILE=Object.freeze([0,1,4,5,6,9,10].map(i=>KERB_PROFILE[i]));
+export const KERB_WIDTH_SCALE=.65;
+const FAR_PROFILE=Object.freeze([0,1,3,5,7,9,10].map(i=>KERB_PROFILE[i]));
 export const KERB_FINISH=Object.freeze({roughness:.34,metalness:0,clearcoat:.92,clearcoatRoughness:.095,envMapIntensity:.94});
 export function kerbRuns(track){
- const half=track.width*.5,inner=half-.50;
- if(track.stuntGap===false)return [{name:"circuit",start:0,end:track.n,inner,outer:half+.89,step:4,origin:0,scale:1}];
+ const half=track.width*.5,inner=half-.50,outer=inner+(half+.89-inner)*KERB_WIDTH_SCALE,rampOuter=inner+(half+.22-inner)*KERB_WIDTH_SCALE;
+ if(track.stuntGap===false)return [{name:"circuit",start:0,end:track.n,inner,outer,step:4,origin:0,scale:1}];
  return [
-  {name:'circuit',start:JUMP_LANDING.end,end:RAMP.start,inner,outer:half+.89,step:4,origin:0,scale:1},
-  {name:'launch',start:RAMP.start,end:RAMP.end,inner,outer:half+.22,step:2,origin:RAMP.start,scale:.85},
-  {name:'landing',start:JUMP_LANDING.start,end:JUMP_LANDING.end,inner,outer:half+.22,step:2,origin:JUMP_LANDING.start,scale:.85}
+  {name:'circuit',start:JUMP_LANDING.end,end:RAMP.start,inner,outer,step:4,origin:0,scale:1},
+  {name:'launch',start:RAMP.start,end:RAMP.end,inner,outer:rampOuter,step:2,origin:RAMP.start,scale:.85},
+  {name:'landing',start:JUMP_LANDING.start,end:JUMP_LANDING.end,inner,outer:rampOuter,step:2,origin:JUMP_LANDING.start,scale:.85}
  ];
 }
 export function kerbBlocks(track){
@@ -29,7 +31,7 @@ export function kerbBlocks(track){
   while(start<run.end-1e-6){
    const color=Math.floor((start-run.origin)/run.step)%2;
    const end=Math.min(run.end,run.origin+(Math.floor((start-run.origin)/run.step)+1)*run.step);
-   // 18 mm physical expansion joint; tiny compared to the 0.7–1.4 m kerb.
+   // 18 mm physical expansion joint; tiny compared to the 0.47–0.90 m kerb.
    const gap=Math.min(.009/m,(end-start)*.025);
    const a=start+gap,b=end-gap,bevel=Math.min(.08/m,(b-a)*.19);
    const rings=[a,a+bevel];
@@ -112,7 +114,7 @@ export function makeKerbMaterial(white){
   s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n roadSurface=vec3(0.,kerbArc,0.);');
   s.fragmentShader='varying vec3 roadSurface;\n'+s.fragmentShader;
  };
- material.customProgramCacheKey=()=> 'dm-rounded-enamel-kerb-v23';return material;
+ material.customProgramCacheKey=()=> 'dm-rounded-enamel-kerb-v39';return material;
 }
 export function hideAuthoredKerbs(root){
  let count=0;
@@ -123,7 +125,7 @@ export function hideAuthoredKerbs(root){
  return count;
 }
 export function createRoundedKerbs(scene,track){
- const group=new T.Group();group.name='V23 full-width rounded enamel kerb blocks';
+ const group=new T.Group();group.name='V39 narrow convex rounded enamel kerb blocks';
  const mats=[makeKerbMaterial(false),makeKerbMaterial(true)],hi=kerbGeometryData(track,{sectors:KERB_SECTORS}),far=kerbGeometryData(track,{sectors:KERB_SECTORS,detail:'far'});
  for(let sector=0;sector<KERB_SECTORS;sector++){
   const hg=hi.slice(sector*2,sector*2+2).map(makeKerbGeometry),lg=far.slice(sector*2,sector*2+2).map(makeKerbGeometry);
@@ -131,7 +133,7 @@ export function createRoundedKerbs(scene,track){
   const bs=box.getBoundingSphere(new T.Sphere()),lod=new T.LOD();lod.name='Rounded kerb sector '+sector;lod.position.copy(bs.center);
   function level(geos){
    const l=new T.Group();for(let i=0;i<2;i++){const g=geos[i];g.translate(-bs.center.x,-bs.center.y,-bs.center.z);g.computeBoundingSphere();
-    const o=new T.Mesh(g,mats[i]);o.name='Wide painted kerb '+(i?'ivory':'red')+' rounded blocks';o.receiveShadow=true;o.castShadow=true;l.add(o);}
+    const o=new T.Mesh(g,mats[i]);o.name='Painted kerb '+(i?'ivory':'red')+' narrow convex blocks';o.receiveShadow=true;o.castShadow=true;l.add(o);}
    return l;
   }
   // Same shape, color joints, banks and ring endpoints in both levels.

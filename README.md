@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V38**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V39**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,12 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V39 — rounded kerbs and adjustable handling balance
+
+- Painted red/ivory road kerbs are 35% narrower, with an elliptical domed cross-section instead of a wide flat crown. The original inside toe, road layout, bridge/kerb collision logic, glossy enamel and distance LODs remain unchanged. The Cascade ramp support remains closed beneath the narrower trim.
+- New persistent **Handling balance** slider in the pause/main menu covers −100 (strong understeer) to +100 (strong oversteer), independently of the 75–150% steering sensitivity. Zero is exactly the V38 rear-wheel-drive setup. Front/rear lateral authority and rear-drive traction change progressively, including on touch steering; lifting and countersteering still allow recovery at the extreme drift end.
+- Dry, wet and snow tests across 4, 12 and 22 m/s validate the full range. Straight driving, service braking, airborne dynamics and AI input remain unchanged by player setup. In the dry 4 m/s full-throttle fixed-step test, chassis slip spans approximately 4.6° at −100, 17.8° at 0, and 27° at +100 after 0.65 seconds. These are model results, not physical-device measurements.
 
 ## V38 — rear-wheel-drive GT3 handling
 

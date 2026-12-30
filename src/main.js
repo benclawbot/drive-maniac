@@ -31,7 +31,7 @@ import {tuneRoadSurface,surfaceWeather,loadRoadProbe} from './road-surface.js';
 import {loadFoliage,leafCards,leafMaterial} from './foliage.js';
 import {createTrackDressing} from './track-dressing.js';
 import {roadScan} from './road-wear.js';
-import {DT,clamp,lerp,STEERING_MIN,STEERING_MAX,STEERING_DEFAULT,normalizeSteeringSensitivity} from './physics.js';
+import {DT,clamp,lerp,STEERING_MIN,STEERING_MAX,STEERING_DEFAULT,normalizeSteeringSensitivity,HANDLING_MIN,HANDLING_MAX,HANDLING_DEFAULT,normalizeHandlingBalance} from './physics.js';
 import {composeVehicleFrames,roadQuaternion} from './vehicle-presentation.js';
 import {tuneCarFinish,setVehicleWeather,preloadCarFinish} from './car-finish.js';
 import {createHeadlights} from './headlights.js';
@@ -67,6 +67,8 @@ let customWorld=null,circuitLife=null,circuitHorizon=null,cascadeWeatherSky=null
 const mobile=isHandheld(navigator,matchMedia('(pointer:coarse)').matches);document.body.dataset.handheld=String(mobile);const fullscreenController=qa?null:createFullscreenController(document,window,mobile);
 const steeringKey='drive-maniac-steering-sensitivity-v35';
 let steeringSensitivity=STEERING_DEFAULT;try{const saved=localStorage.getItem(steeringKey);if(saved!==null)steeringSensitivity=normalizeSteeringSensitivity(Number(saved));}catch{}
+const handlingKey='drive-maniac-handling-balance-v39';
+let handlingBalance=HANDLING_DEFAULT;try{const saved=localStorage.getItem(handlingKey);if(saved!==null)handlingBalance=normalizeHandlingBalance(saved);}catch{}
 let renderer,scene,camera,composer,bokeh,tiltPasses,render3d=true;
 const v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),mat=(c,r=.75)=>new T.MeshStandardMaterial({color:c,roughness:r});
 let track,race,playing=false,countdown=0,finishShown=false,profile='auto',weather=cupStage?.weather||launchIntent?.weather||chosenCircuit.weather||'sun',yaw=.52,elev=1.03,distance=1,overview=true,last=performance.now(),acc=0,frameMs=16.7,hudClock=0,detailClock=1,shadowClock=0,lastR3=false,camMode=0;
@@ -288,6 +290,10 @@ function createRamp(scan,roadProbe){
   for(let i=section.start;i<section.end;i++){
    // Graphite housing with a steel top cap and individually spaced vertical
    // joint ribs. Supports descend to the actual underlying banked road.
+   // V39: the slimmer rounded painted curb sits on the original full-width
+   // support cap. Fill its newly exposed shoulder with graphite, not a hole.
+   // The black driving deck and actual collision width remain unchanged.
+   quad(side,point(i,sign*edge,.020),point(i+1,sign*edge,.020),point(i+1,sign*outer,.020),point(i,sign*outer,.020));
    quad(side,point(i,sign*outer,-.025,true),point(i+1,sign*outer,-.025,true),point(i+1,sign*outer,.020),point(i,sign*outer,.020));
    quad(trim,point(i,sign*(outer+.006),-.07),point(i+1,sign*(outer+.006),-.07),point(i+1,sign*(outer+.006),.022),point(i,sign*(outer+.006),.022));
    if(i>section.start+3&&i%3===0){const a=i-.05,b=i+.20;quad(ribs,point(a,sign*(outer+.014),.025,true),point(b,sign*(outer+.014),.025,true),point(b,sign*(outer+.014),-.075),point(a,sign*(outer+.014),-.075));}
@@ -556,10 +562,10 @@ function input(g=navigator.getGamepads?.()[0]){
  // Gamepad/keyboard win when intentionally used. Otherwise mobile takes
  // directional input from the floating joystick, including a neutral brake.
  if(mobile&&playing&&!direct&&!gas&&!brake&&!hb){
-  return {...directionalInput(joystick?.active?joystick.vector:{x:0,y:0},race.cars[race.playerIndex],render3d?(orbit.ready?orbit.yaw:yaw):0,render3d?(orbit.ready?orbit.elevation:elev):Math.PI/2,race.grip*hazardGrip(track,race.cars[race.playerIndex],race.time)*mixedDirtGrip(track,race.cars[race.playerIndex]),$('cornerAssist').checked?mobileCornerLimit(track,race.cars[race.playerIndex],race.grip*hazardGrip(track,race.cars[race.playerIndex],race.time)):Infinity),steeringSensitivity};
+  return {...directionalInput(joystick?.active?joystick.vector:{x:0,y:0},race.cars[race.playerIndex],render3d?(orbit.ready?orbit.yaw:yaw):0,render3d?(orbit.ready?orbit.elevation:elev):Math.PI/2,race.grip*hazardGrip(track,race.cars[race.playerIndex],race.time)*mixedDirtGrip(track,race.cars[race.playerIndex]),$('cornerAssist').checked?mobileCornerLimit(track,race.cars[race.playerIndex],race.grip*hazardGrip(track,race.cars[race.playerIndex],race.time)):Infinity),steeringSensitivity,handlingBalance};
  }
  const steer=conventionalSteer(direct);
- return{steer,steeringSensitivity,throttle:Math.max(gas,$('autoThrottle').checked&&playing&&brake<.05&&hb<.05?1:0),brake,handbrake:hb};
+ return{steer,steeringSensitivity,handlingBalance,throttle:Math.max(gas,$('autoThrottle').checked&&playing&&brake<.05&&hb<.05?1:0),brake,handbrake:hb};
 }
 function onFinish(){if(finishShown)return;replayRecording.record(race,{weather,force:true});replayUI?.updateEntries();finishShown=true;playing=false;joystick?.setEnabled(false);const c=race.cars[race.playerIndex];audio.finish(c.rank);actionFx?.celebrate(c);raceHud?.setVisible(false);$('place').textContent=racerCount===1?'SOLO':c.rank+' / '+race.cars.length;$('racers').disabled=!!cupStage;$('difficulty').disabled=!!cupStage;$('finishTime').textContent=formatTime(c.finishTime);$('result').hidden=false;updateResultsRoster();
  if(cupStage){const cupResult=submitChampionshipResult(cupStage,race,weather);$('cupResult').hidden=false;mountChampionshipResult({container:$('cupResult'),result:cupResult,onLoad:loadCupStage,onClose:exitCup});$('again').hidden=!!cupResult.ok;}else{$('cupResult').hidden=true;$('again').hidden=false;}
@@ -678,6 +684,11 @@ function setupControls(){
  steeringSlider.min=String(Math.round(STEERING_MIN*100));steeringSlider.max=String(Math.round(STEERING_MAX*100));
  const showSteering=()=>{const value=Math.round(steeringSensitivity*100);steeringSlider.value=String(value);steeringOutput.value=value+'%';steeringOutput.textContent=value+'%';};
  showSteering();steeringSlider.addEventListener('input',()=>{steeringSensitivity=normalizeSteeringSensitivity(Number(steeringSlider.value)/100);showSteering();try{localStorage.setItem(steeringKey,String(steeringSensitivity));}catch{}});
+ const balanceSlider=$('handlingBalance'),balanceOutput=$('handlingBalanceValue');
+ balanceSlider.min=String(HANDLING_MIN*100);balanceSlider.max=String(HANDLING_MAX*100);
+ const showBalance=()=>{const value=Math.round(handlingBalance*100),sign=value>0?'+':value<0?'−':'',label=value<0?'Understeer':value>0?'Oversteer':'Balanced';const desc=value===0?'0 · Balanced':sign+Math.abs(value)+' · '+label;
+  balanceSlider.value=String(value);balanceOutput.value=desc;balanceOutput.textContent=desc;balanceSlider.setAttribute('aria-valuetext',desc);};
+ showBalance();balanceSlider.addEventListener('input',()=>{handlingBalance=normalizeHandlingBalance(Number(balanceSlider.value)/100);showBalance();try{localStorage.setItem(handlingKey,String(handlingBalance));}catch{}});
 
  if(cupStage){for(const key of ['difficulty','weather','racers','circuit','trackEditor'])$(key).disabled=true;}
  // The first gesture anywhere unlocks audio and starts the menu theme.

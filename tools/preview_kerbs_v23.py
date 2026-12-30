@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native V23 kerb proof: original course GLB vs exact runtime rounded block geometry with actual material parameters and controlled simplified lighting. Not gameplay or hardware FPS."""
+"""Native kerb proof: original GLB or KERB_BASELINE_JSON runtime snapshot vs current rounded block geometry, with actual material parameters and controlled lighting. Not gameplay or hardware FPS."""
 import ctypes as C, os, pathlib, re, json, struct, time, subprocess
 import numpy as np
 from PIL import Image,ImageDraw
@@ -75,6 +75,10 @@ def upload(p,k,v):
  elif a.shape==(3,):uniform(p,k,a)
  else:uniform(p,k,float(v))
 data=json.loads(subprocess.check_output(['node','tools/kerb-scene-v23.mjs',str(W/H)],cwd=ROOT,text=True))
+comparison=os.getenv('KERB_BASELINE_JSON');previous=json.loads(pathlib.Path(comparison).read_text()) if comparison else None
+if previous:
+ for key in ['view','projection','eye']:
+  assert np.allclose(previous[key],data[key]),'Unmatched baseline camera '+key
 V=np.array(data['view']).reshape((4,4),order='F');Pj=np.array(data['projection']).reshape((4,4),order='F');eye=data['eye']
 hdr='#version 300 es\nprecision highp float; precision highp int;\n'
 vs=hdr+'''layout(location=0)in vec3 position;layout(location=1)in vec3 norm;layout(location=2)in vec3 color;
@@ -113,6 +117,7 @@ j,get=glb('hero-course-ao.glb');old=[];base=[]
 for ni in [0,1,2,35,36]:
  for prim in j['meshes'][ni]['primitives']:
   (old if 'Curb ' in j['materials'][prim['material']]['name'] else base).append(mesh(prim,j,get))
+if previous:old=[mesh_array(k['packed'],k['indices']) for k in previous['kerbs']]
 j,get=glb('gt3-high.glb');cars=[]
 car=data['car'];yaw=car['yaw'];cs=np.cos(yaw);sn=np.sin(yaw);carM=np.eye(4);carM[:3,:3]=.84*np.array([[cs,0,sn],[0,1,0],[-sn,0,cs]]);carM[:3,3]=[car['x'],car['y'],car['z']]
 for node in j['nodes']:
@@ -126,18 +131,19 @@ def render(useNew):
  G.glUseProgram(prog);uniform(prog,'view',V);uniform(prog,'proj',Pj);uniform(prog,'model',np.eye(4));uniform(prog,'eye',eye);uniform(prog,'kind',0)
  for m in base:draw(m)
  for m,d in cars:uniform(prog,'model',m);draw(d)
- uniform(prog,'model',np.eye(4));uniform(prog,'kind',1);uniform(prog,'rough',data['finish']['roughness'] if useNew else .72)
- uniform(prog,'coat',data['finish']['clearcoat'] if useNew else 0.);uniform(prog,'coatR',data['finish']['clearcoatRoughness'] if useNew else .10)
+ uniform(prog,'model',np.eye(4));uniform(prog,'kind',1);finish=data['finish'] if useNew else previous['finish'] if previous else {'roughness':.72,'clearcoat':0.,'clearcoatRoughness':.10}
+ uniform(prog,'rough',finish['roughness']);uniform(prog,'coat',finish['clearcoat']);uniform(prog,'coatR',finish['clearcoatRoughness'])
  for m in new if useNew else old:draw(m)
  G.glFinish();assert G.glGetError()==0
  a=np.empty((H,W,4),dtype='u1');G.glReadPixels(0,0,W,H,0x1908,0x1401,a.ctypes.data);return a[::-1,:,:3].copy()
 out=pathlib.Path(os.getenv('VIS_OUTPUT','/tmp/dm23-kerb-proof'));out.mkdir(exist_ok=True)
 before,after=render(False),render(True);delta=np.max(abs(after.astype(float)-before.astype(float)),axis=2)
-change=float((delta>4).mean());assert change>.015,change
+change=float((delta>4).mean());assert change>(.003 if previous else .015),change
 Image.fromarray(before).save(out/'before.png');Image.fromarray(after).save(out/'after.png')
 canvas=Image.new('RGB',(W*2,H+50),(12,18,27));txt=ImageDraw.Draw(canvas)
-for k,(img,label) in enumerate([(before,'V22 | original angular painted strip'),(after,'V23 | closed rounded enamel blocks')]):
+labels=['V38 | broad shallow-crowned kerb','V39 | 35% narrower elliptical dome'] if previous else ['V22 | original angular painted strip','Runtime | closed rounded enamel blocks']
+for k,(img,label) in enumerate(zip([before,after],labels)):
  canvas.paste(Image.fromarray(img),(k*W,50));txt.text((12+k*W,11),label,fill='white');txt.text((12+k*W,29),'Actual geometry + controlled material/light diagnostic (not gameplay)',fill=(185,204,223))
 canvas.save(out/'comparison.jpg',quality=94)
 print('changed pixels >4 levels',change,'native GL errors zero',flush=True)
-(out/'result.json').write_text(json.dumps({'station':data['station'],'close':data['close'],'pixel_change_fraction':change,'width':W,'height':H,'matched':'original GLB vs runtime closed blocks using actual material constants, controlled native lighting, no gameplay HUD or full HDRI'},indent=2)+'\n')
+(out/'result.json').write_text(json.dumps({'station':data['station'],'close':data['close'],'pixel_change_fraction':change,'width':W,'height':H,'matched':('previous live runtime mesh vs current runtime mesh, same camera and actual clearcoat constants' if previous else 'original GLB vs runtime closed blocks')+'; controlled native lighting, no gameplay HUD or full HDRI'},indent=2)+'\n')
