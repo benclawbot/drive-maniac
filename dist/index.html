@@ -113,6 +113,16 @@ body[data-handheld="true"] .dash canvas{width:clamp(92px,25vmin,128px)}
 .result-caption{display:block;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.075em;color:#b6cbd5;margin:0 0 4px;line-height:1.15}
 #place{display:block;font-size:clamp(27px,6vw,38px);font-weight:950;line-height:1.05;color:#eef7fa;letter-spacing:-.05em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #place.result-winner{color:var(--sun)}
+.result-place-row{display:flex;align-items:center;gap:7px;min-width:0}
+#resultTrophy{display:inline-flex;flex:0 1 50px;min-width:27px;max-width:50px;aspect-ratio:64/70;align-items:center;justify-content:center;filter:drop-shadow(0 2px 3px #0005)}
+#resultTrophy[hidden]{display:none!important}
+#resultTrophy svg{width:100%;height:100%;overflow:visible}
+#resultTrophy[data-medal="gold"]{--cup-light:#fff5b9;--cup-mid:#ffca42;--cup-dark:#aa691c}
+#resultTrophy[data-medal="silver"]{--cup-light:#f1faff;--cup-mid:#b3cbd9;--cup-dark:#567082}
+#resultTrophy[data-medal="bronze"]{--cup-light:#ffdab4;--cup-mid:#df9157;--cup-dark:#814527}
+#result .result-actions button:focus,#result #cupResult button:focus{outline:2px solid #fff5ab;outline-offset:2px}
+#result .result-actions:has(button:focus) #again:not(:focus){background:#1d3443;color:#f6fafb;border:1px solid #6f8d9e66}
+#result .result-actions button:not(#again):focus{background:var(--sun);color:var(--ink);border-color:var(--sun)}
 #finishTime{font-size:clamp(24px,5.5vw,34px);font-weight:900;line-height:1.12;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:#f6fafb;white-space:nowrap;margin:0}
 #record{font-size:12px;line-height:1.35;margin:5px 0 0;font-weight:650;color:#c0d3dc;overflow-wrap:anywhere}
 #record.new-best{color:#d8f76a}
@@ -148,6 +158,7 @@ body[data-handheld="true"] .dash canvas{width:clamp(92px,25vmin,128px)}
 #result .result-actions [hidden]{display:none!important}
 @media(max-width:440px){
  #result .result-card{border-radius:14px}
+ #resultTrophy{max-width:35px}
  .result-head{padding:13px 13px 10px}.result-brandstamp{display:none}
  .result-body{padding:11px 12px}.result-summary{padding:10px;gap:9px}.result-summary>div+div{padding-left:9px}
  .result-section-head{margin:13px 0 7px}
@@ -158,6 +169,12 @@ body[data-handheld="true"] .dash canvas{width:clamp(92px,25vmin,128px)}
  .standing-livery{margin-right:5px}
  .standing-value{font-size:14px}.standing-detail{font-size:11px}
  .result-actions{padding:10px 12px 12px;gap:7px}
+}
+@media(max-width:360px){
+ .result-summary{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}
+ .result-caption{font-size:10px;letter-spacing:.035em}
+ .result-place-row{gap:4px}#place{font-size:23px;white-space:nowrap;overflow-wrap:normal}
+ #resultTrophy{min-width:25px;max-width:29px}
 }
 @media(orientation:landscape) and (max-height:480px){
  #result{padding:6px 10px}
@@ -173,6 +190,7 @@ body[data-handheld="true"] .dash canvas{width:clamp(92px,25vmin,128px)}
  .result-body{display:grid;grid-template-columns:minmax(118px,.63fr) minmax(0,1.37fr);align-items:start;gap:10px 14px}
  .result-summary{grid-template-columns:1fr;gap:7px;padding:11px}
  .result-summary>div+div{border-left:0;border-top:1px solid #ffffff18;padding-left:0;padding-top:7px}
+ #resultTrophy{max-width:37px}
  #place{font-size:30px}#finishTime{font-size:27px}.result-caption{font-size:11px}
  .result-section-head{margin:0 0 6px}
  .race-standings td,.race-standings tbody th{padding:4px 7px}
@@ -217,7 +235,7 @@ body[data-handheld="true"] .dash canvas{width:clamp(92px,25vmin,128px)}
    <div class="result-brandstamp" aria-hidden="true">DRIVE<br>MANIAC</div>
   </header>
   <div class="result-body" id="resultBody" tabindex="0" aria-label="Race results details">
-   <div class="result-summary"><div><span class="result-caption">Your position</span><strong id="place">1 / 5</strong></div><div><span class="result-caption">Race time</span><p id="finishTime">0:00.0</p><p id="record"></p></div></div>
+   <div class="result-summary"><div><span class="result-caption">Your position</span><div class="result-place-row"><strong id="place">1 / 5</strong><span id="resultTrophy" role="img" hidden><svg viewBox="0 0 64 70" aria-hidden="true"><defs><linearGradient id="trophyMetal" x1="0" x2="1" y1=".1" y2=".85" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="var(--cup-light)"/><stop offset=".34" stop-color="var(--cup-mid)"/><stop offset=".62" stop-color="var(--cup-dark)"/><stop offset=".83" stop-color="var(--cup-light)"/><stop offset="1" stop-color="var(--cup-mid)"/></linearGradient></defs><path d="M15 11H5v8c0 10 6 15 16 15m28-23h10v8c0 10-6 15-16 15" fill="none" stroke="var(--cup-mid)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 6h38v11c0 14-7 23-15 26v10h8l3 5H17l3-5h8V43c-8-3-15-12-15-26Z" fill="url(#trophyMetal)" stroke="var(--cup-dark)" stroke-width="1.2"/><path d="M17 10h30M19 14v6c0 8 4 13 8 16" fill="none" stroke="var(--cup-light)" stroke-width="2" opacity=".8" stroke-linecap="round"/><path d="M14 58h36l4 8H10Z" fill="var(--cup-dark)"/><rect x="21" y="60" width="22" height="4" rx="1" fill="var(--cup-mid)"/></svg></span></div></div><div><span class="result-caption">Race time</span><p id="finishTime">0:00.0</p><p id="record"></p></div></div>
    <section aria-labelledby="raceStandingsTitle">
     <div class="result-section-head"><h3 id="raceStandingsTitle">Classification</h3><span id="resultCount"></span></div>
     <table class="race-standings" aria-label="Race classification"><colgroup><col class="rank-col"><col><col class="time-col"></colgroup><thead><tr><th scope="col">Pos</th><th scope="col">Driver</th><th scope="col">Time / status</th></tr></thead><tbody id="raceStandings"></tbody></table>
@@ -225,7 +243,7 @@ body[data-handheld="true"] .dash canvas{width:clamp(92px,25vmin,128px)}
    </section>
    <section id="cupResult" hidden></section>
   </div>
-  <footer class="result-actions"><button class="primary" id="again">Race again</button></footer>
+  <footer class="result-actions"><button type="button" class="primary" id="again">Main Menu</button></footer>
  </section>
 </div>
-<script type="module" src="./game-ffb67fba28df19cf.js"></script></body></html>
+<script type="module" src="./game-b27ad860e11736a6.js"></script></body></html>

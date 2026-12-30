@@ -22,6 +22,7 @@ export function raceResultModel(race,{courseName='',weather='sun',difficulty='ha
   context:goal+' '+(goal===1?'lap':'laps')+' · '+(labels[weather]||'Dry')+' · '+(rows.length===1?'Time trial':String(difficulty).replace(/^./,v=>v.toUpperCase())+' difficulty'),
   position:rows.length===1?'SOLO':(player?.rank||'—')+' / '+rows.length,
   winner:player?.rank===1&&rows.length>1,
+  podium:rows.length>1&&player&&hasTime(player)?(['','gold','silver','bronze'][player.rank]||null):null,
   time:formatResultTime(player?.finishTime),
   total:rows.length,finished,
   note:finished===rows.length?'All drivers finished.':'Standings at your finish. Remaining drivers are still on track.',
@@ -41,6 +42,7 @@ export function renderRaceResults(doc,model){
  $('resultContext').textContent=model.context;
  $('place').textContent=model.position;
  $('place').classList.toggle('result-winner',model.winner);
+ const trophy=$('resultTrophy');if(trophy){trophy.hidden=!model.podium;trophy.setAttribute('data-medal',model.podium||'');trophy.setAttribute('aria-label',model.podium?model.podium[0].toUpperCase()+model.podium.slice(1)+' trophy':'');}
  $('finishTime').textContent=model.time;
  $('resultCount').textContent=model.finished+'/'+model.total+' finished';
  $('resultNote').textContent=model.note;
@@ -56,4 +58,35 @@ export function renderRaceResults(doc,model){
   row.append(rank,driver,timing);return row;
  }));
  const scroll=$('resultBody');if(scroll)scroll.scrollTop=0;
+}
+
+
+// Focus the primary action and support controller navigation without allowing
+// a handbrake held across the finish line to accept the result by accident.
+export function createResultActionNavigation(doc){
+ const result=()=>doc.getElementById('result'),menu=()=>doc.getElementById('again');
+ const buttons=()=>Array.from(result()?.querySelectorAll('.result-actions button, #cupResult button')||[]).filter(b=>!b.disabled&&!b.closest('[hidden]'));
+ let armed=false,previous='';
+ const select=b=>{if(b){b.focus({preventScroll:true});}};
+ const move=step=>{const list=buttons(),i=list.indexOf(doc.activeElement);if(list.length)select(list[i<0?0:(i+step+list.length)%list.length]);};
+ const open=()=>{armed=false;previous='';select(menu());};
+ const key=e=>{
+  if(result()?.hidden!==false)return false;
+  if(e.code==='Escape'){e.preventDefault();if(!e.repeat)menu()?.click();}
+  else if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code)&&buttons().includes(doc.activeElement)){e.preventDefault();move(['ArrowLeft','ArrowUp'].includes(e.code)?-1:1);}
+  // Enter/Space retain native button behavior. Don't route them to driving input.
+  return true;
+ };
+ const poll=g=>{
+  if(result()?.hidden!==false||!g){armed=false;previous='';return;}
+  const down=i=>!!g.buttons?.[i]?.pressed,axis=g.axes||[];
+  const command=down(1)?'back':down(0)?'accept':down(14)||down(12)||axis[0]<-.65||axis[1]<-.65?'prev':down(15)||down(13)||axis[0]>.65||axis[1]>.65?'next':'';
+  if(!command){armed=true;previous='';return;}
+  if(!armed||command===previous)return;
+  previous=command;
+  if(command==='accept')(buttons().includes(doc.activeElement)?doc.activeElement:menu())?.click();
+  else if(command==='back')menu()?.click();
+  else move(command==='prev'?-1:1);
+ };
+ return {open,key,poll};
 }

@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V40**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V41**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,12 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V41 — podium trophies and main-menu return
+
+- The existing return-to-menu action is correctly labelled **Main Menu**, is focused first when results appear, and remains pinned alongside Watch Replay in portrait and landscape.
+- Gold, silver and bronze cup artwork identifies actual first-, second- and third-place finishes; time trials and other places show no trophy.
+- Arrow keys or controller D-pad/left stick switch results actions. Enter/Space or A confirms, Escape/B returns to the menu. Held race inputs must be released before controller confirmation. Championship progress is saved before returning.
 
 ## V40 — responsive race classification
 
