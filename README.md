@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V46**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V47**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,12 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V47 — tougher AI competition
+
+- The four existing choices (Easy, Normal, Hard, Expert) and default Hard are retained. Rivals carry more pace through bends, react more decisively, hesitate less often, and use throttle more effectively to overcome normal drivetrain drag on clear road. Jump approaches remain protected.
+- AI and player use the same engine, grip and top-speed limits; no rubber-banding or hidden strength/speed boosts. Player handling, boost allowance and controls are unchanged.
+- Five-car fixed-step one-lap benchmarks across all ten circuits and all four levels show faster median opponents and a consistent difficulty ladder. Real-device challenge still depends on player skill.
 
 ## V46 — clean flyovers and multi-level custom tracks
 

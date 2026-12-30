@@ -8,10 +8,10 @@ const mod=(x,n)=>((x%n)+n)%n;
 const signed=(a,b,n)=>mod(a-b+n/2,n)-n/2;
 const speedOf=c=>Math.hypot(c.vx,c.vz);
 const raceTraits=Object.freeze({
- easy:{aggression:.45,headway:.72,passDelay:1.4,mistakeRate:.28,mistakeLoss:.22},
- normal:{aggression:.66,headway:.60,passDelay:1.06,mistakeRate:.18,mistakeLoss:.16},
- hard:{aggression:.82,headway:.48,passDelay:.88,mistakeRate:.10,mistakeLoss:.10},
- expert:{aggression:.95,headway:.42,passDelay:.74,mistakeRate:.04,mistakeLoss:.065}
+ easy:{aggression:.51,headway:.68,passDelay:1.25,mistakeRate:.22,mistakeLoss:.19},
+ normal:{aggression:.75,headway:.54,passDelay:.97,mistakeRate:.13,mistakeLoss:.13},
+ hard:{aggression:.89,headway:.44,passDelay:.80,mistakeRate:.06,mistakeLoss:.085},
+ expert:{aggression:1,headway:.39,passDelay:.68,mistakeRate:.015,mistakeLoss:.045}
 });
 // A pure integer hash of station-zone, lap and car ID. One mistake opportunity
 // per sector, stable across frame rates, pauses, and identical race replays.
@@ -80,7 +80,7 @@ export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geome
  const profile=getRivalProfile(c.id),dirtBlend=c.air?(r.gravel?1:0):contactDirtBlend(r,c),traits=rivalRaceTraits(profile,baseTraits,grip,r,dirtBlend);
  const speed=speedOf(c),step=r.n/r.length,p=mod(c.progress,r.n),bend=curvature(r,p),rivals=rivalsAlong(r,c,others,step);
  // Clamp lane to the actual same-level road envelope; jumps narrow to centre.
- const lineLimit=Math.max(.5,r.width*.5-1.62),baseLane=clamp(c.lane||0,-lineLimit,lineLimit),gapApproach=r.stuntGap!==false&&(p>RAMP.start-38||p<JUMP_LANDING.end);
+ const lineLimit=Math.max(.5,r.width*.5-1.62),baseLane=clamp(c.lane||0,-lineLimit,lineLimit),gapApproach=r.stuntGap!==false&&(p>RAMP.start-60||p<JUMP_LANDING.end);
  // Continuous crests also reward a clean, settled trajectory. Leave distinct
  // launch lanes available; the original physical gap remains centre-seeking.
  const crest=others.length>1&&r.stuntGap===false?r.stunts?.find(st=>p>=st.start-26*step&&p<=st.end+4*step):null,crestApproach=Boolean(crest),neutralJump=gapApproach||crestApproach;
@@ -124,7 +124,7 @@ export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geome
  const mistake=racecraftMistake(c,r,traits,!neutralJump&&!c.air&&bend<.095&&rivals.every(v=>Math.abs(v.gap)>6));
  lane=clamp(lane+mistake.offset,-lineLimit,lineLimit);
  if(wantsBox&&laneTransitionOpen(preferred,c.lateral,rivals,speed,traits.aggression))lane=preferred;
- const look=clamp((3.7+speed*tune.look*(neutralJump?1:profile.look))*(1-.20*clamp(bend/.18,0,1)),4,crestApproach?8.5:13);
+ const look=clamp((3.7+speed*tune.look*(neutralJump?1:profile.look))*(1-.20*clamp(bend/.18,0,1)),4,neutralJump?8.5:13);
  let q=routePose(r,p+look*step,lane);
  // In the last few metres, aim along the physical launch tangent rather
  // than turning early toward a curve beyond the descending catch surface.
@@ -151,7 +151,7 @@ export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geome
  // Brake before a bend rather than braking after the steering error appears.
  // Local curve speed + reachable braking distance; same vehicle grip limit.
  // Short horizon preserves the established fast GT3 race pace.
- if(!gapApproach){for(const metres of [11,20]){
+ if(!gapApproach||p<RAMP.start){for(const metres of [11,20]){
   const future=p+metres*step,dirt=dirtAt(r,future),upcoming=paceAt(curvature(r,future),dirt),reachable=Math.sqrt(upcoming*upcoming+2*8.0*Math.min(grip,previewGrip(dirt))*metres);
   desired=Math.min(desired,reachable);
  }}
@@ -169,5 +169,13 @@ export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geome
  }
  // Never command reverse, including on a blocked start grid. The regular
  // physics resolves any unavoidable contact and all launch/landing geometry.
- return {steer:clamp(err*tune.turn,-1,1),throttle:clamp((desired-speed)*.43,0,1),brake:clamp((speed-desired)*.34,0,1),handbrake:Math.abs(err)>.77&&speed>8.5?.15:0,headingTarget:target,headingStrength:tune.heading,noReverse:true};
+ // The old proportional-only throttle backed off several m/s below its
+ // target, even on an empty straight. Compensate for ordinary drivetrain
+ // drag using legal throttle, with a ramp/turn and traffic safety taper.
+ const error=desired-speed,rolloff=clamp((speed-(MAX_DRIVE_SPEED-4))/4,0,1);
+ const governor=1-rolloff*rolloff*(3-2*rolloff)*(1-(MAX_DRIVE_SPEED/26.4)**2);
+ const hold=clamp((speed/26.4)**2/Math.max(.6,governor),0,1);
+ const clearRoad=!neutralJump&&Math.abs(err)<.25&&bend<.085&&!rivals.some(v=>v.gap>0&&v.gap<18&&Math.abs(v.o.lateral-c.lateral)<2.0);
+ const feed=clearRoad?tune.drive*hold*clamp((error+.25)/.65,0,1):0;
+ return {steer:clamp(err*tune.turn,-1,1),throttle:error>0?clamp(error*.43+feed,0,1):0,brake:clamp(-error*.34,0,1),handbrake:Math.abs(err)>.77&&speed>8.5?.15:0,headingTarget:target,headingStrength:gapApproach?1:tune.heading,steeringSensitivity:tune.steering,noReverse:true};
 }
