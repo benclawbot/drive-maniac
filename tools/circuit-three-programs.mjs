@@ -31,7 +31,7 @@ const texture=()=>new T.Texture();
 const tex=Object.fromEntries(['rock','grass','sand','detail','erosion','biomeBase','biomeAccent','plaster','roof','pavers','wood','woodNormal','woodArm','metal','metalNormal','metalArm','brick','brickNormal','brickArm','brickAlt','brickAltNormal','brickAltArm','stone','stoneNormal','stoneArm'].map(k=>[k,texture()]));
 const scan={map:texture(),normalMap:texture(),roughnessMap:texture()};
 const foliage=texture();
-const roadProbe={field:texture(),detail:texture(),lightField:texture(),texture:new T.CubeTexture(),position:new T.Vector3()};
+const roadProbe={field:texture(),detail:texture(),wear:texture(),lightField:texture(),texture:new T.CubeTexture(),position:new T.Vector3()};
 const loader=new GLTFLoader();
 async function model(name){const bytes=fs.readFileSync(new URL('../assets/runtime/'+name,import.meta.url));return (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')).scene;}
 const [treesHigh,treesFar,treesDistant,crags]=await Promise.all(['hero-botanical.glb','hero-botanical-far.glb','hero-botanical-distant.glb','crag-variants.glb'].map(model));

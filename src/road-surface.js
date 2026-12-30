@@ -6,6 +6,24 @@ import {roadLightingControl,ROAD_LIGHT_GLSL} from './cinematic-lighting.js';
 // 0 dry (including night), 1 rain, 2 snow. Only this small uniform changes with weather.
 export const surfaceWeather={value:0};
 const TAU=Math.PI*2;
+// One extra mipmapped material sample; no time-dependent noise, decals,
+// extra geometry or draw pass. The field is 64m in world space, so patch
+// sizes do not grow with the length of a circuit. The rotated sampling
+// and slow second frequency break the appearance of repeated tiles.
+// This exact snippet is also used by the native before/after test.
+export const ASPHALT_WEAR_GLSL=`
+   vec2 rdWeatherUV=mat2(.857,.515,-.515,.857)*roadWorld.xz*(1./64.)+vec2(roadWorld.y*.012,.283);
+   vec4 rdWear=texture2D(roadWear,rdWeatherUV);
+   float rdMacro=clamp(rdWear.r*.84+.16*(.5+.5*sin(roadWorld.x*.054+cos(roadWorld.z*.041)*1.9)),0.,1.);
+   float rdResurface=1.+(rdWear.g-.502)*.78;
+   float rdRacingCentre=(rdPatch-.54)*2.1;
+   float rdLine=1.-smoothstep(.40,1.75,abs(rdLat-rdRacingCentre));
+   float rdWheel=1.-smoothstep(.15,.42,abs(abs(rdLat-rdRacingCentre)-.93));
+   float rdTraffic=(rdLine*.075+rdWheel*.095)*(.33+.67*rdWear.r);
+   rdAsphalt*=mix(.46,1.62,rdMacro)*rdResurface*(1.-.55*rdWear.b)*(1.-rdTraffic);
+   rdWear.a=clamp(.5+(rdBlood.r-.516)*1.85+(rdAggregate-.5)*.23,.08,.92);
+   rdAsphalt*=mix(.72,1.29,rdWear.a);
+   `;
 function fieldSettings(t){
  t.colorSpace=T.NoColorSpace;t.wrapS=T.RepeatWrapping;t.wrapT=T.ClampToEdgeWrapping;
  t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=4;return t;
@@ -22,7 +40,8 @@ export async function loadRoadProbe(){
  }catch(e){console.warn('Corner reflection probe unavailable',e);return {};}})();
  const detailJob=new T.TextureLoader().loadAsync('./assets/pbr/bloodshot-asphalt-v1.png').then(t=>{fieldSettings(t);t.wrapT=T.RepeatWrapping;return t;}).catch(()=>null);
  const lightJob=new T.TextureLoader().loadAsync('./assets/pbr/road-lightfield-v24.png').then(t=>{fieldSettings(t);t.flipY=false;return t;}).catch(()=>null);
- const [field,probe,detail,lightField]=await Promise.all([fieldJob,probeJob,detailJob,lightJob]);return {...probe,field,detail,lightField};
+ const wearJob=new T.TextureLoader().loadAsync('./assets/pbr/asphalt-weathering-v34.jpg').then(t=>{fieldSettings(t);t.wrapT=T.RepeatWrapping;return t;}).catch(()=>null);
+ const [field,probe,detail,lightField,wear]=await Promise.all([fieldJob,probeJob,detailJob,lightJob,wearJob]);return {...probe,field,detail,lightField,wear};
 }
 // The authored road has five vertices in each sample cross-section. Use its
 // true branch/index, including exactly overlapping decks. Validate every centre
@@ -45,7 +64,7 @@ export function setRoadCoordinates(mesh,track,span=null){
  g.setAttribute('raceSurface',new T.BufferAttribute(ar,3));return Boolean(ordered||rampRows);
 }
 export function tuneRoadSurface(mesh,track,probe=null,span=null){
- const ordered=setRoadCoordinates(mesh,track,span),m=mesh.material,hasProbe=Boolean(probe?.texture),field=probe?.field||neutralField(),detail=probe?.detail,lightField=probe?.lightField;
+ const ordered=setRoadCoordinates(mesh,track,span),m=mesh.material,hasProbe=Boolean(probe?.texture),field=probe?.field||neutralField(),detail=probe?.detail,lightField=probe?.lightField,wear=probe?.wear;
  m.userData.trackSpaceRoad=true;m.userData.authoredRoadCoordinates=ordered;
  // Bitumen is rough dielectric aggregate. A permanent car-paint clearcoat made
  // even sunlit dry asphalt look like a plastic runway; the wet layer is local now.
@@ -53,12 +72,12 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
  m.metalness=0;m.color.setScalar(1.38);m.roughness=.78;m.envMapIntensity=.76;
  const hwidth=track.width/2,edge=(hwidth-.73).toFixed(4);
  m.onBeforeCompile=shader=>{
-  const u=shader.uniforms;u.surfaceWeather=surfaceWeather;u.roadField={value:field};if(detail)u.bloodRoad={value:detail};u.roadLightingControl=roadLightingControl;if(lightField)u.roadLightField={value:lightField};
+  const u=shader.uniforms;u.surfaceWeather=surfaceWeather;u.roadField={value:field};if(detail)u.bloodRoad={value:detail};if(wear)u.roadWear={value:wear};u.roadLightingControl=roadLightingControl;if(lightField)u.roadLightField={value:lightField};
   if(hasProbe){u.cornerProbe={value:probe.texture};u.cornerProbeCenter={value:probe.position};}
   shader.vertexShader='attribute vec3 raceSurface; varying vec3 roadFrame; varying vec3 roadWorld;\n'+shader.vertexShader;
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    roadFrame=raceSurface;roadWorld=(modelMatrix*vec4(position,1.0)).xyz;`);
-  shader.fragmentShader='varying vec3 roadFrame; varying vec3 roadWorld; uniform float surfaceWeather; uniform sampler2D roadField;\n'+(detail?'uniform sampler2D bloodRoad;\n':'')+(hasProbe?'uniform samplerCube cornerProbe; uniform vec3 cornerProbeCenter;\n':'')+'uniform vec2 roadLightingControl;\n'+(lightField?'uniform sampler2D roadLightField;\n':'')+ROAD_LIGHT_GLSL+shader.fragmentShader;
+  shader.fragmentShader='varying vec3 roadFrame; varying vec3 roadWorld; uniform float surfaceWeather; uniform sampler2D roadField;\n'+(detail?'uniform sampler2D bloodRoad;\n':'')+(wear?'uniform sampler2D roadWear;\n':'')+(hasProbe?'uniform samplerCube cornerProbe; uniform vec3 cornerProbeCenter;\n':'')+'uniform vec2 roadLightingControl;\n'+(lightField?'uniform sampler2D roadLightField;\n':'')+ROAD_LIGHT_GLSL+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    float rdLat=roadFrame.x;
    vec2 rdPhase=roadFrame.yz;
@@ -96,6 +115,7 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    rdAsphalt*=mix(.54,1.47,rdPatch)*(1.-.59*rdRubber);
    rdAsphalt+=vec3(.029,.031,.031)*rdGravel*(1.-rdRubber*.61);
    rdAsphalt+=vec3(.022,.017,.012)*rdVerge*(.22+rdAggregate*.78);
+   ${wear?`${ASPHALT_WEAR_GLSL}`:'vec4 rdWear=vec4(.5,.502,0.,.5);'}
    ${span?.stunt?'rdAsphalt*=.69;':''}
    float rdAA=max(fwidth(rdLat)*.72,.006);
    float rdStripe=1.-smoothstep(.071-rdAA,.099+rdAA,abs(abs(rdLat)-${edge}));
@@ -120,7 +140,7 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    rdSnowColour=mix(rdSnowColour,rdOchre,rdPaint*(.025+.11*(1.-rdPowder)));
    diffuseColor.rgb=mix(rdDryPaint,rdSnowColour,rdSnow)*(1.-.075*rdEdgeOcc);`);
   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-   float rdDryRough=clamp(roughnessFactor+.13+(rdBlood.b-.759)*.20+(rdPatch-.5)*.19-rdRubber*.12,.58,.96);
+   float rdDryRough=clamp(roughnessFactor+.13+(rdBlood.b-.759)*.20+(rdPatch-.5)*.19-rdRubber*.12+(rdWear.r-.5)*.12+(rdWear.a-.5)*.09-(rdWear.g-.502)*.14,.58,.96);
    roughnessFactor=mix(rdDryRough,.255,rdFilm);
    roughnessFactor=mix(roughnessFactor,.095+.035*(1.-rdBasin),rdPuddle);
    roughnessFactor=mix(roughnessFactor,mix(.89,.53,rdCompaction),rdSnow);`);
@@ -151,5 +171,5 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    #endif
    #include <opaque_fragment>`);
  };
- m.customProgramCacheKey=()=> 'cascade-route-wear-bloodshot-v1-'+Boolean(detail)+'-'+hasProbe+'-'+Boolean(span)+'-'+Boolean(span?.stunt)+'-light-v24-'+Boolean(lightField);m.needsUpdate=true;
+ m.customProgramCacheKey=()=> 'cascade-route-wear-bloodshot-v1-'+Boolean(detail)+'-'+hasProbe+'-'+Boolean(span)+'-'+Boolean(span?.stunt)+'-light-v24-'+Boolean(lightField)+'-weathering-v34-'+Boolean(wear);m.needsUpdate=true;
 }

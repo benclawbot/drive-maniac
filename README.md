@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V33**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V34**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,10 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V34 — irregular asphalt weathering
+
+All tarmac circuits use a compact, deterministic 64 m world-space material atlas with multiscale faded aggregate, differently aged repairs, fine branching cracks and a variably worn racing line. Retains the original scanned albedo/normal/roughness, adds one mipmapped texture sample and no new draw pass or geometry. The original wetness, puddles, snow, and dirt-sector masks remain intact; no driving physics changes. The packed 1024 px RGB atlas is reproducible with `tools/bake-asphalt-weathering-v34.py`. Native material comparison: `tools/validate_asphalt_weathering_gl.py`.
 
 ## V33 — continuous vineyard ground
 

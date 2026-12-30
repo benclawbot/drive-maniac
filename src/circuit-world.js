@@ -293,7 +293,7 @@ function createRoad(group,track,spec,scan,probe,landTextures,hf,groundNear){
  }else{
   // Cascade-specific lighting probes and baked road shadows must never be
   // projected into unrelated layouts. Shared wear atlas and dynamic wetness remain.
-  tuneRoadSurface(road,track,{field:probe?.field,detail:probe?.detail});
+  tuneRoadSurface(road,track,{field:probe?.field,detail:probe?.detail,wear:probe?.wear});
   m.userData.roadMap=scan?.map;
   installDirtSurfaceShader(m,road,track,landTextures,scan);
  }
