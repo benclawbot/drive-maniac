@@ -225,7 +225,7 @@ export function mountReplayControls(document,player,{onOpen=()=>{},onClose=()=>{
  const makeEntry=(parent,id)=>{
   if(!parent)return null;const b=document.createElement('button');b.type='button';b.id=id;b.textContent='Watch replay';b.hidden=true;b.className='replay-entry';b.addEventListener('click',()=>{if(player.available)onOpen();});parent.append(b);return b;
  };
- const menu=makeEntry(document.querySelector('#menu .secondary'),'watchReplay'),result=makeEntry(document.querySelector('#result .result-card'),'watchFinishReplay');
+ const menu=makeEntry(document.querySelector('#menu .secondary'),'watchReplay'),result=makeEntry(document.querySelector('#result .result-actions')||document.querySelector('#result .result-card'),'watchFinishReplay');
  const style=document.createElement('style');style.textContent=`
  #replayHud{position:absolute;z-index:7;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));width:min(760px,calc(100% - 16px));max-width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px);margin:auto;padding:12px;border:1px solid #ffffff35;border-radius:12px;background:#071724ec;box-shadow:0 6px 26px #0006;color:#f1f9fb;font-size:14px;touch-action:pan-y}
  #replayHud[hidden]{display:none!important}
@@ -238,7 +238,7 @@ export function mountReplayControls(document,player,{onOpen=()=>{},onClose=()=>{
  #replayHud #replayTimeline{display:block;width:100%;min-height:24px;margin:3px 0 7px;accent-color:#ffce42;touch-action:none}
  #replayHud #replayClock{font-variant-numeric:tabular-nums;color:#dcecf1;font-size:12px}
  .replay-entry{min-height:41px;white-space:normal}
- #result .replay-entry{width:100%;margin-top:10px}
+ #result .replay-entry{width:100%;margin-top:0}
  @media(max-width:520px){#replayHud{padding:8px}#replayHud .replay-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#replayHud .replay-play{grid-row:1}#replayHud button,#replayHud select{font-size:12px;min-height:36px}#replayHud #replayTimeline{margin:0 0 5px}}
  @media(orientation:landscape) and (max-height:450px){#replayHud{padding:6px 9px}#replayHud header{margin:0}#replayHud .replay-row{grid-template-columns:auto minmax(0,1.4fr) minmax(62px,.65fr) minmax(0,1.3fr)}#replayHud button,#replayHud select{min-height:34px}}
  `;document.head.append(style);

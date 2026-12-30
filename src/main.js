@@ -9,6 +9,7 @@ import {createSceneryOcclusion} from './scenery-occlusion.js';
 import {createCircuitLife} from './circuit-life.js';
 import {planCircuitHazards,createCircuitHazards,hazardGrip,hazardCue} from './circuit-hazards.js';
 import {driverIdentity} from './rival-personality.js';
+import {raceResultModel,renderRaceResults,formatResultTime} from './race-results.js';
 import {mountChampionship,readChampionshipStage,submitChampionshipResult,mountChampionshipResult,championshipStageURL} from './championship.js';
 import {ReplayRecorder,ReplayPlayer,mountReplayControls} from './replay.js';
 import {mountCircuitEditor,readCustomCircuit,listCustomCircuits,isCustomCircuitId} from './circuit-editor.js';
@@ -567,9 +568,15 @@ function input(g=navigator.getGamepads?.()[0]){
  const steer=conventionalSteer(direct);
  return{steer,steeringSensitivity,handlingBalance,throttle:Math.max(gas,$('autoThrottle').checked&&playing&&brake<.05&&hb<.05?1:0),brake,handbrake:hb};
 }
-function onFinish(){if(finishShown)return;replayRecording.record(race,{weather,force:true});replayUI?.updateEntries();finishShown=true;playing=false;joystick?.setEnabled(false);const c=race.cars[race.playerIndex];audio.finish(c.rank);actionFx?.celebrate(c);raceHud?.setVisible(false);$('place').textContent=racerCount===1?'SOLO':c.rank+' / '+race.cars.length;$('racers').disabled=!!cupStage;$('difficulty').disabled=!!cupStage;$('finishTime').textContent=formatTime(c.finishTime);$('result').hidden=false;updateResultsRoster();
+function onFinish(){if(finishShown)return;replayRecording.record(race,{weather,force:true});replayUI?.updateEntries();finishShown=true;playing=false;joystick?.setEnabled(false);const c=race.cars[race.playerIndex];audio.finish(c.rank);actionFx?.celebrate(c);raceHud?.setVisible(false);$('racers').disabled=!!cupStage;$('difficulty').disabled=!!cupStage;$('result').hidden=false;updateResultsRoster();$('resultTitle')?.focus({preventScroll:true});
  if(cupStage){const cupResult=submitChampionshipResult(cupStage,race,weather);$('cupResult').hidden=false;mountChampionshipResult({container:$('cupResult'),result:cupResult,onLoad:loadCupStage,onClose:exitCup});$('again').hidden=!!cupResult.ok;}else{$('cupResult').hidden=true;$('again').hidden=false;}
- if(race.mixedDifficulty){$('record').textContent='Difficulty changed during race · no fixed-difficulty record';return;}let old=+localStorage.getItem('drive-maniac-best-'+recordLayoutKey(track)+racerCount+'-'+weather+'-'+opponentDifficulty)||Infinity;if(c.finishTime<old){localStorage.setItem('drive-maniac-best-'+recordLayoutKey(track)+racerCount+'-'+weather+'-'+opponentDifficulty,String(c.finishTime));$('record').textContent='NEW PERSONAL BEST';}else $('record').textContent='Personal best '+formatTime(old);}
+ const record=$('record');record.classList.remove('new-best');
+ if(race.mixedDifficulty){record.textContent='Difficulty changed · no fixed-difficulty record';return;}
+ try{const key='drive-maniac-best-'+recordLayoutKey(track)+racerCount+'-'+weather+'-'+opponentDifficulty,old=+localStorage.getItem(key)||Infinity;
+  if(c.finishTime<old){localStorage.setItem(key,String(c.finishTime));record.textContent='New personal best';record.classList.add('new-best');}
+  else record.textContent='Personal best '+formatResultTime(old);
+ }catch{record.textContent='Race time recorded for this session';}
+}
 const formatTime=s=>{s=Number(s)||0;return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 let adaptiveFast=0,adaptiveSlow=0,adaptiveWarm=0,bloomRetry=true;
 let qaFrames=0;const qaLimit=Number(new URLSearchParams(location.search).get('frames'))||0;
@@ -643,7 +650,8 @@ function showDrivers(){
  const roster=$('driverRoster');if(!roster||!race)return;roster.replaceChildren(...race.cars.map(c=>{const info=driverIdentity(c.id,race.playerIndex);const row=document.createElement('div');row.className='driver-row';const name=document.createElement('strong'),style=document.createElement('span');name.textContent=info.name;style.textContent=info.style;row.title=info.description;row.append(name,style);row.style.setProperty('--driver-accent',typeof info.accent==='string'?info.accent:'#60d5c6');return row;}));
 }
 function updateResultsRoster(){
- const roster=$('raceStandings');if(!roster||!race)return;roster.replaceChildren(...[...race.cars].sort((a,b)=>a.rank-b.rank).map(c=>{const info=driverIdentity(c.id,race.playerIndex),row=document.createElement('div'),name=document.createElement('strong'),time=document.createElement('span');row.className='standing-row';name.textContent=(c.rank||'–')+'  '+info.name;time.textContent=c.finishTime!=null?formatTime(c.finishTime):'Lap '+Math.min(race.lapGoal,c.lap+1);row.append(name,time);if(c.id===race.playerIndex)row.classList.add('you');return row;}));
+ if(!race)return;
+ renderRaceResults(document,raceResultModel(race,{courseName:chosenCircuit.name,weather,difficulty:opponentDifficulty}));
 }
 function bindCameraCanvas(target){
  target.addEventListener('wheel',e=>{distance=clamp(distance+e.deltaY*.001,.40,2.2);rememberCamera();e.preventDefault();},{passive:false});target.addEventListener('pointerdown',e=>{fingers.set(e.pointerId,[e.clientX,e.clientY]);target.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];});target.addEventListener('pointermove',e=>{if(!fingers.has(e.pointerId))return;fingers.set(e.pointerId,[e.clientX,e.clientY]);if(fingers.size===2){let [a,b]=fingers.values(),d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch){distance=clamp(distance*pinch/d,.40,2.2);rememberCamera();}pinch=d;}else if(drag){yaw+=(e.clientX-drag[0])*.005;elev=clamp(elev+(e.clientY-drag[1])*.004,.38,1.53);drag=[e.clientX,e.clientY];rememberCamera();}});for(const n of ['pointerup','pointercancel'])target.addEventListener(n,e=>{fingers.delete(e.pointerId);drag=null;pinch=0;});

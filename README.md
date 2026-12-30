@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V39**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V40**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,12 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V40 — responsive race classification
+
+- Race results use a compact motorsport timing board, with ranked drivers, livery markers, highlighted player, actual finish time/gap, and explicit lap progress for unfinished rivals. The board reflects the instant the player finishes, without inventing times for others.
+- Five drivers fit at 390 × 780 portrait and 620 × 360 landscape. Ten drivers scroll within the result body at 320 × 568 with Race again / Watch replay still visible. Results retain championship progression and local personal-best behavior; typography is scoped to the appropriate cells rather than the large position display.
+- Reproducible local-only responsive fixtures: `tools/qa-race-results-v40.mjs` renders actual simulated races using the production results markup, CSS and renderer. No test-only page or invented race records are deployed.
 
 ## V39 — rounded kerbs and adjustable handling balance
 
