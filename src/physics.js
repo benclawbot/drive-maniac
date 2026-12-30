@@ -9,6 +9,16 @@ export function normalizeSteeringSensitivity(value,fallback=STEERING_DEFAULT){
 }
 export const DT=1/60, clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), lerp=(a,b,t)=>a+(b-a)*t;
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+// Rear-driven GT3: a large throttle demand while the rear contact patches
+// roll through a tight low-speed bend consumes their lateral grip budget.
+// The effect fades at racing speed and on a lift; no artificial yaw impulse.
+export function rearDriveSaturation(u,speed,throttle,steering,grip,brake=0,handbrake=0){
+ const drive=smooth(.48,.98,throttle),lock=smooth(.16,.82,Math.abs(steering));
+ const lowSpeed=smooth(.65,2.8,u)*(1-smooth(8,14,speed));
+ const surface=clamp(1+(1-grip)*.30,1,1.20);
+ return clamp(drive*lock*lowSpeed*surface*(1-brake)*(1-handbrake),0,1);
+}
 export function carState(x,z,heading,progress=0){return {x,z,y:0,vx:0,vz:0,yaw:heading,w:0,roll:0,pitch:0,rollVelocity:0,pitchVelocity:0,heave:0,heaveVelocity:0,landingLoad:0,steer:0,rearGripFactor:1,progress,lap:0,finished:false,finishTime:null,slip:0,air:false};}
 export const SUSPENSION={maxRoll:2.7*Math.PI/180,maxPitch:1.6*Math.PI/180,maxCompression:.055,maxDroop:.030};
 // Stiff, well-damped GT-style chassis. Relative to the road rather than the
@@ -80,7 +90,10 @@ export function stepCar(c,input,grip=1,dt=DT){
  // Power rotation is progressive. Relax the rear contact patch first on a
  // handbrake pull, then restore grip over a short interval when released.
  const powerLoss=throttle*Math.abs(steering)*(.17+.12*clamp(Math.abs(signedSlip)/.40,0,1));
- const rearTarget=clamp((1-.80*hb)*(1-powerLoss)*(1-.10*brake),.16,1);
+ // Opposite steering unloads this additional power-slide demand, so
+ // a player can catch the rear without fighting a perpetually loose axle.
+ const rearDrive=rearDriveSaturation(u,speed,throttle,steering,grip,brake,hb)*(1-.82*smooth(.08,.9,-steering*c.w));
+ const rearTarget=clamp((1-.80*hb)*(1-powerLoss)*(1-.10*brake)*(1-.48*rearDrive),.16,1);
  c.rearGripFactor=lerp(c.rearGripFactor??1,rearTarget,1-Math.exp(-dt*(rearTarget<(c.rearGripFactor??1)?20:9)));
  const rear=-Math.tanh(rearSlip*3.2)*grip*7.8*rolling*c.rearGripFactor;
  // Braking is available only through tyre grip and opposes motion even
@@ -92,7 +105,7 @@ export function stepCar(c,input,grip=1,dt=DT){
  const drag=(reverse?.16:input.fastDrive?10/(26.4*26.4):.018)*u*Math.abs(u);
  const limiter=clamp((u-(MAX_DRIVE_SPEED-4))/4,0,1),rolloff=limiter*limiter*(3-2*limiter);
  const governed= input.fastDrive&&!reverse ? rolloff*(1-(MAX_DRIVE_SPEED/26.4)**2) : 0;
- const propel=(reverse?-brake*4:throttle*10*(1-governed))-drag;
+ const propel=(reverse?-brake*4:throttle*10*(1-governed)*(1-.12*rearDrive))-drag;
  const retard=Math.min(speed/dt,((reverse?0:brake*11.6)+hb*3.8)*grip);
  let tireX=-(speed>1e-5?retard*u/speed:0),tireY=(front+rear)*.5-(speed>1e-5?retard*v/speed:0);
  // The same contact patch cannot supply unlimited cornering and braking

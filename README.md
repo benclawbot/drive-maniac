@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V37**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V38**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,11 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V38 — rear-wheel-drive GT3 handling
+
+- A strong throttle input in a tight, slow corner progressively uses up rear lateral traction, allowing the rear to rotate outward while the front still steers. The model fades the extra slip at higher speeds, on a lift or when countersteering; the rear contact patch recovers over time rather than snapping back. Straight-line acceleration, top speed, handbrake, service braking and airborne control retain their original behavior.
+- The same model is available to player and rivals on dry, wet and snow surfaces. A controlled dry-road 4 m/s initial-speed turn at 85% steering/full throttle showed chassis slip of 17.8° versus 11.0° after 0.65 s (about 61% more), while still accelerating and turning. This is a fixed-step simulation result, not physical driving validation.
 
 ## V37 — baked cinematic material and lighting pass
 
