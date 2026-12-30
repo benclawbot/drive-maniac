@@ -218,11 +218,19 @@ function terrainMesh(group,track,spec,near,hf,bounds,tex){
    float rWeight=clamp(max(dmGroundFacies.x,.82*(1.-smoothstep(.54,.89,gn.y))),0.,1.);
    float sWeight=clamp(dmGroundFacies.y*(1.-rWeight*.75),0.,1.);
    float dmPatch=.5+.5*sin(wp.x*.37+sin(wp.z*.31)*1.5)*cos(wp.z*.42-wp.x*.11);
-   ${b==='vineyard'?`float parcel=radians(19.)+floor((wp.x+wp.z*.3)/31.)*.113;
-   vec2 direction=vec2(cos(parcel),sin(parcel));
-   float row=dot(wp.xz,direction)*3.12+.52*sin(wp.z*.08);
-   float furrow=1.-smoothstep(.25,.46+min(.15,fwidth(row)*.1),abs(sin(row)));
-   float fieldPatch=smoothstep(.28,.49,dmGroundFacies.z)*(1.-smoothstep(.82,.97,dmGroundFacies.z));
+   ${b==='vineyard'?`vec2 parcelCell=floor(wp.xz/30.);
+   float parcel=.12+mod(parcelCell.x*7.+parcelCell.y*13.,5.)*.13;
+   vec2 local=wp.xz-(parcelCell+.5)*30.;
+   vec2 rowNormal=vec2(cos(parcel),-sin(parcel)),rowTangent=vec2(sin(parcel),cos(parcel));
+   float alongRow=dot(local,rowTangent);
+   float phase=mod(parcelCell.x*3.+parcelCell.y*5.,7.)*.71;
+   float crossRow=dot(local,rowNormal)-.85*sin(alongRow*.12+phase);
+   float wheat=1.-step(2.,mod(parcelCell.x*23.+parcelCell.y*19.,7.));
+   float spacing=mix(3.2,3.1,wheat);
+   float row=(crossRow+12.8)*3.14159265/spacing;
+   float furrow=1.-smoothstep(.24,.48+min(.12,fwidth(row)*.12),abs(sin(row)));
+   float headland=(1.-smoothstep(11.8,13.1,abs(crossRow)))*(1.-smoothstep(11.9,13.1,abs(alongRow)))*(1.-smoothstep(12.8,14.2,max(abs(local.x),abs(local.y))));
+   float fieldPatch=headland*smoothstep(.56,.86,gn.y);
    sWeight=max(sWeight,furrow*.70*fieldPatch);`:b==='autumn'||b==='rainforest'?`sWeight=max(sWeight,smoothstep(.37,.79,dmPatch)*.52);`:''}
    vec3 scanned=mix(mix(grass,rock,rWeight),sand,sWeight);
    float dmGroundLuma=dot(scanned,vec3(.21,.72,.07));
@@ -242,7 +250,7 @@ function terrainMesh(group,track,spec,near,hf,bounds,tex){
    vec3 dmGroundGradient=sign(dmGroundDet)*(dFdx(dmGroundLuma)*dmGroundR1+dFdy(dmGroundLuma)*dmGroundR2);
    normal=normalize(max(abs(dmGroundDet),1e-8)*normal-dmGroundGradient*.065);
    `);
-  };m.customProgramCacheKey=()=> 'dm31-scanned-terrain-'+b;
+  };m.customProgramCacheKey=()=> 'dm33-scanned-terrain-'+b;
  }else if(tex?.grass)m.map=tex.grass;
  const mesh=new T.Mesh(g,m);mesh.name='Route-conforming '+b+' terrain';mesh.receiveShadow=true;group.add(mesh);return mesh;
 }

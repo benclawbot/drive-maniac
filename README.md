@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V32**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V33**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,10 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V33 — continuous vineyard ground
+
+Golden Harvest crops now grow directly from the existing textured, furrowed terrain. Removed the separate rectangular soil panels (5,804 mobile / 6,513 desktop in the baseline fixture). Reworked the crops into narrow, elevated, gently curving cordon-trained rows with woody trunks, poles and wires, terrain-conforming slopes, richer near leaf sprays, and soil-furrow shading aligned with the actual parcel directions. Inspired by [Lavaux’s terraced vineyards](https://www.lavaux-unesco.ch/preserver/integrite-paysage/murs-vigne-lavaux). Existing roads, racing, camera and other biomes are unchanged.
 
 ## V32 — vivid, living circuits and one-click start
 

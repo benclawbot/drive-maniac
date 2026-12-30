@@ -64,9 +64,10 @@ export function planVegetationCorridor(track,spec,near,ground,{mobile=false,bloc
  function detail(sec,kind,i,off,scale,col,yaw=null,radius=.36){
   // Curved fern fronds extend much farther than their small root. Reserve
   // the actual scaled canopy footprint for every fern, including the outer bank.
-  const clearance=kind==='fern'?Math.max(radius,scale*.86):radius;
+  const clearance=kind==='fern'?Math.max(radius,scale*.86):kind==='vine'?Math.max(radius,scale*1.48):radius;
   const q=trySite(i,sec.side,off,clearance);if(!q)return false;
-  details.push({...q,kind,s:scale,c:col,yaw:yaw==null?q.yaw+(rng()-.5)*.55:yaw,section:sec.id});sec.details++;return true;
+  const angle=yaw==null?q.yaw+(rng()-.5)*.55:yaw;
+  details.push({...q,kind,s:scale,c:col,yaw:kind==='vine'?q.yaw:angle,section:sec.id});sec.details++;return true;
  }
  const noGreen=b==='neon'||b==='docks';
  for(let i=0;i<n;i+=step)for(const side of [-1,1]){
@@ -165,13 +166,15 @@ export function planVegetationCorridor(track,spec,near,ground,{mobile=false,bloc
   // district, with headlands and a real cultivated strip under every row.
   const size=30;
   for(let X=Math.floor((bounds[0]-92)/size);X<=Math.ceil((bounds[1]+92)/size);X++)for(let Z=Math.floor((bounds[2]-92)/size);Z<=Math.ceil((bounds[3]+92)/size);Z++){
-   const angle=(.12+((X*7+Z*13)%5)*.13),tx=Math.sin(angle),tz=Math.cos(angle),nx=tz,nz=-tx,ox=X*size+size*.50,oz=Z*size+size*.50;
-   const wheat=((X*23+Z*19)%7+7)%7<2,spacing=wheat?3.1:3.65;
+   const angle=(.12+(((X*7+Z*13)%5+5)%5)*.13),tx=Math.sin(angle),tz=Math.cos(angle),nx=tz,nz=-tx,ox=X*size+size*.50,oz=Z*size+size*.50;
+   const wheat=((X*23+Z*19)%7+7)%7<2,spacing=wheat?3.1:3.20;
    for(let u=-12.8;u<=12.8;u+=spacing)for(let v=-12.6;v<=12.6;v+=2.8){
-    const x=ox+u*nx+v*tx,z=oz+u*nz+v*tz;
+    const phase=((X*3+Z*5)%7+7)%7*.71,warp=.85*Math.sin(v*.12+phase),slope=.102*Math.cos(v*.12+phase);
+    const x=ox+(u+warp)*nx+v*tx,z=oz+(u+warp)*nz+v*tz;
+    if(Math.abs(x-ox)>size*.5-1.2||Math.abs(z-oz)>size*.5-1.2)continue;
     const q=fieldSite(x,z,1.8);if(!q)continue;
-    const kind=wheat?'fieldwheat':'fieldvine',c=wheat?pickField([0xd8bd56,0xc5a04b,0xe5cb6b,0xd2a74e]):pickField([0x3d782b,0x568b31,0x72a449,0x578331,0x81a949]);
-    midground.push({...q,kind,c,s:.96+fr()*.12,yaw:angle,field:true});
+    const kind=wheat?'fieldwheat':'fieldvine',c=wheat?pickField([0xd8bd56,0xc5a04b,0xe5cb6b,0xd2a74e]):pickField([0xf0ffc5,0xdfffbb,0xe9f3ab,0xf5ffcc,0xccea99]);
+    midground.push({...q,kind,c,s:.96+fr()*.12,yaw:angle+Math.atan(slope),field:true});
    }
   }
  }else{
@@ -241,7 +244,73 @@ function cactusGeometry(high=true){
   ...[-1,1].flatMap(s=>[gTransform(new T.CapsuleGeometry(.075,.21,high?3:2,7),s*.20,.47,0),gTransform(new T.CylinderGeometry(.074,.078,.22,7).rotateZ(Math.PI*.5),s*.13,.35,0)])]);
 }
 function planterGeometry(){return geoMerge([gTransform(new T.BoxGeometry(1.54,.34,.88),0,.17,0),gTransform(new T.BoxGeometry(1.65,.10,.96),0,.38,0),...[-1,1].map(s=>gTransform(new T.BoxGeometry(1.66,.08,.06),0,.45,s*.43))]);}
-function vineStakeGeo(){return geoMerge([gTransform(new T.CylinderGeometry(.045,.056,1.08,6),0,.54,0),gTransform(new T.CylinderGeometry(.023,.023,1.23,5).rotateZ(Math.PI*.5),0,.62,0)]);}
+// A cordon-trained grapevine segment: a narrow elevated foliage wall,
+// visible woody trunks, upright trellis and a connecting wire. The long
+// local Z axis is the cultivation row. No opaque leaf card or soil panel.
+export function vineRowGeometry(high=true){
+ const pos=[],col=[],uv=[],idx=[],rng=rand(92017),color=new T.Color(),rings=high?7:4,sides=high?7:5;
+ const push=(x,y,z,c,u=-1,v=0)=>{pos.push(x,y,z);uv.push(u,v);color.setHex(c);col.push(color.r,color.g,color.b);return pos.length/3-1;};
+ const greens=[0x42691c,0x659027,0x8eaa39,0xc0c958,0x587d28];
+ for(let i=0;i<rings;i++){
+  const z=-1.43+2.86*i/(rings-1),end=i===0||i===rings-1,shift=(rng()-.5)*.19,base=.94+(rng()-.5)*.20;
+  for(let j=0;j<sides;j++){
+   const a=2*Math.PI*j/sides,variation=.79+rng()*.36;
+   const tone=Math.sin(a)>.45?2+Math.floor(rng()*2):Math.floor(rng()*greens.length);
+   push(shift+Math.cos(a)*(.39+(end?-.055:0))*variation,base+Math.sin(a)*.46*variation,z,greens[tone],j/sides,(z+1.43)/2.86);
+  }
+ }
+ for(let i=0;i<rings-1;i++)for(let j=0;j<sides;j++){const a=i*sides+j,b=i*sides+(j+1)%sides,c=(i+1)*sides+j,d=(i+1)*sides+(j+1)%sides;idx.push(a,b,c,b,d,c);}
+ for(let j=1;j<sides-1;j++)idx.push(0,j+1,j,(rings-1)*sides,(rings-1)*sides+j,(rings-1)*sides+j+1);
+ // Skinny trunks, post and training wire use narrow rectangular prisms.
+ function box(x,y,z,w,h,l,c){
+  const k=pos.length/3;
+  for(const [dx,dy,dz] of [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]])push(x+dx*w*.5,y+dy*h*.5,z+dz*l*.5,c);
+  for(const n of [0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,3,7,6,3,6,2,0,4,7,0,7,3,1,2,6,1,6,5])idx.push(k+n);
+ }
+ box(-.04,.38,-.67,.085,.76,.079,0x5a3d24);
+ if(high)box(.03,.36,.68,.073,.72,.080,0x63452a);
+ box(0,.70,-1.37,.075,1.40,.068,0x80765a);
+ if(high)box(.025,.69,0,.032,.032,2.80,0x6c6249);
+ // Individual leaf tips add an irregular crown edge only to the near LOD.
+ if(high)for(let i=0;i<12;i++){
+  const z=-1.33+2.66*(i+.4)/12,side=i%2?1:-1,x=side*(.31+rng()*.09),y=.97+rng()*.29,k=pos.length/3,c=greens[1+Math.floor(rng()*3)];
+  push(x-side*.11,y-.10,z-.09,c,0,0);push(x+side*.15,y-.03,z-.12,c,.3,0);push(x+side*.20,y+.08,z+.02,c,.3,.3);push(x+side*.03,y+.13,z+.13,c,0,.3);idx.push(k,k+1,k+2,k,k+2,k+3);
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();return g;
+}
+// Leaf clusters are placed along the row crown, not across its base.
+// Near-only atlas sprays break the cordon silhouette into individual leaves.
+function vineLeafSprays(atlas,high=true){
+ if(!atlas)return new T.BufferGeometry().copy(vineRowGeometry(false));
+ const p=[],n=[],uv=[],c=[],idx=[],r=rand(55802),count=high?36:20;
+ for(let i=0;i<count;i++){
+  const turn=i*2.39996,z=-1.41+2.82*(Math.floor(i/3)+.5)/Math.ceil(count/3),x=Math.cos(turn)*(.28+r()*.1),y=.98+Math.sin(turn)*.30;
+  const normal=V(Math.cos(turn),.34+Math.sin(turn),.18*Math.sin(i*3.1)).normalize();
+  const u=V(-normal.z,0,normal.x).normalize(),v=normal.clone().cross(u).normalize();
+  const span=.19+r()*.13,ax=(i%2)*.5,ay=(Math.floor(i/2)%2)*.5,k=p.length/3;
+  for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+   const pos=V(x,y,z).addScaledVector(u,a*span).addScaledVector(v,b*span*.72);p.push(...pos.toArray());n.push(...normal.toArray());uv.push(ax+.016+(a+1)*.234,ay+.015+(b+1)*.234);
+   const shade=.70+r()*.29;c.push(shade*.91,shade,shade*.63);
+  }idx.push(k,k+1,k+2,k,k+2,k+3);
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(idx);return g;
+}
+function vineSurfaceMaterial(atlas){
+ const m=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,map:atlas||null,side:T.DoubleSide,roughness:.87});
+ if(atlas){
+  m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP
+   // Only the foliage crown has nonnegative U coordinates. Sample the
+   // existing leaf scan for micro-color/occlusion, never its blank backing.
+   if(vMapUv.x>=0.){
+    vec2 uv=fract(vMapUv*vec2(2.8,4.9))*.48+vec2(.01,.01);
+    vec4 leaf=texture2D(map,uv);
+    float detail=dot(leaf.rgb,vec3(.21,.72,.07));
+    float leafShade=mix(.70,clamp(.75+detail*.81,.82,1.18),leaf.a);
+    diffuseColor.rgb*=leafShade;
+   }
+   #endif`);};m.customProgramCacheKey=()=> 'dm33-vine-scan-surface';}
+ return m;
+}
 function tintMaterial(tex,vertexColors=false,alpha=false){
  const m=new T.MeshStandardMaterial({color:0xffffff,map:tex||null,vertexColors,alphaTest:alpha?.29:0,alphaToCoverage:alpha,side:alpha||vertexColors?T.DoubleSide:T.FrontSide,roughness:.86,depthWrite:true});
  if(tex){m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP
@@ -250,73 +319,64 @@ function tintMaterial(tex,vertexColors=false,alpha=false){
  #endif`);};m.customProgramCacheKey=()=> 'dm31-verge-tint-'+alpha+'-'+vertexColors;}
  return m;
 }
-function addVineBeds(root,rows,ground,near,track,tex){
- const p=[],uv=[],col=[],idx=[];const ordered=rows.slice().sort((a,b)=>a.side-b.side||a.section-b.section||a.station-b.station);
- // Soil beds are 2.3m elongated individual patches, following true terrain.
- // Small spaces at trellis rows create visibly planted field texture.
- for(const q of ordered){
-  const width=q.field?1.20:.76,L=q.field?1.36:1.30,tx=Math.sin(q.yaw),tz=Math.cos(q.yaw),nx=tz,nz=-tx,k=p.length/3;
-  let verts=[];for(const [along,lat] of [[-L,-width],[-L,width],[L,-width],[L,width]]){const x=q.x+tx*along+nx*lat,z=q.z+tz*along+nz*lat;
-   if(near(x,z).d<track.width*.5+1.25){verts=[];break;}verts.push([x,ground(x,z)+.028,z]);}
-  if(verts.length!==4)continue;
-  for(const [x,y,z] of verts){p.push(x,y,z);uv.push(x*.84,z*.84);col.push(q.field?.49:.68,q.field?.38:.57,q.field?.23:.43);}
-  idx.push(k,k+2,k+1,k+1,k+2,k+3);
- }
- if(!idx.length)return;
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
- const m=tintMaterial(tex,true,false);m.side=T.DoubleSide;m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-1;const o=new T.Mesh(g,m);o.name='Cultivated vineyard earth beds';o.receiveShadow=true;root.add(o);
-}
 export function createRoadsideVegetation(group,track,spec,near,ground,plan,{mobile=false,leafTex,landTextures={}}={}){
  const root=new T.Group();root.name='Continuous biome-specific roadside landscape';group.add(root);
- const atlas=!!leafTex?.isTexture,plantMat=tintMaterial(null,true,true),gravelMat=tintMaterial(landTextures.rock),leafMat=tintMaterial(atlas?leafTex:null,true,atlas),hardMat=tintMaterial(landTextures.rock),postMat=tintMaterial(landTextures.sand);
+ const atlas=!!leafTex?.isTexture,plantMat=tintMaterial(null,true,true),gravelMat=tintMaterial(landTextures.rock),leafMat=tintMaterial(atlas?leafTex:null,true,atlas),vineMat=vineSurfaceMaterial(atlas?leafTex:null),hardMat=tintMaterial(landTextures.rock);
  const defaults={
   grass:[tuftSource(7812),tuftSource(12),plantMat,42],wheat:[tuftSource(7841),tuftSource(71),plantMat,58],
   fern:[fernKit(true),fernKit(false),plantMat,48],flower:[bloomSource(),bloomSource(),plantMat,37],
-  hedge:[leafCluster(atlas,1),leafCluster(atlas,0),leafMat,70],vine:[leafCluster(atlas,1),leafCluster(atlas,0),leafMat,70],
+  hedge:[leafCluster(atlas,1),leafCluster(atlas,0),leafMat,70],vine:[vineRowGeometry(true),vineRowGeometry(false),vineMat,70],
   flowerbank:[flowerBankKit(spec.biome==='vineyard'?'sunflower':spec.biome,true),flowerBankKit(spec.biome==='vineyard'?'sunflower':spec.biome,false),plantMat,76],
   agave:[agaveKit(true),agaveKit(false),plantMat,75],
   reedbank:[reedKit(true),reedKit(false),plantMat,76],
   litter:[tuftSource(31091),tuftSource(23),plantMat,27],
   rock:[stoneGeometry(true),stoneGeometry(false),gravelMat,76],gravel:[stoneGeometry(false),stoneGeometry(false),gravelMat,40],
   cactus:[cactusGeometry(true),cactusGeometry(false),new T.MeshStandardMaterial({color:0xffffff,roughness:.84}),64],
-  fieldvine:[leafCluster(atlas,1,false),leafCluster(atlas,0,false),leafMat,150],
+  fieldvine:[vineRowGeometry(true),vineRowGeometry(false),vineMat,150],
+  vineleaves:[vineLeafSprays(atlas,true),vineLeafSprays(atlas,false),leafMat,48],
   fieldwheat:[tuftSource(7841),tuftSource(71),plantMat,150],
   fieldcrown:[stoneGeometry(false),stoneGeometry(false),tintMaterial(landTextures.grass),150],
   grove:[leafCluster(atlas,1),leafCluster(atlas,0),leafMat,106],
   outcrop:[stoneGeometry(true),stoneGeometry(false),gravelMat,106],
-  planter:[planterGeometry(),planterGeometry(),hardMat,85],stake:[vineStakeGeo(),vineStakeGeo(),postMat,67]
+  planter:[planterGeometry(),planterGeometry(),hardMat,85]
  };
  const records=new Map(),d=new T.Object3D(),tint=new T.Color(),R=rand((spec.seed||171)+720),bins=[];
  for(const q of [...plan.details,...(plan.midground||[])]){const e={...q,sx:q.s,sy:q.s,sz:q.s};
-  if(q.kind==='fieldvine'){e.sx=q.s*1.75;e.sy=q.s*1.65;e.sz=q.s*3.2;}
+  if(q.kind==='fieldvine'||q.kind==='vine'){
+   e.sx=q.kind==='fieldvine'?.96:.83;e.sy=q.s;e.sz=q.kind==='fieldvine'?.99:.93;
+   if(q.kind==='vine')e.c=0xffffff;
+   const dx=Math.sin(q.yaw)*1.35,dz=Math.cos(q.yaw)*1.35;
+   const rise=ground(q.x+dx,q.z+dz)-ground(q.x-dx,q.z-dz);e.pitch=Number.isFinite(rise)?-Math.atan2(rise,2.7):0;
+  }
   if(q.kind==='fieldwheat'){e.sx=q.s*2.3;e.sy=q.s*2.15;e.sz=q.s*3.1;}
   if(q.kind==='grove'){e.sx=q.s*1.45;e.sy=q.s*.79;e.sz=q.s*1.29;}
   if(q.kind==='outcrop'){e.sx=q.s*1.58;e.sy=q.s*.96;e.sz=q.s*1.28;}
-  if(q.kind==='vine'){e.sx=q.s*.94;e.sy=q.s*1.13;e.sz=q.s*1.94;}
   if(q.kind==='hedge'){e.sx=q.s*1.06;e.sy=q.s*.88;e.sz=q.s*1.25;if(spec.biome==='neon'||spec.biome==='docks')e.y+=.38;}
   if(q.kind==='wheat'){e.sx=q.s*.71;e.sy=q.s*2.05;e.sz=q.s*.94;}
   if(q.kind==='grass'){e.sx=q.s*.85;e.sy=q.s*.94;e.sz=q.s*.85;}
   if(q.kind==='litter'){e.sx=q.s;e.sy=q.s*.15;e.sz=q.s;}
   if(q.kind==='rock'){e.sx=q.s*(1.25+R()*.52);e.sy=q.s*(.78+R()*.38);e.sz=q.s*(1.05+R()*.45);}
   if(!records.has(e.kind))records.set(e.kind,[]);records.get(e.kind).push(e);
+  if(atlas&&(q.kind==='vine'||q.kind==='fieldvine')){if(!records.has('vineleaves'))records.set('vineleaves',[]);records.get('vineleaves').push({...e,kind:'vineleaves',c:0xb8d65b});}
   // Low rounded inner volume remains behind each detailed leaf cluster at
   // distance. This is real vegetation volume, not an alpha billboard: the
   // cultivated slope stays readable when its fine leaves become subpixel.
-  if(q.kind==='fieldvine'||q.kind==='fieldwheat'){
+  if(q.kind==='fieldwheat'){
    if(!records.has('fieldcrown'))records.set('fieldcrown',[]);
    const wheat=q.kind==='fieldwheat';
    records.get('fieldcrown').push({...q,kind:'fieldcrown',c:wheat?0xb69c48:q.c,sx:q.s*(wheat?1.85:1.60),sy:q.s*(wheat?.78:.88),sz:q.s*3.05});
   }
-  if(q.kind==='vine'){if(!records.has('stake'))records.set('stake',[]);records.get('stake').push({...q,kind:'stake',c:0x876542,sx:q.s,sy:q.s,sz:q.s});}
  }
- if(spec.biome==='vineyard')addVineBeds(root,[...(records.get('vine')||[]),...(records.get('fieldvine')||[]),...(records.get('fieldwheat')||[])],ground,near,track,landTextures.sand);
+ // V33: Ground color, soil scans and continuous furrows belong to the terrain shader.
+ // Never place rectangular soil cards under crops: their pale surfaces look like sheets.
+ // The planted meshes keep their existing, terrain-sampled root positions.
  // Build immutable transforms once; per camera update just copy visible
  // transforms and colors into the compact instances. Max 24 material draws.
  for(const [kind,items] of records){
   const specData=defaults[kind];if(!specData)continue;
   const [hi,lo,m,range]=specData,meshes=[];
   const compiled=items.map(e=>{
-   d.position.set(e.x,e.y-.012,e.z);d.rotation.set(0,e.yaw,0);d.scale.set(e.sx,e.sy,e.sz);d.updateMatrix();
+   d.position.set(e.x,e.y-.012,e.z);d.rotation.set(e.pitch||0,e.yaw,0,'YXZ');d.scale.set(e.sx,e.sy,e.sz);d.updateMatrix();
    return {matrix:d.matrix.clone(),color:new T.Color(e.c),center:V(e.x,e.y+e.sy*.35,e.z),r:Math.max(e.sx,e.sy,e.sz)*.70+.14,range,station:e.station,side:e.side,kind};
   });
   for(let l=0;l<2;l++){const g=l?lo:hi,o=new T.InstancedMesh(g,m,compiled.length);o.name='Roadside '+kind+' LOD'+l;o.instanceMatrix.setUsage(T.DynamicDrawUsage);o.receiveShadow=true;o.castShadow=false;o.frustumCulled=false;o.count=0;o.visible=false;root.add(o);meshes.push(o);}
@@ -331,8 +391,9 @@ export function createRoadsideVegetation(group,track,spec,near,ground,plan,{mobi
    for(const p of compiled){
     let lod=1;
     if(camera){
-     const distance=p.center.distanceTo(eye),nearRange=(kind==='flowerbank'||kind==='fern')?(mobile?17:24):(mobile?21:27);
+     const distance=p.center.distanceTo(eye),nearRange=(kind==='fieldvine'||kind==='vine'||kind==='vineleaves')?(mobile?13:22):(kind==='flowerbank'||kind==='fern')?(mobile?17:24):(mobile?21:27);
      if(distance>p.range*(mobile?.82:1))continue;
+     if(kind==='vineleaves'&&distance>(mobile?29:42))continue;
      sphere.center.copy(p.center);sphere.radius=p.r+1.2;
      if(!frustum.intersectsSphere(sphere))continue;
      // Sub-pixel leaves disappear before distant field forms do. All close
