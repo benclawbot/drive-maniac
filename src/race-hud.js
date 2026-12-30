@@ -42,7 +42,14 @@ export function createRaceHud(document,track,colors){
    if(racing&&countdown<=0&&race.time>6&&race.cars.length>1){rankHold+=dt;if(bestRank===null)bestRank=c.rank;else if(c.rank!==bestRank&&rankHold>2){if(c.rank<bestRank&&bannerTimer<=0)show(c.rank===1?'Into the lead!':'P'+c.rank,'cool',1.2);bestRank=c.rank;rankHold=0;}}
    clock+=dt;
    if(clock>1/30){clock=0;drawTach(speed);
-    if(ctx&&bg){ctx.clearRect(0,0,size,size);ctx.drawImage(bg,0,0);const order=[...race.cars].sort((a,b)=>(a.id===race.playerIndex)-(b.id===race.playerIndex));
+    if(ctx&&bg){ctx.clearRect(0,0,size,size);ctx.drawImage(bg,0,0);
+     for(const b of race.battle?.boxes[c.lap]||[]){
+      if(b.takenBy!==null)continue;
+      const [x,y]=project(b.x,b.z);ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);
+      ctx.fillStyle='#042036';ctx.fillRect(-10,-10,20,20);ctx.fillStyle='#49fff9';ctx.fillRect(-7,-7,14,14);
+      ctx.fillStyle='#042036';ctx.fillRect(-3,-3,6,6);ctx.restore();
+     }
+     const order=[...race.cars].sort((a,b)=>(a.id===race.playerIndex)-(b.id===race.playerIndex));
      for(const car of order){const me=car.id===race.playerIndex,[x,y]=project(car.x,car.z);ctx.beginPath();ctx.arc(x,y,me?11:8,0,Math.PI*2);ctx.fillStyle=hex(colors[me?0:1+(car.id-(car.id>race.playerIndex?1:0))%9]);ctx.fill();ctx.lineWidth=me?4:2.5;ctx.strokeStyle=me?'#fff':'#06131c';ctx.stroke();}}
    }
    return {shift,gear:drivetrain.gear,rpm:drivetrain.rpm,throttle,overrun:overrun>0};

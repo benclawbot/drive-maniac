@@ -7,29 +7,31 @@ import {clamp,wrap} from './physics.js';
 export const REPLAY_SAMPLE_HZ=20,REPLAY_MAX_SECONDS=20*60;
 export const REPLAY_SPEEDS=Object.freeze([.25,.5,1,2]);
 export const REPLAY_MODES=Object.freeze({cinematic:'Cinematic trackside',chase:'Chase camera',tilt:'Overhead / tilt-shift'});
-const CHUNK=256,TAU=Math.PI*2;
+const CHUNK=224,TAU=Math.PI*2;
 const WEATHER=['sun','rain','snow','night'];
-const KEYS=['x','y','z','vx','vz','yaw','roadYaw','grade','surfaceGrade','bank','pitch','roll','heave','steer','progress','lateral','slip','curbContact','air','finished','lap','rank','respawns','respawnFlickerUntil','spin','distance'];
+const KEYS=['x','y','z','vx','vz','yaw','roadYaw','grade','surfaceGrade','bank','pitch','roll','heave','steer','progress','lateral','slip','curbContact','air','finished','lap','rank','respawns','respawnFlickerUntil','spin','distance','boostTime','slowTime'];
 const INDEX=Object.freeze(Object.fromEntries(KEYS.map((k,i)=>[k,i])));
 const DISCRETE=new Set(['curbContact','air','finished','lap','rank','respawns','respawnFlickerUntil']);
 const ANGLES=new Set(['yaw','roadYaw','spin']);
 const BOOL=new Set(['curbContact','air','finished']);
-const EVENT_TYPES=new Set(['jump','landing','jump-miss','impact','recovery','start','lap','finish']);
+const EVENT_TYPES=new Set(['jump','landing','jump-miss','impact','recovery','start','lap','finish','boost','hit','pickup','shot','fire']);
 const finite=(n,fallback=0)=>Number.isFinite(n)?n:fallback;
 const mod=(a,n)=>((a%n)+n)%n;
 const mix=(a,b,t)=>a+(b-a)*t;
 const smooth=x=>clamp(x,0,1)**2*(3-2*clamp(x,0,1));
-const copyEvent=(e,time)=>Object.freeze({kind:e.kind,time,...Object.fromEntries(['id','a','b','speed','verticalSpeed','lap','failedAt','landing'].filter(k=>Number.isFinite(e[k])).map(k=>[k,e[k]])),...(typeof e.reason==='string'?{reason:e.reason}:{})});
+const copyEvent=(e,time)=>Object.freeze({kind:e.kind,time,...Object.fromEntries(['id','a','b','speed','verticalSpeed','lap','failedAt','landing','x','y','z','tx','ty','tz','owner','target','slot'].filter(k=>Number.isFinite(e[k])).map(k=>[k,e[k]])),...(e.weapon?{weapon:e.weapon}:{}),...(typeof e.reason==='string'?{reason:e.reason}:{})});
 const carSpeed=c=>Math.hypot(c.vx||0,c.vz||0);
 
 export class ReplayRecorder{
  #chunks=new Map();#first=0;#count=0;#race=null;#spins=[];#lastStep=null;#lastSample=-Infinity;
+ #world=null;
  #events=[];#clips=[];#drift=null;#jump=null;#carCount=0;#playerIndex=0;#trackN=1000;
  constructor({sampleRate=REPLAY_SAMPLE_HZ,maxSeconds=REPLAY_MAX_SECONDS}={}){
   this.sampleRate=clamp(finite(sampleRate,REPLAY_SAMPLE_HZ),1,60);
   this.capacity=Math.max(2,Math.ceil(clamp(finite(maxSeconds,REPLAY_MAX_SECONDS),.1,REPLAY_MAX_SECONDS)*this.sampleRate)+1);
  }
  reset(){
+  this.#world=null;
   this.#chunks.clear();this.#first=this.#count=0;this.#race=null;this.#spins.length=0;
   this.#lastStep=null;this.#lastSample=-Infinity;this.#events=[];this.#clips=[];this.#drift=this.#jump=null;this.#carCount=0;
  }
@@ -93,7 +95,7 @@ export class ReplayRecorder{
   }
   // Every actual jump/landing/recovery/finish is written at its real step,
   // regardless of the normal rate, so discontinuities never fly through walls.
-  const event=race.events?.some(e=>['jump','landing','jump-miss','recovery','finish'].includes(e.kind));
+  const event=race.events?.some(e=>['jump','landing','jump-miss','recovery','finish','hit','pickup','fire','boost'].includes(e.kind));
   if(!force&&!event&&this.#count&&time-this.#lastSample<1/this.sampleRate-1e-7)return false;
   const same=this.#count&&Math.abs(time-this.#lastSample)<1e-8;
   if(!same&&this.#count===this.capacity){this.#first=(this.#first+1)%this.capacity;this.#count--;}
@@ -105,6 +107,21 @@ export class ReplayRecorder{
     const key=KEYS[k];let value=key==='spin'?this.#spins[car]:BOOL.has(key)?Number(Boolean(source[key])):finite(source[key],key==='roadYaw'?finite(source.yaw):key==='surfaceGrade'?finite(source.grade):0);
     c.data[base+k]=value;
    }
+  }
+  // Record the visible lap only. Sufficient for forward playback and seeking.
+  if(race.battle){
+   const {boxes,slicks,missiles}=race.battle,lap=race.cars[this.#playerIndex].lap;
+   c.world??=[];
+   // Static crates and spills usually stay unchanged for many seconds.
+   // Share that snapshot across samples, copying moving seekers only.
+   const prev=this.#world,available=(boxes[lap]||[]).filter(b=>b.takenBy===null);
+   const sameBoxes=prev?.lap===lap&&prev.boxes.length===available.length;
+   const sameOil=prev?.slicks.length===slicks.length&&slicks.every((s,i)=>s.until===prev.slicks[i].until&&s.owner===prev.slicks[i].owner);
+   if(!sameBoxes||!sameOil||prev?.missiles.length||missiles.length){
+    this.#world={lap,boxes:sameBoxes?prev.boxes:available.map(b=>({...b})),
+     slicks:sameOil?prev.slicks:slicks.map(s=>({...s})),missiles:missiles.map(m=>({...m}))};
+   }
+   c.world[o]=this.#world;
   }
   this.#lastSample=time;
   // Retain only real events and clips overlapping the available window.
@@ -129,7 +146,18 @@ export class ReplayRecorder{
     v[key]=BOOL.has(key)?Boolean(z):z;
    }
   }
-  out.player=out.cars[out.playerIndex];return out;
+  out.player=out.cars[out.playerIndex];
+  const world=a.world?.[ao];
+  out.battle=null;
+  out.effects=this.eventsBetween(time-1.2,time).filter(e=>['hit','shot','pickup','impact'].includes(e.kind));
+  if(world){
+   const missiles=world.missiles.map(m=>{
+    const n=b.world[bo].missiles.find(other=>other.owner===m.owner&&other.launched===m.launched);
+    return n?{...m,x:mix(m.x,n.x,u),y:mix(m.y,n.y,u),z:mix(m.z,n.z,u)}:{...m};
+   });
+   out.battle={boxes:{[world.lap]:world.boxes.map(p=>({...p}))},slicks:world.slicks.map(p=>({...p})),missiles};
+  }
+  return out;
  }
  eventsBetween(from,to){
   if(!(to>from))return [];

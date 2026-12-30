@@ -1,4 +1,5 @@
 import {DT,clamp,wrap,MAX_DRIVE_SPEED,carState,stepCar,suspensionLanding,resetSuspension,normalizeSteeringSensitivity} from './physics.js';
+import {powerState,powerInput,makeBattle,beginBattleStep,endBattleStep,limitHitSpeed,nextBox} from './battle.js';
 import {projectHeroRoute} from './hero-route.js';
 import {resolveCarCollision} from './vehicle-collision.js';
 import {opponentRacecraft} from './opponent-racecraft.js';
@@ -45,17 +46,19 @@ export function setRaceDifficulty(race,level){
  if(race.difficulty!==level&&race.time>0&&race.cars.length>1)race.mixedDifficulty=true;
  race.difficulty=level;return true;
 }
-export function createRace(track,{count=5,laps=5,player=0,difficulty='normal'}={}){
+const geometry={routePose,rampElevation,inJumpGap,START_LINE,RAMP,JUMP_LANDING};
+export function createRace(track,{count=5,laps=5,player=0,difficulty='normal',battle=false,random=Math.random}={}){
  // Main normally plans once at load; headless/custom races use the same
  // station field. Cache by the actual track, not weather or current driver.
  if(track.surfaceSectors===undefined&&Object.isExtensible(track))track.surfaceSectors=planCircuitSurfaces(track);
  const cars=[];const spacing=track.n/track.length*4.6;
  for(let i=0;i<count;i++){
   const before=track.n/track.length*3+Math.floor(i/2)*spacing,p=mod(START_LINE-before,track.n),side=i%2?1.65:-1.65,q=routePose(track,p,side);
-  const c=carState(q.x,q.z,q.yaw,p);Object.assign(c,{id:i,progress:p,distance:-before,lap:0,y:q.y+rampElevation(p,track),grade:q.grade,surfaceGrade:q.surfaceGrade,roadYaw:q.roadYaw,bank:q.bank,lateral:side,lane:side*(.75+(i%3)*.08),finished:false,finishTime:null,rank:0,collisionCount:0,checkpointMask:0,maxForward:-before,respawns:0,stuckTime:0,verticalV:0,jumps:0,landings:0,missedLandings:0,jumpActive:false,respawnFlickerUntil:0,aiSkill:.92+(i%5)*.025});
+  const c=carState(q.x,q.z,q.yaw,p);Object.assign(c,powerState(),{id:i,progress:p,distance:-before,lap:0,y:q.y+rampElevation(p,track),grade:q.grade,surfaceGrade:q.surfaceGrade,roadYaw:q.roadYaw,bank:q.bank,lateral:side,lane:side*(.75+(i%3)*.08),finished:false,finishTime:null,rank:0,collisionCount:0,checkpointMask:0,maxForward:-before,respawns:0,stuckTime:0,verticalV:0,jumps:0,landings:0,missedLandings:0,jumpActive:false,respawnFlickerUntil:0,aiSkill:.92+(i%5)*.025});
   cars.push(c);
  }
- return {track,cars,time:0,lapGoal:laps,playerIndex:player,difficulty:AI_DIFFICULTIES[difficulty]?difficulty:'normal',mixedDifficulty:false,done:false,grip:1,events:[]};
+ return {track,cars,time:0,lapGoal:laps,playerIndex:player,difficulty:AI_DIFFICULTIES[difficulty]?difficulty:'normal',mixedDifficulty:false,done:false,grip:1,events:[],effects:[],
+  battle:battle?makeBattle(track,laps,geometry,random):null};
 }
 function curvature(r,p){
  const step=r.n/r.length, q=routePose(r,p),q1=routePose(r,p+step*4),q2=routePose(r,p+step*8),q3=routePose(r,p+step*12);
@@ -198,12 +201,19 @@ function constrain(race,c,dt){
 export function stepRace(race,input={},dt=DT,{autopilot=false}={}){
  if(race.done)return race;
  race.time+=dt;race.events.length=0;
+ while(race.effects.length&&race.time-race.effects[0].time>1.2)race.effects.shift();
+ if(race.battle)beginBattleStep(race,input,autopilot,geometry);
  for(const c of race.cars){
   if(c.finished){c.vx*=Math.max(0,1-dt*3);c.vz*=Math.max(0,1-dt*3);continue;}
-  const surfaceGrip=race.grip*hazardGrip(race.track,c,race.time)*mixedDirtGrip(race.track,c);const isAI=autopilot||c.id!==race.playerIndex;const cmd=isAI?raceAI(race.track,c,surfaceGrip,race.cars,race.difficulty):{...input,fastDrive:input.fastDrive??true,agileSteering:true,steeringSensitivity:normalizeSteeringSensitivity(input.steeringSensitivity)};if(isAI){cmd.fastDrive=true;cmd.agileSteering=true;}
-  stepCar(c,cmd,c.air?surfaceGrip*.18:surfaceGrip,dt);
+  const surfaceGrip=race.grip*hazardGrip(race.track,c,race.time)*mixedDirtGrip(race.track,c);const isAI=autopilot||c.id!==race.playerIndex;
+  if(race.battle&&isAI)c.pickupLane=nextBox(race,c)?.lateral;
+  const cmd=isAI?raceAI(race.track,c,surfaceGrip,race.cars,race.difficulty):{...input,fastDrive:input.fastDrive??true,agileSteering:true,steeringSensitivity:normalizeSteeringSensitivity(input.steeringSensitivity)};if(isAI){cmd.fastDrive=true;cmd.agileSteering=true;}
+  powerInput(race,c,cmd,dt,isAI);
+  const slide=c.hitBy==='oil'&&c.slowTime>1.85;
+  stepCar(c,cmd,c.air?surfaceGrip*.18:slide?surfaceGrip*.26:surfaceGrip,dt);
   const gradeForce=c.air?0:-Math.sin(c.surfaceGrade??c.grade)*9.81*.38;const p=routePose(race.track,c.progress);
   c.vx+=Math.sin(p.yaw)*gradeForce*dt;c.vz+=Math.cos(p.yaw)*gradeForce*dt;
+  if(c.slowTime>0)limitHitSpeed(c);
   constrain(race,c,dt);
   // A spun-out rival can recover at its *current* progress, no lap or distance credit.
   // Only trigger after being trapped at a wall or nearly stationary for two seconds.
@@ -232,7 +242,12 @@ export function stepRace(race,input={},dt=DT,{autopilot=false}={}){
  // Count one appreciable impact per pair per tick; prevent continuous scraping
  // from repeatedly restarting the collision sound.
  race.contactCooldowns??=new Map();
- for(const [key,v] of impacts){if((race.contactCooldowns.get(key)||-99)>race.time)continue;race.contactCooldowns.set(key,race.time+.25);v.a.collisionCount++;v.b.collisionCount++;race.events.push({kind:'impact',a:v.a.id,b:v.b.id,speed:v.impact});}
+ for(const [key,v] of impacts){if((race.contactCooldowns.get(key)||-99)>race.time)continue;race.contactCooldowns.set(key,race.time+.25);v.a.collisionCount++;v.b.collisionCount++;const e={kind:'impact',a:v.a.id,b:v.b.id,speed:v.impact,time:race.time};
+  race.events.push(e);if(v.impact>5)race.effects.push(e);}
+ if(race.battle){
+  endBattleStep(race,dt,geometry);
+  for(const c of race.cars)if(c.slowTime>0)limitHitSpeed(c);
+ }
  // Rank by crossing time, then true cumulative race distance.
  const rank=[...race.cars].sort((a,b)=>a.finished!==b.finished?(a.finished?-1:1):a.finished?(a.finishTime-b.finishTime):(b.distance-a.distance));
  rank.forEach((c,i)=>c.rank=i+1);race.done=race.cars.every(c=>c.finished);

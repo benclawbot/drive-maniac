@@ -127,13 +127,37 @@ export function makeAudio({context=null}={}){
    if(a.loose)burst({type:'bandpass',freq:2300,to:970,length:.19,peak:a.crack*.31,at:at+.025,pan});
   }
  }
- // Only contact/jump events from the actual simulation produce event sounds.
+ // Position simulation cues at their source, including pickups and weapon impacts.
  // Relative position makes nearby opponent-on-opponent contacts audible while
  // a collision across the circuit is silent.
  function event(e,player,lapGoal=5,{cars=null,right=null,weather:value=weather,gravel=false,surface=null,track=null}={}){
   if(!ctx||!active||!enabled)return;
   const listener=cars?.[player],contactCar=cars?.[e.id??e.a]??listener,cue=hazardCue(track,contactCar,0);
   const actualSurface=surface||(cue?.active?cue.kind:null),kind=track&&contactCar?raceSurfaceKind(track,contactCar,value,actualSurface):actualSurface?feedbackSurface(value,gravel,actualSurface):(cars?feedbackSurface(value,gravel):surfaceKind);
+  if(['boost','pickup','fire','shot','hit'].includes(e.kind)){
+   const {gain:level,pan}=soundAt(listener,e,right,e.kind==='hit'?52:32);
+   if(level<.012)return;
+   const rumble=(from,to,length,peak)=>blip({from,to,length,peak:peak*level,pan,dest:fxBus});
+   const noise=(freq,to,length,peak,type='bandpass',attack=.003)=>burst({freq,to,length,peak:peak*level,pan,type,attack});
+   if(e.kind==='boost'){
+    rumble(155,46,.46,.32);noise(290,3100,1.7,.54,'bandpass',.1);noise(4500,630,.39,.25,'highpass');
+   }else if(e.kind==='pickup'){
+    noise(5500,340,.24,.39);rumble(540,1510,.21,.11);
+   }else if(e.kind==='fire'){
+    if(e.weapon==='missile'){noise(3300,320,.8,.55);rumble(340,80,.46,.16);}
+    if(e.weapon==='oil')noise(830,120,.4,.55);
+   }else if(e.kind==='shot'){
+    noise(2800,410,.085,.48);rumble(185,65,.09,.24);
+   }else if(e.weapon==='oil'){
+    noise(2200,670,.86,.47,'bandpass',.07);rumble(630,220,.59,.13);
+   }else{
+    const size=e.weapon==='missile'?1:.65;
+    rumble(144,32,.63*size,.79*size);
+    noise(2850,120,.85*size,.87*size,'lowpass');noise(4100,900,.31,.44);
+    noise(520,80,1.14*size,.56,'lowpass',.036);
+   }
+   return;
+  }
   if(e.kind==='impact'){
    const own=e.a===player||e.b===player;
    if(own){const other=cars?.[e.a===player?e.b:e.a];const spatial=soundAt(listener,other,right);hit(e.speed,{pan:spatial.pan*.55,surface:kind});}
@@ -163,6 +187,13 @@ export function makeAudio({context=null}={}){
   }
   else if(e.kind==='recovery'){chime([64,71],.08,'sine',.12);}
   else if(e.kind==='lap'&&e.lap<lapGoal){if(e.lap===lapGoal-1){chime([76,80,83,88,83,88],.11,'square',.09);music.setIntensity(1);}else chime([76,83],.1);}
+ }
+ function firework(index){
+  if(!ctx||!enabled||!finished)return;
+  const pan=index%2?.53:-.53;
+  blip({from:112,to:38,length:.26,peak:.23,pan,dest:cueBus});
+  burst({type:'lowpass',freq:2600,to:170,length:.46,peak:.28,pan,dest:cueBus});
+  burst({type:'highpass',freq:4100,length:.59,peak:.11,pan,dest:cueBus,attack:.06});
  }
  function finish(place=1){
   if(!ctx)return;finished=true;active=false;song(null);engine.mute();playerSample?.mute();for(const r of rivals){set(r.g.gain,0);r.sample?.mute();}mix();
@@ -261,7 +292,7 @@ export function makeAudio({context=null}={}){
   setMusicVolume(v){musicVolume=normalizeMusicVolume(v);if(master)set(musicBus.gain,musicGain(musicEnabled,active,musicVolume),.06);},
   setWaterfall(paths=[]){waterfall=paths.flat();},
   click(){if(ctx&&unlocked)blip({type:'triangle',from:520,to:880,length:.07,peak:.09});},
-  update,event,hit,countdown,finish,tick,
+  update,event,hit,countdown,finish,firework,tick,
   get state(){return {unlocked,active,enabled,musicEnabled,musicVolume,surface:surfaceKind,song:soundtrack.playing?SOUNDTRACK_NAME:music?.current??null,soundtrackTime:soundtrack.time,gear:drivetrain.gear+1,rpm:Math.round(drivetrain.rpm),context:ctx?.state??null};}
  };
 }

@@ -125,7 +125,8 @@ export function stepCar(c,input,grip=1,dt=DT){
  const drag=(reverse?.16:input.fastDrive?10/(26.4*26.4):.018)*u*Math.abs(u);
  const limiter=clamp((u-(MAX_DRIVE_SPEED-4))/4,0,1),rolloff=limiter*limiter*(3-2*limiter);
  const governed= input.fastDrive&&!reverse ? rolloff*(1-(MAX_DRIVE_SPEED/26.4)**2) : 0;
- const propel=(reverse?-brake*4:throttle*10*(1-governed)*(1-.12*rearDrive))-drag;
+ const thrust=input.thrust===1?10.5*clamp((34-u)/4,0,1):0;
+ const propel=thrust+(reverse?-brake*4:throttle*10*(1-governed)*(1-.12*rearDrive))-drag;
  const retard=Math.min(speed/dt,((reverse?0:brake*11.6)+hb*3.8)*grip);
  let tireX=-(speed>1e-5?retard*u/speed:0),tireY=(front+rear)*.5-(speed>1e-5?retard*v/speed:0);
  // The same contact patch cannot supply unlimited cornering and braking

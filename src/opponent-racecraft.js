@@ -85,7 +85,8 @@ export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geome
  // launch lanes available; the original physical gap remains centre-seeking.
  const crest=others.length>1&&r.stuntGap===false?r.stunts?.find(st=>p>=st.start-26*step&&p<=st.end+4*step):null,crestApproach=Boolean(crest),neutralJump=gapApproach||crestApproach;
  const state=c._racecraft??={lane:baseLane,cooldown:0,decision:'line'};state.cooldown=Math.max(0,state.cooldown-dt);
- const preferred=gapApproach?baseLane*.15:crestApproach?baseLane*.38:clamp(baseLane+profile.lineBias,-lineLimit,lineLimit);
+ const wantsBox=Number.isFinite(c.pickupLane)&&!neutralJump&&bend<.085;
+ const preferred=wantsBox?clamp(c.pickupLane,-lineLimit,lineLimit):gapApproach?baseLane*.15:crestApproach?baseLane*.38:clamp(baseLane+profile.lineBias,-lineLimit,lineLimit);
  let lane=clamp(state.lane,-lineLimit,lineLimit),decision='line';
  if(neutralJump){
   // Don't cut across an occupied adjacent jump lane. When already airborne
@@ -108,6 +109,7 @@ export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geome
    // No reactive swerving toward a trailing car. Defense is a committed
    // choice of the existing racing line; leave room if a rival is alongside.
    let cost=laneCost(candidate,rivals,c,speed,preferred,traits);
+   if(wantsBox)cost+=Math.abs(candidate-preferred)*2.5;
    if(ahead&&Math.abs(candidate-ahead.o.lateral)>2.02)cost-=Math.min(4.0,traits.aggression*3.2);
    if(trailing&&!ahead&&bend<.10&&Math.abs(candidate-preferred)<.8)cost-=.75*traits.aggression;
    if(cost<best){best=cost;chosen=candidate;}
@@ -121,6 +123,7 @@ export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geome
  // create a crash at intersections. Offset is bounded to the valid road.
  const mistake=racecraftMistake(c,r,traits,!neutralJump&&!c.air&&bend<.095&&rivals.every(v=>Math.abs(v.gap)>6));
  lane=clamp(lane+mistake.offset,-lineLimit,lineLimit);
+ if(wantsBox&&laneTransitionOpen(preferred,c.lateral,rivals,speed,traits.aggression))lane=preferred;
  const look=clamp((3.7+speed*tune.look*(neutralJump?1:profile.look))*(1-.20*clamp(bend/.18,0,1)),4,crestApproach?8.5:13);
  let q=routePose(r,p+look*step,lane);
  // In the last few metres, aim along the physical launch tangent rather
@@ -137,6 +140,7 @@ export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geome
   return clamp(Math.min(top,Math.sqrt(5.9*g/Math.max(.010,k))*skill*tune.pace)*style,6.1*tune.pace,top);
  };
  let desired=paceAt(bend);
+ if(wantsBox&&Math.abs(preferred-c.lateral)>1.3)desired=Math.min(desired,15.5);
  if(crest&&p<=crest.lip){
   const margin=Math.max(12,Math.min(crestSafeSpeed(r,crest,routePose),14.2+2.8*grip)),metres=Math.max(0,(crest.start-p)/step-1.0);
   // Arrive at the *start* settled, not at the lip already sliding. The

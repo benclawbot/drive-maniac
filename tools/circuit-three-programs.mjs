@@ -21,6 +21,7 @@ import {planCircuitHazards,createCircuitHazards} from '../src/circuit-hazards.js
 import {planCircuitSurfaces} from '../src/circuit-surfaces.js';
 import {createRoundedKerbs} from '../src/rounded-kerbs.js';
 import {createNightLights} from '../src/night-lights.js';
+import {makeSpectacle3D} from '../src/race-spectacle.js';
 import {createHeadlights} from '../src/headlights.js';
 import {createBridgeVisibility} from '../src/bridge-visibility.js';
 import {addAtmosphere} from '../src/atmosphere.js';
@@ -91,6 +92,7 @@ for(const {spec,mobile} of cases){
  const kerbs=createRoundedKerbs(scene,track);
  createTrackDressing(scene,track);createCircuitHazards(scene,track,spec);const life=createCircuitLife(scene,track,spec,{mobile});
  createActionFX(scene,{mobile});createRaceEffects(scene,track,texture(),{mobile});
+ makeSpectacle3D(scene,texture);
  const lamps=createNightLights(scene,track),headlights=createHeadlights(scene,10);headlights.installReceivers(scene);
  const weatherFx=createWeatherParticles(scene,mobile);
  const cam=new T.PerspectiveCamera(47,16/9,.15,horizon.recommendedFar);const p=routePose(track,130);cam.position.set(p.x+30,p.y+40,p.z+35);cam.lookAt(p.x,p.y,p.z);cam.updateMatrixWorld();

@@ -122,6 +122,20 @@ export function submitChampionshipResult(stage,race,weather,storage=globalThis.l
  const after=championshipAwards(state);
  return {ok:true,session:copy(s),roundResult,standings,nextStage:complete?null:nextStage(s),completed:complete,trophy:complete?trophyFor(playerStanding.rank):null,newlyUnlocked:after.unlocked.filter(x=>!before.unlocked.includes(x)),newAchievements:after.achievements.filter(x=>!before.achievements.includes(x))};
 }
+// A saved intermediate round advances once after a short readable standings window.
+// A hidden tab or replay leaves the clock frozen; manual Next uses the same gate.
+export function createChampionshipAdvance(result,onAdvance,seconds=8){
+ let remaining=seconds,done=false;
+ const stage=result?.ok&&!result.completed?result.nextStage:null;
+ const advance=()=>{if(!stage||done)return false;done=true;onAdvance(stage);return true;};
+ return {get pending(){return !!stage&&!done;},get remaining(){return Math.max(0,Math.ceil(remaining));},
+  tick(dt,visible=true){if(!stage||done||!visible)return false;remaining=Math.max(0,remaining-Math.max(0,Number(dt)||0));return remaining===0?advance():false;},
+  advance,cancel(){done=true;}};
+}
+export function championshipWinner(result){
+ if(!result?.ok||!result.completed||!result.standings?.length)return null;
+ const d=result.standings[0];return {id:d.id,name:d.id===0?'You':d.name,points:d.points};
+}
 export function championshipStageURL(stage,currentURL){
  const url=new URL(currentURL);url.searchParams.set('track',stage.trackId);url.searchParams.set('cup',stage.sessionId);url.searchParams.set('round',String(stage.round));
  for(const k of ['qa','drive','frames','sample','weather'])url.searchParams.delete(k);return url.href;
@@ -145,8 +159,8 @@ function injectCSS(doc){if(doc.getElementById('dmCupStyle'))return;const s=node(
 function btn(doc,text,handler,primary=false){const b=node(doc,'button',text,primary?'cup-primary':null);b.type='button';b.addEventListener('click',handler);return b;}
 function progress(doc,session){const p=node(doc,'div',null,'cup-progress');p.setAttribute('aria-label',session.results.length+' of '+cupFor(session.cupId).tracks.length+' rounds complete');for(let i=0;i<cupFor(session.cupId).tracks.length;i++)p.append(node(doc,'span',null,i<session.results.length?'done':''));return p;}
 function standingsTable(doc,standings,round=null){
- const table=node(doc,'table'),head=node(doc,'thead'),row=node(doc,'tr');for(const col of ['Pos','Driver','Wins',round?'Last round':'Last','Points'])row.append(node(doc,'th',col));head.append(row);table.append(head);
- const body=node(doc,'tbody');for(const d of standings){const tr=node(doc,'tr');if(d.id===0)tr.dataset.player='true';const finish=round?.finishes.find(f=>f.id===d.id);for(const val of [String(d.rank),d.name,String(d.wins),finish?'P'+finish.rank:(d.lastRank?'P'+d.lastRank:'—'),String(d.points)])tr.append(node(doc,'td',val));body.append(tr);}table.append(body);return table;
+ const table=node(doc,'table'),head=node(doc,'thead'),row=node(doc,'tr');for(const col of ['Pos','Driver','Wins',round?'Round points':'Last','Total points'])row.append(node(doc,'th',col));head.append(row);table.append(head);
+ const body=node(doc,'tbody');for(const d of standings){const tr=node(doc,'tr');if(d.id===0)tr.dataset.player='true';const finish=round?.finishes.find(f=>f.id===d.id);for(const val of [String(d.rank),d.name,String(d.wins),finish?'P'+finish.rank+' · +'+finish.points:(d.lastRank?'P'+d.lastRank:'—'),String(d.points)])tr.append(node(doc,'td',val));body.append(tr);}table.append(body);return table;
 }
 function appendSetupSelect(doc,parent,title,options,value){
  const label=node(doc,'label',title),select=node(doc,'select');for(const [val,txt] of options){const o=node(doc,'option',txt);o.value=val;select.append(o);}select.value=String(value);label.append(select);parent.append(label);return select;
@@ -160,7 +174,7 @@ export function mountChampionship({container,onLoad,onClose=()=>{},storage=globa
  function refresh(){
   const state=readChampionship(storage),awards=championshipAwards(state);container.replaceChildren();
   const h=node(doc,'header',null,'cup-head'),heading=node(doc,'div');
-  heading.append(node(doc,'div','Drive Maniac · Racing season','cup-brand'),node(doc,'h2','Championships'),node(doc,'p','Fixed five-lap races. Win points, reach the podium and unlock harder cups.'));
+  heading.append(node(doc,'div','Drive Maniac · Racing season','cup-brand'),node(doc,'h2','Championships'));
   h.append(heading,btn(doc,'Back to race',()=>{hide();onClose();}));container.append(h);
   const body=node(doc,'div',null,'cup-body'),list=node(doc,'section',null,'cup-list'),side=node(doc,'div',null,'cup-panel');body.append(list,side);container.append(body);
   const stateNote=node(doc,'div',notice,'cup-hint');stateNote.setAttribute('role','status');
@@ -178,7 +192,7 @@ export function mountChampionship({container,onLoad,onClose=()=>{},storage=globa
   else{for(const a of awards.achievements)side.append(node(doc,'span',a,'cup-pill'));if(state.latest){side.append(node(doc,'p','Latest: '+cupFor(state.latest.cupId).name),standingsTable(doc,championshipStandings(state.latest)));}}
   for(const c of CHAMPIONSHIP_CUPS){
    const unlocked=awards.unlocked.includes(c.id),r=awards.records[c.id],card=node(doc,'article',null,'cup-card'),text=node(doc,'div');card.dataset.locked=String(!unlocked);
-   text.append(node(doc,'div',c.tracks.length+' rounds · '+(unlocked?(r?r.trophy+' trophy · '+r.points+' pts':'Open series'):'Challenge locked'),'cup-meta'),node(doc,'h3',c.name),node(doc,'p',c.desc),node(doc,'div',c.tracks.map(id=>trackFor(id).name).join('  ·  '),'cup-track-list'));
+   text.append(node(doc,'div',c.tracks.length+' rounds · '+(unlocked?(r?r.trophy+' trophy · '+r.points+' pts':'Open series'):'Challenge locked'),'cup-meta'),node(doc,'h3',c.name),node(doc,'div',c.tracks.map(id=>trackFor(id).name).join('  ·  '),'cup-track-list'));
    if(!unlocked)text.append(node(doc,'p','Earn a podium in '+c.unlock+' different cup'+(c.unlock===1?'':'s')+' to unlock.'));
    const action=btn(doc,armed===c.id?'Confirm replace':unlocked?'Enter cup':'Locked',()=>{
     if(state.active&&armed!==c.id){armed=c.id;notice='Starting a new cup replaces the active championship. Tap Confirm replace to proceed.';refresh();return;}
@@ -196,13 +210,11 @@ export function mountChampionshipResult({container,result,onLoad,onClose=()=>{}}
  const doc=container.ownerDocument;injectCSS(doc);container.classList.add('dm-cup-results');container.replaceChildren();container.hidden=false;
  if(!result?.ok){container.append(node(doc,'p',result?.error||'Championship result could not be saved.'));return;}
  const session=result.session,c=cupFor(session.cupId),p=result.roundResult,driver=result.standings.find(d=>d.id===0),head=node(doc,'div',null,'cup-result-head'),txt=node(doc,'div');
- txt.append(node(doc,'div',c.name,'cup-brand'),node(doc,'h3',result.completed?result.trophy+' trophy · P'+driver.rank:'Round '+(p.round+1)+' / '+c.tracks.length+' complete'));
+ txt.append(node(doc,'div',c.name,'cup-brand'),node(doc,'h3',result.completed?'Final standings · P'+driver.rank:'Round '+(p.round+1)+' / '+c.tracks.length+' complete'));
  head.append(txt,node(doc,'div','+'+CHAMPIONSHIP_POINTS[p.playerRank-1]+' pts','cup-result-points'));container.append(head,progress(doc,session));
+ const winner=championshipWinner(result);if(winner){const win=node(doc,'div',winner.id===0?'YOU WON THE CUP':winner.name+' wins the cup','cup-champion');win.append(node(doc,'small',winner.points+' points · Your result: P'+driver.rank+' · '+driver.points+' points'+(driver.rank<=3?' · '+result.trophy+' trophy':'')));container.append(win);}
  container.append(node(doc,'p',trackFor(p.trackId).name+' · Race P'+p.playerRank+' · Championship P'+driver.rank+' · '+driver.points+' total points'),standingsTable(doc,result.standings,p));
  if(result.newlyUnlocked.length)container.append(node(doc,'div','Unlocked: '+result.newlyUnlocked.map(id=>cupFor(id).name).join(' · '),'cup-win'));
  if(result.newAchievements.length)container.append(node(doc,'div','Milestones: '+result.newAchievements.join(' · '),'cup-win'));
- const actions=node(doc,'div',null,'cup-actions');
- if(result.nextStage)actions.append(btn(doc,'Next: '+trackFor(result.nextStage.trackId).name,()=>onLoad?.(result.nextStage),true));
- actions.append(btn(doc,result.completed?'Back to championships':'Save & exit',onClose,result.completed));
- container.append(actions);
+ if(result.nextStage){const actions=node(doc,'div',null,'cup-actions');actions.append(btn(doc,'Next: '+trackFor(result.nextStage.trackId).name,()=>onLoad?.(result.nextStage),true));container.append(actions);}
 }

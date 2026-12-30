@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V41**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V43**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,26 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V43 — compact menu and continuous championships
+
+- Main menu now uses a wide dashboard with Race, Battle, Championships and Track editor together at the top. The track map, race setup, start and controls are directly visible. Fixed car information, driver roster and long descriptions are removed. Compact phone and short landscape screens move driving/audio settings to an accessible drawer instead of requiring menu scrolling.
+- Championship results add the round points to the cumulative standings. Once saved, the intermediate standings appear for eight seconds before the next circuit loads and starts its countdown automatically. The timer pauses while watching a replay or while the tab is hidden. Main Menu saves and exits; Next race can skip the wait. A failed save never advances.
+- At the final flag the result shows the championship position, cumulative points, winner by name, cup medal and full standings, with no automatic transition. The individual last-race classification remains below. Existing tie-breaks and stored championship progress are preserved.
+
+## V42 — Battle, boost and the finish celebration
+
+- Every driver gets one two-second boost per lap in Race and Battle. The gauge drains while the twin exhaust jets burn. Reversing over the line, recovering and pausing cannot recharge it.
+- Choose **Battle** for the same five-lap race with two to ten cars. Three lightning crates appear at separate points on each lap. Each goes to the first driver to make contact. The minimap shows unclaimed boxes. Extra weapons queue in pickup order. Race and Battle save separate best times.
+- Oil drops behind your car and sends the next rival sliding. A heat seeker follows a rival around bends. The minigun fires a twelve-round burst at nearby cars, including pursuers. Each hit interrupts boost and slows the victim for three seconds. One burst can only slow the same car once. A separate attack restarts the timer.
+- At the flag the standings are recorded immediately. A moving camera follows the car through confetti and fireworks before showing results. Choose **Show results** to skip. The race theatre preserves boosts, weapons and their effects when seeking.
+- Reduced motion disables camera shake and limits movement of the finish camera.
+
+| Action | Keyboard | Joypad | Touch |
+| --- | --- | --- | --- |
+| Boost | Shift | A | Boost gauge |
+| Use weapon | E | B | Weapon |
+| Handbrake | Space | X | — |
 
 ## V41 — podium trophies and main-menu return
 
@@ -121,7 +141,7 @@ npm run build
 # Serve dist/ with a static HTTP server.
 ```
 
-Controls: arrows/WASD steer, throttle and brake, Space drift, R recover, C overview, Escape menu. Gamepad: left stick, RT/LT, A handbrake; right stick orbit/height, R3 switch zoom. Touch anywhere for the floating one-finger joystick. Two fingers adjust the camera. Portrait and landscape are supported.
+Drive with the arrow keys or WASD and press Escape for the menu. On a joypad, steer with the left stick and use RT and LT for throttle and brake. Move the right stick to orbit or adjust height and press R3 to switch to zoom. On touchscreens, drag to drive and use two fingers to adjust the camera. Portrait and landscape are supported. See the V42 controls above for boost, weapons and the handbrake.
 
 ## Testing status
 

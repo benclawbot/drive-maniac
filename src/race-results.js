@@ -19,13 +19,13 @@ export function raceResultModel(race,{courseName='',weather='sun',difficulty='ha
  const labels={sun:'Dry',rain:'Wet',snow:'Snow',night:'Night'};
  return {
   course:courseName||race.track?.name||'Circuit',
-  context:goal+' '+(goal===1?'lap':'laps')+' · '+(labels[weather]||'Dry')+' · '+(rows.length===1?'Time trial':String(difficulty).replace(/^./,v=>v.toUpperCase())+' difficulty'),
+  context:(race.battle?'Battle · ':'')+goal+' '+(goal===1?'lap':'laps')+' · '+(labels[weather]||'Dry')+' · '+(rows.length===1?'Time trial':String(difficulty).replace(/^./,v=>v.toUpperCase())+' difficulty'),
   position:rows.length===1?'SOLO':(player?.rank||'—')+' / '+rows.length,
   winner:player?.rank===1&&rows.length>1,
   podium:rows.length>1&&player&&hasTime(player)?(['','gold','silver','bronze'][player.rank]||null):null,
   time:formatResultTime(player?.finishTime),
   total:rows.length,finished,
-  note:finished===rows.length?'All drivers finished.':'Standings at your finish. Remaining drivers are still on track.',
+  note:race.battle?('Your battle · '+player.boxesWon+(player.boxesWon===1?' box':' boxes')+' · '+player.hits+(player.hits===1?' hit':' hits')+' landed'):finished===rows.length?'All drivers finished.':'Standings at your finish. Remaining drivers are still on track.',
   rows:rows.map(c=>{
    const driver=driverIdentity(c.id,race.playerIndex),complete=hasTime(c),lap=Math.max(1,Math.min(goal,(c.lap||0)+1));
    return {id:c.id,rank:c.rank||'—',name:driver.name,accent:driver.accent,you:driver.isPlayer,complete,
