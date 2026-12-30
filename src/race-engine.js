@@ -2,6 +2,7 @@ import {DT,clamp,wrap,MAX_DRIVE_SPEED,carState,stepCar,suspensionLanding,resetSu
 import {projectHeroRoute} from './hero-route.js';
 import {resolveCarCollision} from './vehicle-collision.js';
 import {opponentRacecraft} from './opponent-racecraft.js';
+import {hazardGrip} from './circuit-hazards.js';
 const mod=(x,n)=>((x%n)+n)%n;
 const signedDelta=(a,b,n)=>mod(a-b+n/2,n)-n/2;
 const sample=(r,i)=>r.samples[mod(Math.floor(i),r.n)];
@@ -190,8 +191,8 @@ export function stepRace(race,input={},dt=DT,{autopilot=false}={}){
  race.time+=dt;race.events.length=0;
  for(const c of race.cars){
   if(c.finished){c.vx*=Math.max(0,1-dt*3);c.vz*=Math.max(0,1-dt*3);continue;}
-  const isAI=autopilot||c.id!==race.playerIndex;const cmd=isAI?raceAI(race.track,c,race.grip,race.cars,race.difficulty):{...input,fastDrive:input.fastDrive??true,agileSteering:true};if(isAI){cmd.fastDrive=true;cmd.agileSteering=true;}
-  stepCar(c,cmd,c.air?race.grip*.18:race.grip,dt);
+  const surfaceGrip=race.grip*hazardGrip(race.track,c,race.time);const isAI=autopilot||c.id!==race.playerIndex;const cmd=isAI?raceAI(race.track,c,surfaceGrip,race.cars,race.difficulty):{...input,fastDrive:input.fastDrive??true,agileSteering:true};if(isAI){cmd.fastDrive=true;cmd.agileSteering=true;}
+  stepCar(c,cmd,c.air?surfaceGrip*.18:surfaceGrip,dt);
   const gradeForce=c.air?0:-Math.sin(c.surfaceGrade??c.grade)*9.81*.38;const p=routePose(race.track,c.progress);
   c.vx+=Math.sin(p.yaw)*gradeForce*dt;c.vz+=Math.cos(p.yaw)*gradeForce*dt;
   constrain(race,c,dt);

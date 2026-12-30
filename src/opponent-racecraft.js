@@ -2,6 +2,7 @@
 // a player uses. No velocity assignment, teleport, lap shortcut or catch-up
 // boost. Track station is wrapped explicitly at the finish line.
 import {clamp,wrap,MAX_DRIVE_SPEED} from './physics.js';
+import {getRivalProfile,rivalPaceFactor,rivalRaceTraits} from './rival-personality.js';
 const mod=(x,n)=>((x%n)+n)%n;
 const signed=(a,b,n)=>mod(a-b+n/2,n)-n/2;
 const speedOf=c=>Math.hypot(c.vx,c.vz);
@@ -49,14 +50,24 @@ function laneCost(lane,rivals,c,speed,preferred,traits){
  return cost;
 }
 export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geometry,dt=1/60){
- const {routePose,curvature,AI_DIFFICULTIES,RAMP,JUMP_LANDING}=geometry,tune=AI_DIFFICULTIES[difficulty]||AI_DIFFICULTIES.normal,traits=raceTraits[difficulty]||raceTraits.normal;
+ const {routePose,curvature,AI_DIFFICULTIES,RAMP,JUMP_LANDING}=geometry,tune=AI_DIFFICULTIES[difficulty]||AI_DIFFICULTIES.normal,baseTraits=raceTraits[difficulty]||raceTraits.normal;
+ const profile=getRivalProfile(c.id),traits=rivalRaceTraits(profile,baseTraits,grip,r);
  const speed=speedOf(c),step=r.n/r.length,p=mod(c.progress,r.n),bend=curvature(r,p),rivals=rivalsAlong(r,c,others,step);
  // Clamp lane to the actual same-level road envelope; jumps narrow to centre.
- const lineLimit=Math.max(.5,r.width*.5-1.62),baseLane=clamp(c.lane||0,-lineLimit,lineLimit),neutralJump=r.stuntGap!==false&&(p>RAMP.start-38||p<JUMP_LANDING.end);
+ const lineLimit=Math.max(.5,r.width*.5-1.62),baseLane=clamp(c.lane||0,-lineLimit,lineLimit),gapApproach=r.stuntGap!==false&&(p>RAMP.start-38||p<JUMP_LANDING.end);
+ // Continuous crests also reward a clean, settled trajectory. Leave distinct
+ // launch lanes available; the original physical gap remains centre-seeking.
+ const crestApproach=others.length>1&&r.stuntGap===false&&r.stunts?.some(st=>p>=st.start-11*step&&p<=st.end+3*step),neutralJump=gapApproach||crestApproach;
  const state=c._racecraft??={lane:baseLane,cooldown:0,decision:'line'};state.cooldown=Math.max(0,state.cooldown-dt);
- const preferred=neutralJump?baseLane*.15:baseLane;
+ const preferred=gapApproach?baseLane*.15:crestApproach?baseLane*.60:clamp(baseLane+profile.lineBias,-lineLimit,lineLimit);
  let lane=clamp(state.lane,-lineLimit,lineLimit),decision='line';
- if(neutralJump){lane=preferred;state.cooldown=0;decision='jump';}
+ if(neutralJump){
+  // Don't cut across an occupied adjacent jump lane. When already airborne
+  // keep the committed line; the kerb constraint and landing rules apply to
+  // all cars, so the AI must not gain a free sideways correction.
+  lane=crestApproach&&(c.air||!laneTransitionOpen(preferred,c.lateral,rivals,speed,traits.aggression))?clamp(c.lateral,-lineLimit,lineLimit):preferred;
+  state.cooldown=0;decision='jump';
+ }
  else if(!c.air&&state.cooldown>0&&Math.abs(lane-c.lateral)>.55&&!laneTransitionOpen(lane,c.lateral,rivals,speed,traits.aggression)){
   // A rival may enter the committed lane mid-pass. Yield at our current
   // position rather than steering suddenly across another occupied lane.
@@ -84,9 +95,12 @@ export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geome
  // create a crash at intersections. Offset is bounded to the valid road.
  const mistake=racecraftMistake(c,r,traits,!neutralJump&&!c.air&&bend<.095&&rivals.every(v=>Math.abs(v.gap)>6));
  lane=clamp(lane+mistake.offset,-lineLimit,lineLimit);
- const look=clamp((3.7+speed*tune.look)*(1-.20*clamp(bend/.18,0,1)),4,13),q=routePose(r,p+look*step,lane),target=Math.atan2(q.x-c.x,q.z-c.z),err=wrap(target-c.yaw);
+ const look=clamp((3.7+speed*tune.look*(neutralJump?1:profile.look))*(1-.20*clamp(bend/.18,0,1)),4,13),q=routePose(r,p+look*step,lane),target=Math.atan2(q.x-c.x,q.z-c.z),err=wrap(target-c.yaw);
  const skill=c.aiSkill??1,top=Math.min(MAX_DRIVE_SPEED,tune.top),gripAccel=5.9*grip;
- const paceAt=k=>clamp(Math.sqrt(gripAccel/Math.max(.010,k))*skill*tune.pace,6.1*tune.pace,top);
+ const paceAt=k=>{
+  const style=neutralJump?1:rivalPaceFactor(profile,k,grip,r);
+  return clamp(Math.min(top,Math.sqrt(gripAccel/Math.max(.010,k))*skill*tune.pace)*style,6.1*tune.pace,top);
+ };
  let desired=paceAt(bend);
  // Brake before a bend rather than braking after the steering error appears.
  // Local curve speed + reachable braking distance; same vehicle grip limit.

@@ -2,8 +2,10 @@ import * as T from 'three';
 import {projectHeroRoute} from './hero-route.js';
 import {rampElevation} from './race-engine.js';
 import {createPrecipitation,createSeasonResponse,createWheelFans,weatherNumber} from './weather-detail.js';
+import {hazardCue} from './circuit-hazards.js';
+import {feedbackSurface} from './race-feedback.js';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
-const DRY=0,WATER=1,POWDER=2,BEAD=3;
+const DRY=0,WATER=1,POWDER=2,BEAD=3,DIRT=4;
 export function contactEffects(speed,slip,weather,grounded=true){
  const w=weatherNumber(weather),s=Math.abs(slip);
  const load=grounded?clamp((speed-(w?2:5))/(w?16:18),0,1):0;
@@ -71,16 +73,16 @@ export function createRaceEffects(scene,track,softTexture,{mobile=false}={}){
   s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vLife=aLife;vKind=aKind;').replace('gl_PointSize = size;','gl_PointSize = size * aSize;');
   s.fragmentShader='varying float vLife; varying float vKind;\n'+s.fragmentShader;
   s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-    if(vKind>2.5){vec2 bead=(gl_PointCoord-vec2(.5))*vec2(2.,1.18);diffuseColor.a*=1.-smoothstep(.25,1.,length(bead));}
+    if(vKind>2.5&&vKind<3.5){vec2 bead=(gl_PointCoord-vec2(.5))*vec2(2.,1.18);diffuseColor.a*=1.-smoothstep(.25,1.,length(bead));}
     diffuseColor.a*=vLife;if(diffuseColor.a<.004)discard;`);};
- m.customProgramCacheKey=()=> 'fine-contact-plumes-v10';
+ m.customProgramCacheKey=()=> 'fine-contact-plumes-v29';
  const points=new T.Points(g,m);points.name='Wheel-origin spray, snow powder, beads and dry slip';points.frustumCulled=false;points.renderOrder=6;scene.add(points);
  const particles=Array.from({length:count},()=>({x:0,y:0,z:0,vx:0,vy:0,vz:0,age:0,life:0,type:0,initial:0,size:1}));
  const active=new Int32Array(count),free=new Int32Array(count);let used=0,freeCount=count;
  for(let i=0;i<count;i++)free[i]=count-1-i;
  const rnd=rng(8173),tracks=createWheelTracks(scene,mobile),fans=createWheelFans(scene);
  const leafGeo=new T.BufferGeometry();leafGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,-.6,-.37,0,0,0,.05,.64,.37,0,0],3));leafGeo.setIndex([0,1,2,0,2,3]);leafGeo.computeVertexNormals();
- const flyingLeaves=new T.InstancedMesh(leafGeo,new T.MeshStandardMaterial({color:0xffffff,roughness:.9,side:T.DoubleSide}),72);flyingLeaves.count=0;flyingLeaves.frustumCulled=false;scene.add(flyingLeaves);const fl=Array.from({length:72},()=>({life:0})),leafDummy=new T.Object3D(),leafColors=[0xc65e12,0xf0b72a,0xba3817,0x845223].map(v=>new T.Color(v));let leafHead=0;
+ const flyingLeaves=new T.InstancedMesh(leafGeo,new T.MeshStandardMaterial({color:0xffffff,roughness:.9,side:T.DoubleSide}),72);flyingLeaves.count=0;flyingLeaves.frustumCulled=false;scene.add(flyingLeaves);const fl=Array.from({length:72},()=>({life:0})),leafDummy=new T.Object3D(),leafColors=[0xc65e12,0xf0b72a,0xba3817,0x845223,0xfacbdc,0xf28cae].map(v=>new T.Color(v));let leafHead=0;
  const previous=Array.from({length:20},()=>[null,null]);let clock=0,bucket=0,lastW=-1,written=0,beads=0,fanCount=0;
  function emit(x,y,z,c,sign,type,load,speed){
    if(!freeCount)return;const slot=free[--freeCount],p=particles[slot];active[used++]=slot;
@@ -92,14 +94,17 @@ export function createRaceEffects(scene,track,softTexture,{mobile=false}={}){
    p.initial=(type===BEAD?.56:type===WATER?.34:type===POWDER?.40:.33)*(.58+.42*load)*(.72+.28*rnd());
    p.size=(type===BEAD?.32:type===WATER?.86:type===POWDER?.65:.7)*(.8+rnd()*.38);if(type===BEAD)beads++;
  }
- function scatterLeaf(x,y,z,vx,vz){const a=fl[leafHead];leafHead=(leafHead+1)%fl.length;Object.assign(a,{x,y,z,vx:vx*.24+(rnd()-.5)*1.4,vz:vz*.24+(rnd()-.5)*1.4,vy:1.2+rnd()*1.4,life:1.2+rnd()*.8,phase:rnd()*6.28,size:.10+rnd()*.11,color:Math.floor(rnd()*4)});}
+ function scatterLeaf(x,y,z,vx,vz,petal=false){const a=fl[leafHead];leafHead=(leafHead+1)%fl.length;Object.assign(a,{x,y,z,vx:vx*.24+(rnd()-.5)*1.4,vz:vz*.24+(rnd()-.5)*1.4,vy:1.2+rnd()*1.4,life:1.2+rnd()*.8,phase:rnd()*6.28,size:.10+rnd()*.11,color:petal?4+Math.floor(rnd()*2):Math.floor(rnd()*4)});}
  function clearBeds(){used=0;freeCount=count;for(let i=0;i<count;i++)free[i]=count-1-i;tracks.reset();for(const p of previous)p[0]=p[1]=null;g.setDrawRange(0,0);written=beads=0;}
  function update(dt,cars,weather,playing){
    dt=clamp(dt,0,.14);clock+=dt;bucket+=dt;const w=weatherNumber(weather);
    if(w!==lastW){clearBeds();lastW=w;}
    const tick=bucket>=.040;if(tick)bucket%=.040;
    for(const c of cars){
-     const speed=Math.hypot(c.vx,c.vz),policy=contactEffects(speed,c.slip,weather,playing&&!c.finished&&!c.air);
+     const speed=Math.hypot(c.vx,c.vz),zone=hazardCue(track,c,0),kind=feedbackSurface(weather,track.gravel,zone?.active?zone.kind:null);
+     const localWet=kind==='wet'||kind==='mud',localSnow=kind==='snow',localDirt=kind==='gravel'||kind==='mud',localLeaves=kind==='grass';
+     const contactWeather=localWet?'rain':localSnow?'snow':weather==='night'?'night':'sun';
+     const policy=contactEffects(speed,c.slip,weather,playing&&!c.finished&&!c.air),plume=contactEffects(speed,c.slip,contactWeather,playing&&!c.finished&&!c.air);
      const sin=Math.sin(c.yaw),cos=Math.cos(c.yaw);
      for(let k=0;k<2;k++){
        const side=k?1:-1,x=c.x+cos*side*.70-sin*1.02,z=c.z-sin*side*.70-cos*1.02;
@@ -111,12 +116,14 @@ export function createRaceEffects(scene,track,softTexture,{mobile=false}={}){
            if(a&&tracks.append(a,b,w===2?.128:.095,clock))written++;previous[c.id][k]=b;
          }
        }else previous[c.id][k]=null;
-       if((policy.spray||track.gravel&&w===0&&policy.load>.06)&&tick){
-         const type=w===1?WATER:w===2?POWDER:DRY,load=policy.load;
-         // On wet surfaces ordinary rotation is enough: do not require a drift.
-         emit(x,c.y+.115,z,c,side,type,load,speed);
-         if(w===1){if(load>.31&&rnd()<.70)emit(x,c.y+.12,z,c,side,WATER,load,speed);emit(x,c.y+.11,z,c,side,BEAD,load,speed);if(load>.48)emit(x,c.y+.115,z,c,side,BEAD,load,speed);}
-         if(!w&&!track.gravel&&rnd()<.07)scatterLeaf(x,c.y+.12,z,c.vx,c.vz);
+       if((plume.spray||localDirt&&plume.load>.06||localLeaves&&plume.load>.12)&&tick){
+         // Material sampling follows the exact contact hazard, never its
+         // warning-ahead zone. Existing fixed-budget particles are reused.
+         const load=plume.load,type=localWet?WATER:localSnow?POWDER:localDirt?DIRT:DRY;
+         if(!localLeaves||Math.abs(c.slip||0)>.105)emit(x,c.y+.115,z,c,side,type,load,speed);
+         if(localWet){if(load>.31&&rnd()<.70)emit(x,c.y+.12,z,c,side,WATER,load,speed);emit(x,c.y+.11,z,c,side,BEAD,load,speed);if(load>.48)emit(x,c.y+.115,z,c,side,BEAD,load,speed);}
+         if(localLeaves&&rnd()<.35)scatterLeaf(x,c.y+.12,z,c.vx,c.vz,zone?.kind==='petals');
+         else if(!localWet&&!localSnow&&!localDirt&&!localLeaves&&rnd()<.07)scatterLeaf(x,c.y+.12,z,c.vx,c.vz);
        }
      }
    }
@@ -125,12 +132,12 @@ export function createRaceEffects(scene,track,softTexture,{mobile=false}={}){
      const slot=active[i],p=particles[slot];p.age+=dt;
      if(p.age>=p.life){active[i]=active[--used];free[freeCount++]=slot;continue;}
      p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
-     p.vy+=(p.type===BEAD?-9.5:p.type===WATER?-2.8:p.type===POWDER?-1.2:.09)*dt;
+     p.vy+=(p.type===BEAD?-9.5:p.type===WATER?-2.8:p.type===POWDER?-1.2:p.type===DIRT?-.48:.09)*dt;
      p.vx*=Math.max(0,1-dt*.87);p.vz*=Math.max(0,1-dt*.87);
      const t=p.age/p.life,j=n*3;positions[j]=p.x;positions[j+1]=p.y;positions[j+2]=p.z;
-     const bright=p.type===BEAD?.86:p.type===POWDER?.80:p.type===WATER?.46:.70;
-     colors[j]=bright;colors[j+1]=bright*(p.type===DRY?(track.gravel?.76:.97):1.10);colors[j+2]=bright*(p.type===DRY?(track.gravel?.48:.93):1.17);
-     alpha[n]=p.initial*(1-t)*(1-t*.45);sizes[n]=p.size+(p.type===BEAD?.15:p.type===WATER?2.8:p.type===POWDER?2.75:3.8)*t;types[n]=p.type;n++;
+     const bright=p.type===BEAD?.86:p.type===POWDER?.80:p.type===WATER?.46:p.type===DIRT?.65:.70;
+     colors[j]=bright;colors[j+1]=bright*(p.type===DIRT?.76:p.type===DRY?.97:1.10);colors[j+2]=bright*(p.type===DIRT?.47:p.type===DRY?.93:1.17);
+     alpha[n]=p.initial*(1-t)*(1-t*.45);sizes[n]=p.size+(p.type===BEAD?.15:p.type===WATER?2.8:p.type===POWDER?2.75:p.type===DIRT?2.55:3.8)*t;types[n]=p.type;n++;
    }
    g.setDrawRange(0,n);points.visible=n>0;for(const a of Object.values(g.attributes)){if(n){a.addUpdateRange(0,n*a.itemSize);a.needsUpdate=true;}}
    tracks.flush(clock,w);fanCount=fans.update(cars,w,playing,clock);

@@ -199,3 +199,7 @@ Verification: 203 automated checks passed. Cloud browser actually decoded the th
 ### V28 — World Tour and Circuit Workshop
 
 Ten selectable closed circuits with distinct environments, custom circuit editor with terrain themes, elevation, road width, asphalt/gravel, weather/night presets, optional launch ramps and local saved layouts. Circuit maps preview before loading; new courses feature two physically matched continuous jump crests. Independent music volume and frame-start resolution resize fix. See [V28 implementation and verification](docs/drive-maniac-world-tour-v28.md).
+
+### V29 — Racing Season
+
+Five progressing championship cups and trophy cabinet; nine distinct rivals; Race Theatre with actual recorded jumps/drifts, multiple cameras and slow motion; two clearly marked track-specific grip hazards per circuit; animated crowds and themed moving scenery; physical-contact audio and particles. See [V29 details](docs/drive-maniac-season-v29.md).

@@ -1,14 +1,16 @@
 // Event-driven spectacle: contact sparks, landing dust, exhaust flames and
 // finish confetti. Fixed particle budgets, no allocation while racing.
 import * as T from 'three';
+import {feedbackSurface} from './race-feedback.js';
+import {hazardCue} from './circuit-hazards.js';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
-function pool(scene,max,{additive=false,size=10,soft=true}){
+function pool(scene,max,{additive=false,soft=true,name='Contact effects'}={}){
  const position=new Float32Array(max*3),color=new Float32Array(max*3),look=new Float32Array(max*2),g=new T.BufferGeometry();
  const attr=[['position',position,3],['color',color,3],['look',look,2]].map(([n,a,s])=>{const b=new T.BufferAttribute(a,s).setUsage(T.DynamicDrawUsage);g.setAttribute(n,b);return b;});
  const m=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:additive?T.AdditiveBlending:T.NormalBlending,uniforms:{scale:{value:700}},
   vertexShader:`attribute vec3 color;attribute vec2 look;uniform float scale;varying vec3 c;varying float a;void main(){c=color;a=look.y;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=look.x*scale/max(1.,-mv.z);gl_Position=projectionMatrix*mv;}`,
-  fragmentShader:`varying vec3 c;varying float a;void main(){vec2 p=gl_PointCoord-.5;float d=length(p)*2.;float k=${soft?'smoothstep(1.,.2,d)':'step(abs(p.x),.45)*step(abs(p.y),.24)'};if(k*a<.01)discard;gl_FragColor=vec4(c,a*k);}`});
- const points=new T.Points(g,m);points.frustumCulled=false;points.renderOrder=6;scene.add(points);
+  fragmentShader:`varying vec3 c;varying float a;void main(){vec2 p=gl_PointCoord-.5;float d=length(p)*2.;float k=${soft?'1.-smoothstep(.2,1.,d)':'step(abs(p.x),.45)*step(abs(p.y),.24)'};if(k*a<.01)discard;gl_FragColor=vec4(c,a*k);}`});
+ const points=new T.Points(g,m);points.name=name;points.visible=false;g.setDrawRange(0,0);points.frustumCulled=false;points.renderOrder=6;scene.add(points);
  const items=Array.from({length:max},()=>({life:0}));let next=0,alive=0;
  return{
   points,
@@ -16,35 +18,50 @@ function pool(scene,max,{additive=false,size=10,soft=true}){
   update(dt){
    alive=0;
    for(let i=0;i<max;i++){
-    const p=items[i];if(p.life<=0){look[i*2+1]=0;look[i*2]=0;continue;}
-    p.age+=dt;if(p.age>=p.life){p.life=0;look[i*2+1]=0;look[i*2]=0;continue;}
-    alive++;const damp=Math.exp(-p.drag*dt);p.vx*=damp;p.vz*=damp;p.vy=p.vy*damp-p.gravity*dt;
+    const p=items[i];if(p.life<=0)continue;
+    p.age+=dt;if(p.age>=p.life){p.life=0;continue;}
+    const damp=Math.exp(-p.drag*dt);p.vx*=damp;p.vz*=damp;p.vy=p.vy*damp-p.gravity*dt;
     p.x+=(p.vx+Math.sin(p.age*7+i)*p.flutter)*dt;p.y+=p.vy*dt;p.z+=(p.vz+Math.cos(p.age*6+i)*p.flutter)*dt;
     if(p.y<p.floor){p.y=p.floor;p.vy*=-.35;p.vx*=.7;p.vz*=.7;}
-    const k=p.age/p.life;position.set([p.x,p.y,p.z],i*3);color.set([p.r,p.g,p.b],i*3);look[i*2]=p.size+p.grow*k;look[i*2+1]=p.alpha*(1-k*k);
+    // Compact the visible vertices instead of uploading/rendering empty
+    // slots; most frames need no contact/landing/confetti particles at all.
+    const k=p.age/p.life,j=alive*3,q=alive*2;position[j]=p.x;position[j+1]=p.y;position[j+2]=p.z;color[j]=p.r;color[j+1]=p.g;color[j+2]=p.b;
+    look[q]=p.size+p.grow*k;look[q+1]=p.alpha*(1-k*k);alive++;
    }
-   for(const b of attr)b.needsUpdate=true;
+   g.setDrawRange(0,alive);points.visible=alive>0;
+   if(alive)for(const b of attr){b.addUpdateRange(0,alive*b.itemSize);b.needsUpdate=true;}
   },
-  clear(){for(const p of items)p.life=0;},
+  clear(){for(const p of items)p.life=0;alive=0;next=0;g.setDrawRange(0,0);points.visible=false;},
   setScale(v){m.uniforms.scale.value=v;},
   get alive(){return alive;}
  };
 }
 export function createActionFX(scene,{mobile=false}={}){
- const sparks=pool(scene,mobile?140:260,{additive:true}),dust=pool(scene,mobile?90:160,{}),flames=pool(scene,48,{additive:true}),confetti=pool(scene,mobile?220:420,{soft:false});
+ const sparks=pool(scene,mobile?140:260,{additive:true,name:'Impact sparks'}),dust=pool(scene,mobile?90:160,{name:'Landing contact plume'}),flames=pool(scene,48,{additive:true,name:'Exhaust flames'}),confetti=pool(scene,mobile?220:420,{soft:false,name:'Race confetti'});
  const rnd=(a=1)=>(Math.random()-.5)*2*a;
  function burstSparks(x,y,z,vx,vz,n){for(let i=0;i<n;i++)sparks.spawn({x,y:y+.35,z,vx:vx*.45+rnd(5),vy:1.5+Math.random()*4.5,vz:vz*.45+rnd(5),gravity:12,drag:1.4,floor:y+.04,life:.25+Math.random()*.45,size:.10+Math.random()*.09,alpha:1,r:6,g:2.4+Math.random()*2,b:.5});}
- function landing(c,strength,weather){
-  const snow=weather==='snow',wet=weather==='rain',tone=snow?[.92,.95,1]:wet?[.55,.68,.76]:[.52,.47,.40];
-  const n=Math.round(clamp(strength*7,16,54));
-  for(let i=0;i<n;i++){const a=i/n*Math.PI*2,v=2.5+Math.random()*4;dust.spawn({x:c.x+Math.cos(a)*1.1,y:c.y+.15,z:c.z+Math.sin(a)*1.6,vx:Math.cos(a)*v+c.vx*.3,vy:.4+Math.random()*1.6,vz:Math.sin(a)*v+c.vz*.3,drag:3.2,life:.5+Math.random()*.55,size:.5,grow:1.6,alpha:.55,r:tone[0],g:tone[1],b:tone[2]});}
-  burstSparks(c.x,c.y,c.z,c.vx,c.vz,Math.round(n/2));
+ function landing(c,strength,weather,surface){
+  if(!c||strength<.85)return;
+  const kind=feedbackSurface(weather,false,surface),snow=kind==='snow'||kind==='ice',wet=kind==='wet'||kind==='mud',grit=kind==='gravel'||kind==='grass'||kind==='mud';
+  const tone=snow?[.92,.95,1]:wet?[.52,.68,.76]:grit?[.64,.44,.25]:[.39,.39,.37];
+  const strength01=clamp((strength-.85)/6,0,1),n=Math.round((snow?31:wet?24:grit?34:18)*strength01)+3;
+  // Soft low-speed touchdowns have only a small tyre contact plume. Wet
+  // droplets and dry dust differ, and an airborne underside is never fiery.
+  const f=Math.sin(c.yaw||0),z=Math.cos(c.yaw||0);
+  for(let i=0;i<n;i++){
+   const side=i%2?1:-1,axle=i%4<2?1:-1,a=i/n*Math.PI*2,v=.75+strength01*3.8+Math.random()*1.6;
+   dust.spawn({x:c.x+z*side*.74+f*axle*1.2,y:c.y+.12,z:c.z-f*side*.74+z*axle*1.2,vx:Math.cos(a)*v+c.vx*.26,vy:.20+Math.random()*(wet?1.3:.78)+strength01*.6,vz:Math.sin(a)*v+c.vz*.26,drag:wet?2.7:3.2,gravity:wet?6.7:.40,life:(wet?.23:.39)+Math.random()*(wet?.22:.39),floor:c.y+.025,size:wet?.11:.28,grow:wet?.56:1.2,alpha:(wet?.66:.52)*(.45+strength01*.55),r:tone[0],g:tone[1],b:tone[2]});
+  }
  }
  let kerbTimer=0,popTimer=0;
  return{
   event(e,race,weather){
-   if(e.kind==='impact'){const a=race.cars[e.a],b=race.cars[e.b];burstSparks((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2,(a.vx+b.vx)/2,(a.vz+b.vz)/2,Math.round(clamp(e.speed*4,8,34)));}
-   else if(e.kind==='landing')landing(race.cars[e.id],Math.max(3,e.speed||0),weather);
+   if(e.kind==='impact'&&e.speed>=4.2){
+    const a=race.cars[e.a],b=race.cars[e.b];if(!a||!b||Math.abs((a.y||0)-(b.y||0))>1.19)return;
+    const n=Math.round(clamp((e.speed-3.6)*2.9,3,26)),x=e.point?.x??(a.x+b.x)/2,z=e.point?.z??(a.z+b.z)/2;
+    burstSparks(x,(a.y+b.y)/2,z,(a.vx+b.vx)/2,(a.vz+b.vz)/2,n);
+   }
+   else if(e.kind==='landing'){const car=race.cars[e.id],cue=hazardCue(race.track,car,0);landing(car,e.speed||0,weather,e.surface||car?.surface||(cue?.active?cue.kind:feedbackSurface(weather,Boolean(race.track?.gravel))));}
   },
   // Twin exhaust flames on an upshift or overrun.
   backfire(c,n=1){
@@ -59,12 +76,12 @@ export function createActionFX(scene,{mobile=false}={}){
    if(racing&&player&&!player.air){
     const speed=Math.hypot(player.vx,player.vz);kerbTimer-=dt;
     // Sparks when grinding the outer barrier.
-    if(speed>9&&Math.abs(player.lateral)>halfWidth-1.02&&kerbTimer<=0){kerbTimer=.05;const s=Math.sign(player.lateral),fx=Math.sin(player.yaw),fz=Math.cos(player.yaw);burstSparks(player.x+fz*.85*s,player.y-.1,player.z-fx*.85*s,player.vx,player.vz,3);}
+    if(player.curbContact&&speed>13&&Math.abs(player.lateral)>halfWidth-1.13&&(Math.abs(player.slip||0)>.11)&&kerbTimer<=0){kerbTimer=.09;const s=Math.sign(player.lateral),fx=Math.sin(player.yaw),fz=Math.cos(player.yaw);burstSparks(player.x+fz*.85*s,player.y-.1,player.z-fx*.85*s,player.vx,player.vz,3);}
    }
    if(revs&&player){popTimer-=dt;if(revs.shift>0&&revs.throttle>.7&&revs.gear>=2){this.backfire(player);}else if(revs.overrun&&popTimer<=0){popTimer=.09+Math.random()*.12;this.backfire(player);}}
    for(const p of [sparks,dust,flames,confetti])p.update(dt);
   },
-  clear(){for(const p of [sparks,dust,flames,confetti])p.clear();},
+  clear(){kerbTimer=popTimer=0;for(const p of [sparks,dust,flames,confetti])p.clear();},
   get alive(){return {sparks:sparks.alive,dust:dust.alive,flames:flames.alive,confetti:confetti.alive};}
  };
 }
