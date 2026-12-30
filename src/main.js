@@ -28,6 +28,7 @@ import {createRoundedKerbs,hideAuthoredKerbs} from './rounded-kerbs.js';
 import {FloatingJoystick,directionalInput,conventionalSteer,startingCameraPose,CHASE_DISTANCE,startDistance} from './mobile-controls.js';
 import {PresentationPoses,SmoothOrbit,CAMERA_TARGET_HEIGHT,CAMERA_FOV,previewFov,RoadPreviewLens} from './camera-follow.js';
 import {makeAudio} from './race-audio.js';
+import {trackStore} from './personal-radio.js';
 import {createPostFX} from './post-fx.js';
 import {createOceanMaterial,preloadOceanData} from './ocean-material.js';
 import {createSceneryLife} from './scenery-life.js';
@@ -473,6 +474,17 @@ function setupControls(){
  document.addEventListener('selectstart',e=>{if(e.target.closest('button,#joystickZone,canvas,.hud'))e.preventDefault();});
  $('start').onclick=start;$('menuButton').onclick=()=>playing?pause():start();$('restart').onclick=reset;$('again').onclick=reset;$('graphics').onchange=e=>configureGraphics(e.target.value);$('weather').onchange=e=>configureWeather(e.target.value);configureTiltControls();$('sound').onchange=e=>{audio.setEnabled(e.target.checked);storePref('sound',e.target.checked);};$('music').onchange=e=>{audio.setMusicEnabled(e.target.checked);storePref('music',e.target.checked);};
  for(const key of ['sound','music']){const on=readPref(key);$(key).checked=on;(key==='sound'?audio.setEnabled:audio.setMusicEnabled)(on);}
+ // Optional local MP3/WAV import, no music bytes go to the Site or a server.
+ const store=trackStore(),fileInput=$('personalMusicFile'),label=$('personalMusicStatus'),choose=$('personalMusicChoose'),clear=$('personalMusicClear');let selectedEpoch=0;
+ const refreshTrack=(suffix='')=>{const name=audio.state.personalTrack;label.textContent=name?(name+suffix):'Original game soundtrack';clear.hidden=!name;choose.textContent=name?'Change track':'Choose audio file';};
+ choose.onclick=()=>fileInput.click();
+ fileInput.onchange=async()=>{const file=fileInput.files?.[0];fileInput.value='';if(!file)return;const epoch=++selectedEpoch;choose.disabled=true;label.textContent='Reading audio…';try{
+  const ok=await audio.setPersonalTrack(file);if(!ok||epoch!==selectedEpoch)return;
+  try{await store.write(file);refreshTrack(' · saved on this device');}catch{refreshTrack(' · session only');}
+ }catch(e){if(epoch===selectedEpoch){refreshTrack();label.textContent=e.message;}}finally{choose.disabled=false;}};
+ clear.onclick=async()=>{selectedEpoch++;audio.clearPersonalTrack();refreshTrack();try{await store.clear();}catch{label.textContent='Removed for this session; storage unavailable.';}};
+ // Do not wait for local audio at startup, and never overwrite a later choice.
+ void store.read().then(async file=>{if(!file||selectedEpoch!==0)return;if(await audio.setPersonalTrack(file)&&selectedEpoch===0)refreshTrack(' · saved on this device');}).catch(()=>{});
  // The first gesture anywhere unlocks audio and starts the menu theme.
  for(const type of ['pointerup','keydown','touchend'])addEventListener(type,()=>audio.unlock(),{capture:true});
  document.addEventListener('click',e=>{if(e.target.closest('button,select,input'))audio.click();});$('full').onclick=fullscreen;

@@ -185,3 +185,8 @@ A curb brush now keeps the along-road component of velocity, redirects outward m
 - Single bundled game entry, concurrent texture/mesh/route preparation, progressive loading phases, and content-verified browser asset caching for repeat visits.
 - Smooth top-speed reduction from 95 to 86.4 km/h on level roads; increased high-speed front tyre authority with drift-safe recovery and faster countersteering. Existing visual assets, suspension, tracks, ramp, controls and camera stay intact.
 - See [V25 verification](docs/startup-handling-v25/README.md) for comparative fixed-step measurements and browser limitations.
+
+### V26 — Personal radio
+In Settings, choose **Personal radio → Choose audio file** to play an authorized MP3/WAV/M4A/OGG/FLAC file as your soundtrack. Music and effects retain independent controls; imported audio loops, is routed through the existing music mixer, and is stored only in that browser. Remove restores the original game soundtrack. No music file is sent to a server or redistributed in this repository; file rights remain the player's responsibility. The feature is optional and the V25 physics, art, loading and camera behavior remain unchanged.
+
+203 automated checks passed, including local file validation, loop/pause/replacement/cleanup, mixer connection and stale selection handling. The new menu was verified in the cloud browser; its file-selector test was not completed because the browser's upload approval gate did not grant access. Device playback and persistence need user verification.
