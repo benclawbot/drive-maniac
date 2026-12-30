@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V44**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V45**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,12 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V45 — custom track workshop
+
+- Every valid editor document can be saved, including incomplete drawings. Drafts remain editable, and Race only requires a usable closed driving loop. Tight corners, nearby handles, steep sections and crossings no longer block saving. Course generation locally eases excessive curvature and elevation, preserves the saved handles and crossing count, and creates automatic grade-separated flyovers at intersections, checks every deck’s clearance, and keeps exceptionally tangled layouts as editable drafts rather than launching an at-grade overlap.
+- **Custom tracks** in the top-level menu opens a dedicated library with actual route previews, weather, distance, race-ready/draft status, Race, Edit, Delete (with confirmation), and New track. Saved drafts are excluded from the regular circuit selector until race-ready. Re-editing overwrites the same saved ID rather than producing duplicates. Original built-in circuits retain their route generator; existing valid saved tracks remain readable.
+- A screenshot-derived 13-handle loop with four crossings passed storage, edit/reload, and a complete five-car five-lap simulation (298 seconds, no player respawn). Library data stays in the browser; device storage limits still apply.
 
 ## V44 — controller menu navigation
 

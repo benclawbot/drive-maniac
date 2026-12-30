@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {CIRCUITS,makeCircuitRoute} from '../src/circuit-catalog.js';
-import {starterCircuit,validateCustomCircuit,saveCustomCircuit,listCustomCircuits,readCustomCircuit,deleteCustomCircuit,isCustomCircuitId} from '../src/circuit-editor.js';
+import {starterCircuit,validateCustomCircuit,saveCustomCircuit,listCustomCircuits,readCustomCircuit,readCustomDraft,listPlayableCustomCircuits,deleteCustomCircuit,isCustomCircuitId} from '../src/circuit-editor.js';
 class Storage {constructor(){this.data=new Map();}getItem(k){return this.data.get(k)??null;}setItem(k,v){this.data.set(k,v);}}
 test('every environment including generated Cascade Coast is available, with both starter layouts',()=>{
  for(const theme of CIRCUITS){for(const layout of ['oval','technical']){
@@ -21,13 +21,15 @@ test('saved custom track retains weather, gravel, elevation, width and route exa
  const c2=starterCircuit('zen','technical');assert.ok(saveCustomCircuit(c2,storage).ok);assert.equal(listCustomCircuits(storage).length,2);
  assert.equal(deleteCustomCircuit(c.id,storage),true);assert.equal(readCustomCircuit(c.id,storage),null);assert.ok(readCustomCircuit(c2.id,storage));
 });
-test('invalid crossing, same-position points, narrow hairpin, extreme slopes, and too short routes are rejected',()=>{
- let c=starterCircuit('island','oval');c.points=[[-70,-70,1],[70,70,1],[90,0,1],[70,-70,1],[-70,70,1],[-90,0,1]];
- assert.equal(validateCustomCircuit(c).ok,false);
- c=starterCircuit('island','oval');c.points[2]=c.points[1].slice();assert.match(validateCustomCircuit(c).error,/Separate/);
- c=starterCircuit('island','oval');c.points[3]=[20,-63,0];assert.equal(validateCustomCircuit(c).ok,false);
- c=starterCircuit('island','oval');c.points[2][2]=32;assert.equal(validateCustomCircuit(c).ok,false);
- c=starterCircuit('island','oval');c.points=c.points.map(([x,z,y])=>[x*.2,z*.2,y]);assert.equal(validateCustomCircuit(c).ok,false);
+test('hairpins, steep grades and crossings no longer block saving; a degenerate drawing is an editable draft',()=>{
+ const storage=new Storage();let c=starterCircuit('island','oval');c.points=[[-70,-70,1],[70,70,1],[90,0,1],[70,-70,1],[-70,70,1],[-90,0,1]];
+ const v=validateCustomCircuit(c);assert.ok(v.ok,v.error);assert.ok(v.route.crossings.length);assert.ok(saveCustomCircuit(c,storage).playable);
+ c=starterCircuit('island','oval');c.points[2]=c.points[1].slice();assert.ok(saveCustomCircuit(c,storage).ok);
+ c=starterCircuit('island','oval');c.points[3]=[20,-63,0];assert.ok(saveCustomCircuit(c,storage).ok);
+ c=starterCircuit('island','oval');c.points[2][2]=32;assert.ok(saveCustomCircuit(c,storage).ok);
+ c=starterCircuit('island','oval');c.points=c.points.map(([x,z,y])=>[x*.2,z*.2,y]);assert.ok(saveCustomCircuit(c,storage).ok);
+ c=starterCircuit('island','oval');c.points=[];let draft=saveCustomCircuit(c,storage);assert.ok(draft.ok);assert.equal(draft.playable,false);assert.deepEqual(readCustomDraft(c.id,storage).points,[]);assert.equal(readCustomCircuit(c.id,storage),null);assert.ok(!listPlayableCustomCircuits(storage).some(x=>x.id===c.id));
+ c.points=starterCircuit('island','technical').points;assert.ok(saveCustomCircuit(c,storage).playable);assert.ok(readCustomCircuit(c.id,storage));assert.equal(listCustomCircuits(storage).filter(x=>x.id===c.id).length,1);
 });
 test('browser storage capacity and failure are reported, invalid records never launched',()=>{
  const storage=new Storage(),c=starterCircuit('island','oval');

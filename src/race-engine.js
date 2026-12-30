@@ -134,19 +134,26 @@ function resetCrestMiss(race,c,q){
  resetSuspension(c);c.respawns++;c.missedLandings++;flashRespawn(c,race);
  race.events.push({kind:'jump-miss',id:c.id,reason:'outside-road',failedAt:q.progress,landing:p});
 }
+// Auto-generated custom bridges can be only a few dozen stations apart.
+// Combine local progress continuity with measured ride height for grounded
+// cars, so a crossing cannot snap a car onto the other level.
+function projectCarRoute(track,c){
+ const altitude=String(track.id||'').startsWith('custom-')&&track.crossings?.length&&!c.air?c.y:null;
+ return projectHeroRoute(track,c.x,c.z,{previousIndex:c.progress,window:22,altitude});
+}
 function constrain(race,c,dt){
- const r=race.track;let q=projectHeroRoute(r,c.x,c.z,{previousIndex:c.progress,window:22});
+ const r=race.track;let q=projectCarRoute(r,c);
  // The reception lip is a physical ledge; reversing cannot drop through it.
  if(!c.air&&!inJumpGap(c.progress,r)&&inJumpGap(q.progress,r)&&signedDelta(q.progress,c.progress,r.n)<0){
   const edge=routePose(r,JUMP_LANDING.start+.04,q.lateral),along=c.vx*Math.sin(edge.yaw)+c.vz*Math.cos(edge.yaw);
   c.x=edge.x;c.z=edge.z;if(along<0){c.vx-=along*Math.sin(edge.yaw);c.vz-=along*Math.cos(edge.yaw);}
-  q=projectHeroRoute(r,c.x,c.z,{previousIndex:c.progress,window:22});
+  q=projectCarRoute(r,c);
  }
  // A car in ballistic flight cannot gain an extra sideways impulse by
  // brushing a curb several metres beneath it. Misses are detected against
  // the valid catch zone instead; outside its footprint means zero-speed reset.
  if(c.air&&c.jumpActive&&Math.abs(q.lateral)>r.width*.5-.93+.025){resetMissedJump(race,c,q,'outside-road');return;}
- if(!c.air&&resolveCurbContact(r,c,q,dt))q=projectHeroRoute(r,c.x,c.z,{previousIndex:c.progress,window:22});
+ if(!c.air&&resolveCurbContact(r,c,q,dt))q=projectCarRoute(r,c);
  else if(Math.abs(q.lateral)<r.width*.5-1.3)c.curbContact=false;
  let delta=signedDelta(q.progress,c.progress,r.n);
  const speed=Math.hypot(c.vx,c.vz);
@@ -237,7 +244,7 @@ export function stepRace(race,input={},dt=DT,{autopilot=false}={}){
   if(!any)break;
   // A side impact may push a car into the road edge. Resolve that boundary
   // immediately, but do not award progress or lap distance from separation.
-  for(const c of touched){let q=projectHeroRoute(race.track,c.x,c.z,{previousIndex:c.progress,window:22});if(!c.air&&resolveCurbContact(race.track,c,q,dt))q=projectHeroRoute(race.track,c.x,c.z,{previousIndex:c.progress,window:22});if(!c.air){c.y=q.height+rampElevation(q.progress,race.track);const surface=routePose(race.track,q.progress,q.lateral);c.grade=surface.grade;c.surfaceGrade=surface.surfaceGrade;c.roadYaw=surface.roadYaw;c.bank=q.bank;}c.lateral=q.lateral;}
+  for(const c of touched){let q=projectCarRoute(race.track,c);if(!c.air&&resolveCurbContact(race.track,c,q,dt))q=projectCarRoute(race.track,c);if(!c.air){c.y=q.height+rampElevation(q.progress,race.track);const surface=routePose(race.track,q.progress,q.lateral);c.grade=surface.grade;c.surfaceGrade=surface.surfaceGrade;c.roadYaw=surface.roadYaw;c.bank=q.bank;}c.lateral=q.lateral;}
  }
  // Count one appreciable impact per pair per tick; prevent continuous scraping
  // from repeatedly restarting the collision sound.

@@ -295,7 +295,7 @@ function roadGeometry(track,lateral,offset=0,include=()=>true){
  g.computeBoundingSphere();return g;
 }
 function createRoad(group,track,spec,scan,probe,landTextures,hf,groundNear){
- const h=track.width/2,spans=track.crossings||track.bridgeSpans||[];
+ const h=track.width/2,spans=track.bridgeSpans||track.crossings||[];
  const layer=(span=null)=>{
  const m=material(0xffffff,{name:'Scanned asphalt '+spec.name,...scan});
  const include=span?i=>i>=span.start&&i<=span.end:i=>!inElevatedSpan(track,i);

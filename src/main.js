@@ -12,7 +12,7 @@ import {planCircuitHazards,createCircuitHazards,hazardGrip,hazardCue} from './ci
 import {raceResultModel,renderRaceResults,formatResultTime,createResultActionNavigation} from './race-results.js';
 import {mountChampionship,readChampionshipStage,submitChampionshipResult,mountChampionshipResult,championshipStageURL,createChampionshipAdvance,championshipWinner} from './championship.js';
 import {ReplayRecorder,ReplayPlayer,mountReplayControls} from './replay.js';
-import {mountCircuitEditor,readCustomCircuit,listCustomCircuits,isCustomCircuitId} from './circuit-editor.js';
+import {mountCircuitEditor,mountCustomTrackLibrary,readCustomCircuit,listPlayableCustomCircuits,isCustomCircuitId} from './circuit-editor.js';
 import {installMusicVolumeControl} from './music-volume.js';
 import {createLoadProgress,startAssetJobs} from './startup-assets.js';
 import {circuitLaunchURL,readCircuitLaunch,clearCircuitLaunch} from './circuit-launch.js';
@@ -587,6 +587,7 @@ function menuControllerScope(){
  const show=id=>{const e=$(id);return e&&!e.hidden&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0?e:null;};
  if(show('loading')||finishShow||show('result'))return null;
  if(replay.active&&show('replayHud'))return {root:$('replayHud'),defaultSelector:'#replayPlay',onBack:closeRaceReplay};
+ if(show('customTracksContainer'))return {root:$('customTracksContainer'),defaultSelector:'[data-library-back]',onBack:()=>$('customTracksContainer').querySelector('[data-library-back]')?.click()};
  if(show('editorContainer'))return {root:$('editorContainer'),defaultSelector:'[data-e="close"]',onBack:()=>$('editorContainer').querySelector('[data-e="close"]')?.click()};
  if(show('championshipContainer'))return {root:$('championshipContainer'),defaultSelector:'.cup-head button',onBack:()=>$('championshipContainer').querySelector('.cup-head button')?.click()};
  if(!show('menu'))return null;
@@ -644,7 +645,7 @@ function advanceCelebration(dt,g){
 const formatTime=s=>{s=Number(s)||0;return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 let adaptiveFast=0,adaptiveSlow=0,adaptiveWarm=0,bloomRetry=true;
 let qaFrames=0;const qaLimit=Number(new URLSearchParams(location.search).get('frames'))||0;
-function frame(t){if(warmInProgress||startPending){last=t;requestAnimationFrame(frame);return;}if(!qaLimit||++qaFrames<qaLimit)requestAnimationFrame(frame);else {};if(render3d)flushGameRendererSize();let raw=Math.max(.001,(t-last)/1000),dt=Math.min(.10,raw);last=t;frameMs=lerp(frameMs,raw*1000,.06);const gamepad=firstGamepad(navigator.getGamepads?.());resultNavigation.poll(gamepad);const menuScope=menuControllerScope(),menuPad=menuNavigation.poll(gamepad,raw,menuScope);if(menuPad.startEdge){if(playing)pause();else if(menuScope?.root===$('menu')&&race?.time>0&&!race.done&&!menuNavigation.editing)start();}powers.pad(gamepad);advanceCelebration(dt,gamepad);updateCupAdvance(Math.min(raw,.25));if(!finishShow&&$('result').hidden&&!replay.active&&$('editorContainer').hidden&&$('championshipContainer').hidden)gamepadCamera(dt,gamepad);let inp=input(gamepad);
+function frame(t){if(warmInProgress||startPending){last=t;requestAnimationFrame(frame);return;}if(!qaLimit||++qaFrames<qaLimit)requestAnimationFrame(frame);else {};if(render3d)flushGameRendererSize();let raw=Math.max(.001,(t-last)/1000),dt=Math.min(.10,raw);last=t;frameMs=lerp(frameMs,raw*1000,.06);const gamepad=firstGamepad(navigator.getGamepads?.());resultNavigation.poll(gamepad);const menuScope=menuControllerScope(),menuPad=menuNavigation.poll(gamepad,raw,menuScope);if(menuPad.startEdge){if(playing)pause();else if(menuScope?.root===$('menu')&&race?.time>0&&!race.done&&!menuNavigation.editing)start();}powers.pad(gamepad);advanceCelebration(dt,gamepad);updateCupAdvance(Math.min(raw,.25));if(!finishShow&&$('result').hidden&&!replay.active&&$('editorContainer').hidden&&$('championshipContainer').hidden&&$('customTracksContainer').hidden)gamepadCamera(dt,gamepad);let inp=input(gamepad);
  if(playing){
   if(countdown>0){countdown-=dt;$('countdown').textContent=countdown>0?Math.ceil(countdown):'GO!';const beep=countdown>0?Math.ceil(countdown):-1;if(beep!==lastBeep){lastBeep=beep;audio.countdown(Math.max(0,beep));}if(countdown<=0)setTimeout(()=>$('countdown').hidden=true,550);}
   else {acc+=dt;while(acc>=DT){presentation.capture(race.cars);powers.take(inp);stepRace(race,inp,DT);replayRecording.record(race,{weather,throttle:inp.throttle});for(const e of race.events){audio.event(e,race.playerIndex,race.lapGoal,{cars:race.cars,right:camera?{x:camera.matrixWorld.elements[0],z:camera.matrixWorld.elements[2]}:null,weather,gravel:track.gravel,biome:track.biome,track,surface:(()=>{const c=race.cars[e.id??e.a??race.playerIndex],h=hazardCue(track,c,0);return h?.active?h.kind:undefined})()});actionFx?.event(e,race,weather);raceHud?.event(e,race);powers.event(e,race);}acc-=DT;if(race.cars[race.playerIndex].finished){acc=0;break;}}if(race.cars[race.playerIndex].finished)onFinish();}
@@ -735,7 +736,7 @@ function setupControls(){
  advancedOpen.onclick=()=>openAdvanced(true);$('advancedClose').onclick=()=>openAdvanced(false);
  const list=$('circuit');let pendingCircuit=null,pendingWeather=null,previewSeq=0;const previewCache=new Map([[chosenCircuit.id,track]]);
  const syncStartLabel=()=>{$('start').textContent=pendingCircuit?(battleMode?'Load battle':'Load circuit'):race.time>0&&!race.done?(battleMode?'Resume battle':'Resume race'):startLabel();};
- const refreshCircuitList=()=>{list.replaceChildren(...CIRCUITS.map(t=>new Option(t.name,t.id)),...listCustomCircuits().map(t=>new Option('Custom · '+t.name,t.id)));list.value=chosenCircuit.id;pendingCircuit=null;pendingWeather=null;$('weather').value=weather;drawCoursePreview(track,chosenCircuit);syncStartLabel();};
+ const refreshCircuitList=()=>{list.replaceChildren(...CIRCUITS.map(t=>new Option(t.name,t.id)),...listPlayableCustomCircuits().map(t=>new Option('Custom · '+t.name,t.id)));list.value=chosenCircuit.id;pendingCircuit=null;pendingWeather=null;$('weather').value=weather;drawCoursePreview(track,chosenCircuit);syncStartLabel();};
  refreshCircuitList();$('weather').value=weather;
  const loadCircuit=id=>{const spec=isCustomCircuitId(id)?readCustomCircuit(id):getCircuit(id);if(!spec)return;navigateToCircuit(circuitLaunchURL(location.href,id,{...launchSettings(),weather:id===pendingCircuit?pendingWeather:spec.weather}),spec.name);};
 
@@ -745,12 +746,21 @@ function setupControls(){
  $('exitCup').hidden=!cupStage;$('exitCup').onclick=exitCup;
  list.onchange=async()=>{const id=list.value,seq=++previewSeq,spec=isCustomCircuitId(id)?readCustomCircuit(id):getCircuit(id);if(!spec)return;
   pendingCircuit=id===chosenCircuit.id?null:id;pendingWeather=pendingCircuit?spec.weather:null;$('weather').value=pendingWeather||weather;syncStartLabel();$('courseName').textContent=spec.name;$('courseDescription').textContent='Preparing route map…';
-  try{let route=previewCache.get(id);if(!route){route=id==='cascade'?await jsonAsset('./assets/hero/hero-route.json').then(d=>{const t=prepareHeroRoute(d);t.stuntGap=true;return t;}):makeCircuitRoute(spec);route.surfaceSectors=planCircuitSurfaces(route,spec);route.hazards=planCircuitHazards(route,spec);previewCache.set(id,route);}
+  try{let route=isCustomCircuitId(id)?null:previewCache.get(id);if(!route){route=id==='cascade'?await jsonAsset('./assets/hero/hero-route.json').then(d=>{const t=prepareHeroRoute(d);t.stuntGap=true;return t;}):makeCircuitRoute(spec);route.surfaceSectors=planCircuitSurfaces(route,spec);route.hazards=planCircuitHazards(route,spec);previewCache.set(id,route);}
   if(seq===previewSeq)drawCoursePreview(route,spec);}
   catch(error){if(seq===previewSeq)$('courseDescription').textContent='Could not preview this layout. Choose another circuit.';}
  };
-  const editorContainer=$('editorContainer');let editor;
- $('trackEditor').onclick=()=>{if(!editor)editor=mountCircuitEditor({container:editorContainer,onPlay:loadCircuit,onClose:()=>{editorContainer.hidden=true;$('trackEditor').setAttribute('aria-pressed','false');refreshCircuitList();$('trackEditor').focus({preventScroll:true});},initialId:isCustomCircuitId(chosenCircuit.id)?chosenCircuit.id:undefined});editorContainer.hidden=false;$('trackEditor').setAttribute('aria-pressed','true');editor.show?.();};
+ const editorContainer=$('editorContainer'),libraryContainer=$('customTracksContainer');let editor,library;
+ const syncLibraryExit=()=>{
+  $('trackEditor').setAttribute('aria-pressed','false');refreshCircuitList();
+  if(isCustomCircuitId(chosenCircuit.id)&&!readCustomCircuit(chosenCircuit.id)){list.value='cascade';void list.onchange();}
+  $('trackEditor').focus({preventScroll:true});
+ };
+ const showEditor=id=>{
+  if(!editor)editor=mountCircuitEditor({container:editorContainer,onPlay:loadCircuit,onClose:()=>{editorContainer.hidden=true;library.show();},initialId:id||undefined});
+  editor.show(id);
+ };
+ $('trackEditor').onclick=()=>{library??=mountCustomTrackLibrary({container:libraryContainer,onEdit:showEditor,onPlay:loadCircuit,onClose:syncLibraryExit,onChange:id=>{previewCache.delete(id);refreshCircuitList();}});$('trackEditor').setAttribute('aria-pressed','true');library.show();};
 
  if(launchIntent){$('autoThrottle').checked=launchIntent.autoThrottle;$('cornerAssist').checked=launchIntent.cornerAssist;}else if(mobile)$('autoThrottle').checked=false;
  $('difficulty').value=opponentDifficulty;$('difficulty').disabled=false;$('difficulty').onchange=()=>{const value=$('difficulty').value;if(!setRaceDifficulty(race,value))return;opponentDifficulty=value;try{localStorage.setItem('drive-maniac-opponent-difficulty-v13',value);}catch{}};
@@ -798,7 +808,7 @@ function setupControls(){
  };
  if(fullscreenController)fullscreenController.subscribe(updateFullscreen);else updateFullscreen({fullscreen:false,supported:false});
 $('resetCamera').onclick=()=>{clearTimeout(cameraSaveTimer);cameraSaveTimer=0;savedCamera=null;cameraPreferenceDirty=false;writeCameraPreference(cameraStorage,null);if(race)setStartingCamera();};
- addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)){e.preventDefault();fullscreen();return;}if(replay.active){if(e.code==='Escape')closeRaceReplay();return;}if(!$('editorContainer').hidden||!$('championshipContainer').hidden)return;if(finishShow){
+ addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)){e.preventDefault();fullscreen();return;}if(replay.active){if(e.code==='Escape')closeRaceReplay();return;}if(!$('editorContainer').hidden||!$('championshipContainer').hidden||!$('customTracksContainer').hidden)return;if(finishShow){
   if(['Escape','Enter','Space'].includes(e.code)){e.preventDefault();if(!e.repeat)showResults();}
   return;
  }if(resultNavigation.key(e))return;if(!$('menu').hidden&&advanced.dataset.open==='true'&&e.code==='Escape'&&!tiltPreviewOpen()){e.preventDefault();openAdvanced(false);return;}

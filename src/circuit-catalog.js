@@ -19,21 +19,98 @@ export function makeCircuitRoute(spec){
  if(!spec?.points)throw new Error('Cascade uses its original authored route');
  // Resample a centripetal closed spline by planar arc length; equal sample
  // spacing is the contract expected by lap counting, AI and track projection.
- const curve=new CatmullRomCurve3(spec.points.map(([x,z,y=.8])=>new Vector3(x,y,z)),true,'centripetal');
- const authored=spec.authoredTopology===true&&!String(spec.id||'').startsWith('custom-');
+ const custom=String(spec.id||'').startsWith('custom-');
+ const points=custom?spec.points.filter((p,i,a)=>Math.hypot(p[0]-a[(i+a.length-1)%a.length][0],p[1]-a[(i+a.length-1)%a.length][1])>.04):spec.points;
+ if(points.length<3)throw Error('Need three different points');
+ const curve=new CatmullRomCurve3(points.map(([x,z,y=.8])=>new Vector3(x,y,z)),true,'centripetal');
+ const authored=spec.authoredTopology===true&&!custom;
  const raw=Array.from({length:6000},(_,i)=>curve.getPoint(i/6000));
  const dense=Array.from({length:6001},(_,i)=>{const p=new Vector3();for(let j=-120;j<=120;j+=12)p.add(raw[(i+j+6000)%6000]);return p.multiplyScalar(1/21);});
  const distances=[0];for(let i=1;i<dense.length;i++)distances.push(distances[i-1]+Math.hypot(dense[i].x-dense[i-1].x,dense[i].z-dense[i-1].z));
  let length=distances.at(-1);const n=1000,samples=[];let j=1;
  for(let i=0;i<n;i++){const d=i/n*length;while(distances[j]<d)j++;const t=(d-distances[j-1])/(distances[j]-distances[j-1]),p=dense[j-1].clone().lerp(dense[j],t);samples.push({x:p.x,y:p.y,z:p.z,nx:0,nz:0,bank:0});}
  if(authored)length=smoothByMetres(samples,length,5);
+ const roadWidth=spec.width||10;
+ if(custom){
+  if(!Number.isFinite(length)||length<20)throw Error('Route is too short');
+  // Retain the exact saved handles. Only the generated driving ribbon is
+  // eased where necessary; a severe hairpin is no longer a save error.
+  const target=roadWidth*.5+1.6;
+  for(const sigma of [3,5,7,9,12,15,18,20,22,24,26]){
+   if(routeMinRadius(samples,length)>=target)break;
+   const snapshot=samples.map(p=>({...p})),previousLength=length,topology=findCrossings(samples,length,true).length;
+   length=easeCustomBends(samples,length,Math.min(sigma,length*.045),target);
+   // Do not erase a figure-eight or one of the user's crossing branches
+   // simply to make a hairpin gentler.
+   if(findCrossings(samples,length,true).length!==topology){samples.splice(0,n,...snapshot);length=previousLength;break;}
+  }
+  // Cap steep authored elevation changes only, leaving the plan untouched.
+  capCustomGrade(samples,length,.22);
+  rotateCustomSeam(samples,length,roadWidth);
+ }
+
  for(let i=0;i<n;i++){const p=samples[i],a=samples[(i+n-1)%n],b=samples[(i+1)%n],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz);p.nx=dz/l;p.nz=-dx/l;const aa=samples[(i+n-12)%n],bb=samples[(i+12)%n];const cross=(p.x-aa.x)*(bb.z-p.z)-(p.z-aa.z)*(bb.x-p.x);p.bank=Math.max(-.055,Math.min(.055,cross*.003));}
- const crossings=authored&&spec.bridges?raiseCrossings(samples,length,spec.width||10):[];
+ const customBridges=custom?raiseCustomCrossings(samples,length,roadWidth):null;
+ const crossings=authored&&spec.bridges?raiseCrossings(samples,length,roadWidth):customBridges?.crossings||[];
  const count=Math.max(0,Math.min(authored?4:2,Math.round(Number.isFinite(spec.stuntCount)?spec.stuntCount:2)));
  const stunts=addStuntCrests(samples,length,count,crossings);
- return {samples,length,width:spec.width||10,n,stuntGap:false,id:spec.id,gravel:!!spec.gravel,weather:spec.weather,biome:spec.biome,surface:spec.surface,stunts,crossings,bridgeSpans:crossings};
+ return {samples,length,width:spec.width||10,n,stuntGap:false,id:spec.id,gravel:!!spec.gravel,weather:spec.weather,biome:spec.biome,surface:spec.surface,stunts,crossings,bridgeSpans:custom?mergeBridgeSpans(crossings):crossings,...(custom?{bridgeComplete:customBridges.complete,expectedCrossings:customBridges.expected}:{} )};
 }
 
+
+function routeMinRadius(samples,length){
+ const n=samples.length,look=Math.max(1,Math.round(2/(length/n)));let min=Infinity;
+ for(let i=0;i<n;i++){
+  const a=samples[(i+n-look)%n],p=samples[i],b=samples[(i+look)%n],dx=p.x-a.x,dz=p.z-a.z,ex=b.x-p.x,ez=b.z-p.z,area=Math.abs(dx*ez-dz*ex);
+  if(area>1e-8)min=Math.min(min,Math.hypot(dx,dz)*Math.hypot(ex,ez)*Math.hypot(b.x-a.x,b.z-a.z)/(2*area));
+ }
+ return min;
+}
+// Gaussian ease limited to the offending bend and a short falloff; long
+// straights, the rest of the layout, and saved control points stay put.
+function easeCustomBends(samples,length,metres,target){
+ const n=samples.length,step=length/n,look=Math.max(1,Math.round(2/step)),bad=[];
+ for(let i=0;i<n;i++){
+  const a=samples[(i+n-look)%n],p=samples[i],b=samples[(i+look)%n],dx=p.x-a.x,dz=p.z-a.z,ex=b.x-p.x,ez=b.z-p.z,area=Math.abs(dx*ez-dz*ex);
+  if(area>1e-8&&Math.hypot(dx,dz)*Math.hypot(ex,ez)*Math.hypot(b.x-a.x,b.z-a.z)/(2*area)<target)bad.push(i);
+ }
+ if(!bad.length)return length;
+ const sigma=metres/step,range=Math.min(n/2|0,Math.ceil(sigma*3.5)),weights=[];
+ for(let k=-range;k<=range;k++)weights.push(Math.exp(-.5*(k/sigma)**2));
+ const sum=weights.reduce((a,b)=>a+b,0),dense=[];
+ for(let i=0;i<n;i++){
+  const p=samples[i],near=Math.min(...bad.map(b=>stationGap(i,b,n))),blend=smoothstep(1-near/Math.max(1,sigma*3));
+  if(!blend){dense.push({...p});continue;}
+  let x=0,y=0,z=0;
+  for(let k=-range;k<=range;k++){const q=samples[(i+k+n)%n],w=weights[k+range]/sum;x+=q.x*w;y+=q.y*w;z+=q.z*w;}
+  dense.push({x:p.x+(x-p.x)*blend,y:p.y+(y-p.y)*blend,z:p.z+(z-p.z)*blend});
+ }
+ dense.push(dense[0]);const arc=[0];for(let i=1;i<=n;i++)arc.push(arc[i-1]+Math.hypot(dense[i].x-dense[i-1].x,dense[i].z-dense[i-1].z));
+ length=arc[n];let j=1;
+ for(let i=0;i<n;i++){const d=i*length/n;while(arc[j]<d)j++;const a=dense[j-1],b=dense[j],u=(d-arc[j-1])/Math.max(1e-8,arc[j]-arc[j-1]);Object.assign(samples[i],{x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,z:a.z+(b.z-a.z)*u});}
+ return length;
+}
+function capCustomGrade(samples,length,grade){
+ const n=samples.length,step=length/n*grade;
+ for(let k=0;k<2*n;k++){const i=k%n,j=(i+n-1)%n;samples[i].y=Math.min(samples[i].y,samples[j].y+step);}
+ for(let k=2*n-1;k>=0;k--){const i=k%n,j=(i+1)%n;samples[i].y=Math.min(samples[i].y,samples[j].y+step);}
+}
+function rotateCustomSeam(samples,length,width){
+ const raw=findCrossings(samples,length,true),n=samples.length,step=length/n;
+ if(!raw.length)return;
+ const clear=i=>raw.every(c=>{const half=(width*.5+3.2)/(Math.max(.26,c.sin)*step)+3;return stationGap(i,c.a,n)>half&&stationGap(i,c.b,n)>half;});
+ if(clear(0))return;
+ let best=0;for(let i=1;i<n;i++)if(clear(i)){best=i;break;}if(best)samples.push(...samples.splice(0,best));
+}
+function mergeBridgeSpans(crossings){
+ const out=[];
+ for(const s of [...crossings].sort((a,b)=>a.start-b.start)){
+  const p=out.at(-1);
+  if(p&&s.start<=p.end){p.end=Math.max(p.end,s.end);p.lowerStart=Math.min(p.lowerStart,s.lowerStart);p.lowerEnd=Math.max(p.lowerEnd,s.lowerEnd);p.clearance=Math.min(p.clearance,s.clearance);}
+  else out.push({...s});
+ }
+ return out;
+}
 
 // The authored switchbacks receive a short five-metre spatial smoothing pass.
 // Resample again by planar distance, preserving exactly 1000 equal stations.
@@ -43,7 +120,7 @@ function smoothByMetres(samples,length,metres){
  const sum=weights.reduce((a,b)=>a+b,0),dense=[];
  for(let i=0;i<n;i++){
   let x=0,y=0,z=0;
-  for(let k=-range;k<=range;k++){const q=samples[(i+k+n)%n],w=weights[k+range]/sum;x+=q.x*w;y+=q.y*w;z+=q.z*w;}
+  for(let k=-range;k<=range;k++){const q=samples[((i+k)%n+n)%n],w=weights[k+range]/sum;x+=q.x*w;y+=q.y*w;z+=q.z*w;}
   dense.push({x,y,z});
  }
  dense.push(dense[0]);const arc=[0];for(let i=1;i<=n;i++)arc.push(arc[i-1]+Math.hypot(dense[i].x-dense[i-1].x,dense[i].z-dense[i-1].z));
@@ -58,12 +135,12 @@ const smoothstep=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x);};
 // Exact intersection of two centreline segments; non-neighbours only.
 // Metadata exposes upper and lower stations, vertical clearance and the actual
 // bridge span (wide enough for the other road + its kerbs at the crossing angle).
-function raiseCrossings(samples,length,width){
- const n=samples.length,step=length/n,raw=[];
+function findCrossings(samples,length,custom=false){
+ const n=samples.length,step=length/n,raw=[],minArc=custom?Math.max(3,step*3):28;
  for(let i=0;i<n;i++){
   const a=samples[i],b=samples[(i+1)%n],dx=b.x-a.x,dz=b.z-a.z;
-  for(let j=i+Math.ceil(28/step);j<n;j++){
-   if(stationGap(i,j,n)*step<28)continue;
+  for(let j=i+Math.ceil(minArc/step);j<n;j++){
+   if(stationGap(i,j,n)*step<minArc)continue;
    const c=samples[j],d=samples[(j+1)%n];
    if(Math.max(a.x,b.x)<Math.min(c.x,d.x)||Math.min(a.x,b.x)>Math.max(c.x,d.x)||Math.max(a.z,b.z)<Math.min(c.z,d.z)||Math.min(a.z,b.z)>Math.max(c.z,d.z))continue;
    const ex=d.x-c.x,ez=d.z-c.z,k=dx*ez-dz*ex;
@@ -74,7 +151,10 @@ function raiseCrossings(samples,length,width){
    raw.push({a:i+u,b:j+v,x:a.x+u*dx,z:a.z+u*dz,sin});
   }
  }
- const bridges=[];
+ return raw;
+}
+function raiseCrossings(samples,length,width){
+ const n=samples.length,step=length/n,raw=findCrossings(samples,length),bridges=[];
  for(const c of raw){
   if(c.sin<.58)throw Error('Unsafe road crossing angle');
   // Prefer later stations as flyovers if both branches have comparable natural
@@ -96,6 +176,37 @@ function raiseCrossings(samples,length,width){
  // All heights are measured only after every bridge approach has been raised.
  for(const c of bridges){c.upperY=sampleY(samples,c.upper);c.lowerY=sampleY(samples,c.lower);c.clearance=c.upperY-c.lowerY;if(c.clearance<5.9)throw Error('Unsafe grade-separated clearance');}
  return bridges;
+}
+
+// Custom intersections use the same deck geometry as the authored circuits,
+// but generate cyclic approaches and solve every crossing's clearance together.
+// Unresolvable, tightly tangled roads remain saved drafts, never at-grade races.
+function raiseCustomCrossings(samples,length,width){
+ const n=samples.length,step=length/n,raw=findCrossings(samples,length,true),crossings=[];
+ for(const c of raw){
+  const ay=sampleY(samples,c.a),by=sampleY(samples,c.b),upper=ay>by+3?c.a:c.b,lower=upper===c.a?c.b:c.a;
+  const half=(width*.5+3.2)/(Math.max(.26,c.sin)*step),start=Math.floor(upper-half),end=Math.ceil(upper+half),lowerStart=Math.floor(lower-half),lowerEnd=Math.ceil(lower+half);
+  if(start<0||end>=n||lowerStart<0||lowerEnd>=n||stationGap(upper,lower,n)<2*half+2)continue;
+  crossings.push({x:c.x,z:c.z,upper,lower,start,end,lowerStart,lowerEnd,sinAngle:c.sin});
+ }
+ const extrema=c=>{let lowerMax=-Infinity,upperMin=Infinity;for(let i=c.lowerStart;i<=c.lowerEnd;i++)lowerMax=Math.max(lowerMax,samples[i].y);for(let i=c.start;i<=c.end;i++)upperMin=Math.min(upperMin,samples[i].y);return {lowerMax,upperMin};};
+ for(let pass=0;pass<6;pass++){
+  let changed=false;
+  for(const c of crossings){
+   const {lowerMax,upperMin}=extrema(c),rise=Math.max(0,lowerMax+6.6-upperMin);
+   if(rise<.005)continue;if(rise>30||upperMin+rise>100)continue;
+   // Keep the lower road's crossing zone out of this lift's approach;
+   // otherwise a narrow loop would lift both branches equally.
+   let gap=Infinity;for(const a of [c.start,c.end])for(const b of [c.lowerStart,c.lowerEnd])gap=Math.min(gap,stationGap(a,b,n));
+   const ramp=Math.max(2,Math.min(Math.max(35,rise*11)/step,gap-1));
+   for(let i=0;i<n;i++){const outside=i>=c.start&&i<=c.end?0:Math.min(stationGap(i,c.start,n),stationGap(i,c.end,n));if(outside<=ramp)samples[i].y+=rise*(1-smoothstep(outside/ramp));}
+   changed=true;
+  }
+  if(!changed)break;
+ }
+ for(const c of crossings){const {lowerMax,upperMin}=extrema(c);c.upperY=sampleY(samples,c.upper);c.lowerY=sampleY(samples,c.lower);c.clearance=c.upperY-c.lowerY;c.minClearance=upperMin-lowerMax;}
+ const complete=crossings.length===raw.length&&crossings.every(c=>c.clearance>=5.9&&c.minClearance>=5.9);
+ return {crossings,complete,expected:raw.length};
 }
 
 // Physically raised launch/catch features per route, selected by measured

@@ -2,7 +2,7 @@
 // theme catalog as the race renderer. Custom layouts are local to this browser.
 import {CIRCUITS,makeCircuitRoute} from './circuit-catalog.js';
 const KEY='drive-maniac-custom-circuits-v1';
-const MAX_CIRCUITS=30, MAX_POINTS=32, WORLD=135;
+const MAX_POINTS=32, WORLD=135;
 const WEATHER=Object.freeze({sun:'Sunny',rain:'Rain & puddles',snow:'Snowfall',night:'Night race'});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const finite=(v,f=0)=>Number.isFinite(Number(v))?Number(v):f;
@@ -10,7 +10,7 @@ const themeFor=id=>CIRCUITS.find(c=>c.id===id)||CIRCUITS.find(c=>c.id==='island'
 const copy=v=>JSON.parse(JSON.stringify(v));
 export const isCustomCircuitId=id=>typeof id==='string'&&/^custom-[a-z0-9-]{4,60}$/.test(id);
 function sanitize(record){
- if(!record||!isCustomCircuitId(record.id)||!Array.isArray(record.points)||record.points.length<6||record.points.length>MAX_POINTS)return null;
+ if(!record||!isCustomCircuitId(record.id)||!Array.isArray(record.points)||record.points.length>MAX_POINTS)return null;
  if(record.points.some(p=>!Array.isArray(p)||p.length<2||!p.slice(0,2).every(Number.isFinite)||Math.abs(p[0])>WORLD||Math.abs(p[1])>WORLD))return null;
  const base=themeFor(record.theme);
  const name=String(record.name||'Custom circuit').trim().slice(0,48)||'Custom circuit';
@@ -19,69 +19,54 @@ function sanitize(record){
 function storeRecords(storage){
  try{const records=JSON.parse(storage?.getItem(KEY)||'[]');return Array.isArray(records)?records:[];}catch{return [];}
 }
-function segmentGap(a,b,c,d){
- // For two 2D segments, intersecting edges have zero clearance. Otherwise
- // the shortest separation is one endpoint projected onto the other segment.
- const cr=(p,q,r)=>(q.x-p.x)*(r.z-p.z)-(q.z-p.z)*(r.x-p.x);
- const near=(p,q,r)=>p.x>=Math.min(q.x,r.x)-1e-8&&p.x<=Math.max(q.x,r.x)+1e-8&&p.z>=Math.min(q.z,r.z)-1e-8&&p.z<=Math.max(q.z,r.z)+1e-8;
- const u=cr(a,b,c),v=cr(a,b,d),w=cr(c,d,a),x=cr(c,d,b);
- if((u*v<0&&w*x<0)||(Math.abs(u)<1e-8&&near(c,a,b))||(Math.abs(v)<1e-8&&near(d,a,b))||(Math.abs(w)<1e-8&&near(a,c,d))||(Math.abs(x)<1e-8&&near(b,c,d)))return 0;
- const dist=(p,q,r)=>{const dx=r.x-q.x,dz=r.z-q.z,t=clamp(((p.x-q.x)*dx+(p.z-q.z)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(p.x-q.x-t*dx,p.z-q.z-t*dz)};
- return Math.min(dist(a,c,d),dist(b,c,d),dist(c,a,b),dist(d,a,b));
-}
+const routeCache=new Map();
 export function validateCustomCircuit(raw){
- if(!raw||!Array.isArray(raw.points)||raw.points.length<6)return {ok:false,error:'Add at least six control points.'};
+ if(!raw||!Array.isArray(raw.points))return {ok:false,error:'Add control points to form a circuit.'};
  if(raw.points.length>MAX_POINTS)return {ok:false,error:'Keep the circuit under 32 control points.'};
  const spec=sanitize({...raw,id:isCustomCircuitId(raw.id)?raw.id:'custom-preview'});
  if(!spec)return {ok:false,error:'Keep all control points inside the map.'};
- for(let i=0;i<spec.points.length;i++){
-  const a=spec.points[i],b=spec.points[(i+1)%spec.points.length];
-  if(Math.hypot(b[0]-a[0],b[1]-a[1])<10)return {ok:false,error:'Separate nearby control points by at least 10 m.'};
- }
+ // Saved drafts are intentionally independent of race validation. Three
+ // meaningful noncoincident positions and a finite closed loop are enough.
+ if(spec.points.length<3)return {ok:false,spec,error:'Draft · add at least three control points to race.'};
+ const unique=new Set(spec.points.map(p=>p.slice(0,2).map(x=>Math.round(x*20)).join(',')));
+ if(unique.size<3)return {ok:false,spec,error:'Draft · move overlapping control points apart.'};
+ const key=JSON.stringify(spec);if(routeCache.has(key))return routeCache.get(key);
+ const cache=value=>{routeCache.set(key,value);if(routeCache.size>48)routeCache.delete(routeCache.keys().next().value);return value;};
  let route;
- try{route=makeCircuitRoute(spec);}catch{return {ok:false,error:'Could not form a smooth closed circuit.'};}
- if(!route||route.samples.some(p=>!Number.isFinite(p.x+p.y+p.z+p.nx+p.nz)))return {ok:false,error:'Adjust the route to remove overlapping points.'};
- if(route.length<200||route.length>1400)return {ok:false,route,error:'Circuit length must be between 200 m and 1.4 km.'};
- // Measure both curvature and grade along the actual race samples.
+ try{route=makeCircuitRoute(spec);}catch{return cache({ok:false,spec,error:'Draft · the points need a distinct closed driving loop.'});}
+ if(!route||route.samples.some(p=>!Number.isFinite(p.x+p.y+p.z+p.nx+p.nz)))return cache({ok:false,spec,error:'Draft · separate coincident sections to form a driving loop.'});
+ if(route.length<70)return cache({ok:false,spec,route,error:'Draft · extend the loop to at least 70 m for the starting grid.'});
+ if(route.bridgeComplete===false)return cache({ok:false,spec,route,error:'Draft · crossings are too densely tangled for safe bridge clearance. The track can still be saved and edited.'});
  const n=route.n,spacing=route.length/n,half=spec.width/2,look=Math.max(1,Math.round(2/spacing));let minRadius=Infinity,maxGrade=0;
  for(let i=0;i<n;i++){
   const a=route.samples[(i+n-look)%n],p=route.samples[i],b=route.samples[(i+look)%n];
   const dx=p.x-a.x,dz=p.z-a.z,ex=b.x-p.x,ez=b.z-p.z,area=Math.abs(dx*ez-dz*ex);
   const r=area<1e-8?Infinity:Math.hypot(dx,dz)*Math.hypot(ex,ez)*Math.hypot(b.x-a.x,b.z-a.z)/(2*area);
-  minRadius=Math.min(minRadius,r);
-  maxGrade=Math.max(maxGrade,Math.abs(b.y-a.y)/Math.max(.01,Math.hypot(b.x-a.x,b.z-a.z)));
+  minRadius=Math.min(minRadius,r);maxGrade=Math.max(maxGrade,Math.abs(b.y-a.y)/Math.max(.01,Math.hypot(b.x-a.x,b.z-a.z)));
  }
- if(minRadius<half+2.3)return {ok:false,route,error:'A corner is too sharp for the full road width. Round the bend or narrow the road.'};
- if(maxGrade>.24)return {ok:false,route,error:'An elevation change is too steep. Lower or spread out the high points.'};
- // Test clearance between non-neighbor portions on the actual spline rather
- // than the rough control polygon. Skip only the contiguous local arc.
- const stride=4,segN=Math.ceil(n/stride),samples=Array.from({length:segN},(_,i)=>route.samples[i*stride]);
- const gapLimit=spec.width+1.9,nearArc=Math.ceil(Math.max(24,spec.width*2.4)/(spacing*stride));
- for(let i=0;i<segN;i++){
-  const a=samples[i],b=samples[(i+1)%segN];
-  for(let j=i+nearArc;j<segN;j++){
-   if(segN-(j-i)<nearArc)continue;
-   const c=samples[j],d=samples[(j+1)%segN];
-   if(Math.max(a.x,b.x)+gapLimit<Math.min(c.x,d.x)||Math.max(c.x,d.x)+gapLimit<Math.min(a.x,b.x)||Math.max(a.z,b.z)+gapLimit<Math.min(c.z,d.z)||Math.max(c.z,d.z)+gapLimit<Math.min(a.z,b.z))continue;
-   if(segmentGap(a,b,c,d)<gapLimit)return {ok:false,route,error:'Two sections cross or are too close together. Leave room for both kerbs.'};
-  }
- }
- return {ok:true,route,spec,minRadius,maxGrade};
+ const warnings=[];
+ if(minRadius<half+2.3)warnings.push('Tight drift bends');
+ if(maxGrade>.24)warnings.push('Steep sections');
+ if(route.crossings?.length)warnings.push(route.crossings.length+' automatic flyover'+(route.crossings.length===1?'':'s'));
+ return cache({ok:true,route,spec,minRadius,maxGrade,warnings});
 }
 export function listCustomCircuits(storage=globalThis.localStorage){
- const seen=new Set();return storeRecords(storage).slice(0,MAX_CIRCUITS).map(sanitize).filter(s=>s&&!seen.has(s.id)&&seen.add(s.id));
+ const seen=new Set();return storeRecords(storage).map(sanitize).filter(s=>s&&!seen.has(s.id)&&seen.add(s.id));
 }
+export function readCustomDraft(id,storage=globalThis.localStorage){return listCustomCircuits(storage).find(s=>s.id===id)||null;}
 export function readCustomCircuit(id,storage=globalThis.localStorage){
- const spec=listCustomCircuits(storage).find(s=>s.id===id);if(!spec)return null;
+ const spec=readCustomDraft(id,storage);if(!spec)return null;
  const v=validateCustomCircuit(spec);return v.ok?v.spec:null;
 }
+export function listPlayableCustomCircuits(storage=globalThis.localStorage){
+ return listCustomCircuits(storage).filter(spec=>validateCustomCircuit(spec).ok);
+}
 export function saveCustomCircuit(raw,storage=globalThis.localStorage){
- const validated=validateCustomCircuit(raw);if(!validated.ok)return validated;
- const s=validated.spec,records=listCustomCircuits(storage),i=records.findIndex(c=>c.id===s.id);
- if(i<0&&records.length>=MAX_CIRCUITS)return {ok:false,error:'You have 30 saved circuits. Delete one before saving a new circuit.'};
- if(i<0)records.unshift(s);else records[i]=s;
- try{storage.setItem(KEY,JSON.stringify(records));}catch{return {ok:false,error:'Unable to save locally. Check browser storage settings.'};}
- return validated;
+ const spec=sanitize(raw);if(!spec)return {ok:false,error:'Invalid track data; keep handles within the map.'};
+ const validated=validateCustomCircuit(spec),records=listCustomCircuits(storage),i=records.findIndex(c=>c.id===spec.id);
+ if(i<0)records.unshift(spec);else records[i]=spec;
+ try{storage.setItem(KEY,JSON.stringify(records));}catch{return {ok:false,error:'Unable to save locally. Check browser storage or free space.'};}
+ return {...validated,ok:true,playable:validated.ok,spec,notice:validated.ok?'Saved: '+spec.name:'Draft saved: '+spec.name};
 }
 export function deleteCustomCircuit(id,storage=globalThis.localStorage){
  try{const records=listCustomCircuits(storage);storage.setItem(KEY,JSON.stringify(records.filter(r=>r.id!==id)));return true;}catch{return false;}
@@ -118,12 +103,12 @@ export function mountCircuitEditor({container,onPlay,onClose=()=>{},storage=glob
  const doc=container.ownerDocument;container.classList.add('dm-editor');container.hidden=true;
  const style=doc.createElement('style');style.textContent=EDITOR_CSS;container.append(style);
  const host=doc.createElement('div');host.innerHTML=`
- <header class="dme-header"><div><div class="dme-tag">Drive Maniac · Course workshop</div><h2>Design your circuit</h2><p>Shape the racing line, build the scenery, then compete on it.</p></div><button type="button" data-e="close" aria-label="Close track editor">Back to race</button></header>
+ <header class="dme-header"><div><div class="dme-tag">Drive Maniac · Course workshop</div><h2>Design your circuit</h2><p>Shape the racing line, build the scenery, then compete on it.</p></div><button type="button" data-e="close" aria-label="Close track editor">Back to custom tracks</button></header>
  <div class="dme-grid"><section class="dme-card">
  <div class="dme-toolbar"><button data-e="move" type="button" aria-pressed="true">Move points</button><button data-e="add" type="button" aria-pressed="false">Add point</button><button data-e="remove" type="button">Delete point</button><button data-e="undo" type="button">Undo</button><button data-e="draw" type="button">Draw new</button></div>
  <canvas data-e="canvas" width="690" height="600" tabindex="0" role="application" aria-label="Track design map; drag control points or add points by tapping. Arrow keys move the selected point."></canvas>
  <div class="dme-map-info"><span class="dme-status" data-e="status" role="status" aria-live="polite"></span><small data-e="stats">0 points</small></div>
- <p><strong style="color:#56e8ff">Cyan segments</strong> · automatic jump ramps and landing zones · <strong>checkered</strong> · start/finish.</p><p>Drag a numbered handle to reshape the loop. Add a point between handles to refine a corner. The checkered marker is your start line; the outline represents the full road width.</p>
+ <p><strong style="color:#56e8ff">Cyan segments</strong> · jumps · pale blue flyovers · <strong>checkered</strong> · start/finish.</p><p>Drag a numbered handle to reshape the loop. Add a point between handles to refine a corner. The checkered marker is your start line; the outline represents the full road width.</p>
  </section><section class="dme-card">
  <div class="dme-section">Garage · your circuits</div>
  <div class="dme-row"><select data-e="saved" aria-label="Saved circuits"><option value="">New circuit</option></select><button type="button" data-e="new">New</button></div>
@@ -139,7 +124,7 @@ export function mountCircuitEditor({container,onPlay,onClose=()=>{},storage=glob
  <div class="dme-section">Starter layouts</div>
  <div class="dme-row"><select data-e="template" aria-label="Starter layout"><option value="theme">Environment route</option><option value="oval">Sweeping oval</option><option value="technical">Technical loop</option></select><button type="button" data-e="apply">Apply</button></div>
  <span class="dme-hint">Applies a new route but keeps the name, scenery and weather. Undo restores the previous route.</span>
- <div class="dme-row"><button type="button" data-e="save">Save circuit</button><button type="button" class="dme-play" data-e="play">Save &amp; load</button></div>
+ <div class="dme-row"><button type="button" data-e="save">Save circuit / draft</button><button type="button" class="dme-play" data-e="play">Save &amp; load</button></div>
  <div class="dme-row" style="margin-top:8px"><button type="button" data-e="deleteSaved">Delete saved circuit</button></div>
  <div class="dme-notice" data-e="notice" role="status"></div>
  <p>Saved on this device/browser. The race uses the same cars, scenery materials, weather and handling as the built-in tracks.</p>
@@ -148,7 +133,7 @@ export function mountCircuitEditor({container,onPlay,onClose=()=>{},storage=glob
  const option=(el,value,label)=>{const o=doc.createElement('option');o.value=value;o.textContent=label;el.append(o);};
  for(const c of CIRCUITS)option($('theme'),c.id,c.id==='cascade'?'Cascade coastal · generated':c.name);
  for(const [key,label] of Object.entries(WEATHER))option($('weather'),key,label);
- let draft=readCustomCircuit(initialId,storage)||starterCircuit('island','oval'),selected=-1,mode='move',history=[],validation=null,drag=null,deleteArmed=false,framePending=false;
+ let draft=readCustomDraft(initialId,storage)||starterCircuit('island','oval'),selected=-1,mode='move',history=[],validation=null,drag=null,deleteArmed=false,framePending=false;
  const width=canvas.width,height=canvas.height,scale=Math.min(width,height)/(WORLD*2+18),centerX=width/2,centerY=height/2;
  const px=(x,z)=>[centerX+x*scale,centerY+z*scale];
  const world=(x,y)=>[clamp((x-centerX)/scale,-WORLD,WORLD),clamp((y-centerY)/scale,-WORLD,WORLD)];
@@ -182,6 +167,7 @@ export function mountCircuitEditor({container,onPlay,onClose=()=>{},storage=glob
    ctx.strokeStyle=accent;ctx.globalAlpha=.7;ctx.lineWidth=1.4;ctx.setLineDash([4,6]);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
   }
   if(route){
+   for(const span of route.bridgeSpans||[]){ctx.beginPath();for(let i=span.start;i<=span.end;i++){const p=route.samples[i%route.n],q=px(p.x,p.z);i===span.start?ctx.moveTo(...q):ctx.lineTo(...q);}ctx.strokeStyle='#142b40';ctx.lineWidth=(draft.width+3)*scale;ctx.stroke();ctx.strokeStyle='#b9e9f9';ctx.lineWidth=draft.width*scale;ctx.stroke();ctx.strokeStyle='#415c69';ctx.lineWidth=1.3;ctx.setLineDash([4,4]);ctx.stroke();ctx.setLineDash([]);}
    for(const stunt of route.stunts||[]){
     ctx.beginPath();for(let i=stunt.start;i<=stunt.end;i++){const s=route.samples[i%route.n];const p=px(s.x,s.z);i===stunt.start?ctx.moveTo(...p):ctx.lineTo(...p);}
     ctx.strokeStyle='#142b40';ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle='#43e3ff';ctx.lineWidth=3;ctx.stroke();
@@ -192,10 +178,10 @@ export function mountCircuitEditor({container,onPlay,onClose=()=>{},storage=glob
   ctx.fillStyle='#e5f5f5';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.font='12px system-ui';ctx.fillText('LAYOUT PLAN · '+(draft.gravel?'GRAVEL':'ASPHALT'),14,22);
   const bar=20*scale;ctx.fillRect(16,height-28,bar,3);ctx.fillText('20 m',16,height-10);
  }
- function validate(){validation=validateCustomCircuit(draft);drawMap();$('status').textContent=validation.ok?'Ready to race · closed loop':validation.error;$('status').dataset.valid=String(validation.ok);$('stats').textContent=(validation.route?Math.round(validation.route.length)+' m · '+(validation.route.stunts?.length??0)+' ramps · ':'')+draft.points.length+' points';const placed=validation.route?.stunts?.length??0;const requested=draft.stuntCount??2;$('rampInfo').textContent=placed<requested&&validation.ok?'Only '+placed+' of '+requested+' requested ramps fit safe road sections.':'Actual ramps appear in cyan. Automatic placement avoids sharp bends.';$('save').disabled=$('play').disabled=!validation.ok;syncFields();}
+ function validate(){validation=validateCustomCircuit(draft);drawMap();$('status').textContent=validation.ok?'Ready to race · '+(validation.warnings?.join(' · ')||'closed loop'):validation.error;$('status').dataset.valid=String(validation.ok);$('stats').textContent=(validation.route?Math.round(validation.route.length)+' m · '+(validation.route.stunts?.length??0)+' ramps · ':'')+draft.points.length+' points';const placed=validation.route?.stunts?.length??0;const requested=draft.stuntCount??2;$('rampInfo').textContent=placed<requested&&validation.ok?'Only '+placed+' of '+requested+' requested ramps fit safe road sections.':'Actual ramps appear in cyan. Automatic placement avoids sharp bends.';$('save').disabled=false;$('play').disabled=!validation.ok;syncFields();}
  function previewMap(){if(framePending)return;framePending=true;const raf=doc.defaultView?.requestAnimationFrame?.bind(doc.defaultView)||((cb)=>setTimeout(cb,16));raf(()=>{framePending=false;if(drag)drawMap(true)});}
  function loadDraft(s){draft=copy(s);history=[];selected=-1;setMode('move');deleteArmed=false;$('notice').textContent='';refreshSaved();validate();}
- function commitSave(play){const result=saveCustomCircuit(draft,storage);$('notice').textContent=result.ok?'Saved: '+result.spec.name:result.error;if(result.ok){draft=result.spec;refreshSaved();syncFields();if(play)onPlay?.(draft.id);}}
+ function commitSave(play){const result=saveCustomCircuit(draft,storage);$('notice').textContent=result.ok?result.notice:result.error;if(result.ok){draft=result.spec;refreshSaved();syncFields();if(play&&result.playable)onPlay?.(draft.id);}}
  function handleAt(x,y){let best=-1,d=20;for(let i=0;i<draft.points.length;i++){const p=px(...draft.points[i]),dist=Math.hypot(x-p[0],y-p[1]);if(dist<d){d=dist;best=i;}}return best;}
  function nearestSegment(point){let best=0,d=Infinity;for(let i=0;i<draft.points.length;i++){const a=draft.points[i],b=draft.points[(i+1)%draft.points.length],dx=b[0]-a[0],dz=b[1]-a[1],t=clamp(((point[0]-a[0])*dx+(point[1]-a[1])*dz)/(dx*dx+dz*dz||1),0,1),dist=Math.hypot(point[0]-a[0]-t*dx,point[1]-a[1]-t*dz);if(dist<d){best=i;d=dist;}}return best;}
  canvas.addEventListener('pointerdown',e=>{
@@ -224,13 +210,57 @@ export function mountCircuitEditor({container,onPlay,onClose=()=>{},storage=glob
  $('height').oninput=e=>{$('heightValue').value=Number(e.target.value).toFixed(1)+' m · point '+(selected+1);};
  $('apply').onclick=()=>{checkpoint();draft.points=starterCircuit(draft.theme,$('template').value).points;selected=-1;setMode('move');validate();};
  $('new').onclick=()=>loadDraft(starterCircuit(draft.theme,'oval'));
- $('saved').onchange=e=>{const s=readCustomCircuit(e.target.value,storage);if(s)loadDraft(s);else loadDraft(starterCircuit(draft.theme,'oval'));};
+ $('saved').onchange=e=>{const s=readCustomDraft(e.target.value,storage);if(s)loadDraft(s);else loadDraft(starterCircuit(draft.theme,'oval'));};
  $('deleteSaved').onclick=()=>{if(!deleteArmed){deleteArmed=true;$('notice').textContent='Tap Delete saved circuit again to confirm.';return;}deleteArmed=false;if(deleteCustomCircuit(draft.id,storage)){loadDraft(starterCircuit(draft.theme,'oval'));$('notice').textContent='Circuit deleted.';}else $('notice').textContent='Unable to delete this saved circuit.';};
  $('save').onclick=()=>commitSave(false);$('play').onclick=()=>commitSave(true);
- function show(id){if(id){const s=readCustomCircuit(id,storage);if(s)loadDraft(s);}container.hidden=false;refreshSaved();validate();$('close').focus({preventScroll:true});}
+ function show(id){if(id===null)loadDraft(starterCircuit(draft.theme,'oval'));else if(id){const s=readCustomDraft(id,storage);if(s)loadDraft(s);}container.hidden=false;refreshSaved();validate();$('close').focus({preventScroll:true});}
  function hide(){container.hidden=true;deleteArmed=false;}
  $('close').onclick=()=>{hide();onClose();};
  container.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();hide();onClose();}});
  refreshSaved();validate();
  return {show,hide,refresh:refreshSaved,destroy(){style.remove();host.remove();container.hidden=true;},get draft(){return copy(draft)},get validation(){return validation}};
+}
+
+// The library surfaces all saved records, including in-progress drafts.
+// Preview and launch are derived from exactly the same validation/runtime
+// route; deleting one record never removes or mutates any other record.
+export function mountCustomTrackLibrary({container,onEdit,onPlay,onClose=()=>{},onChange=()=>{},storage=globalThis.localStorage}={}){
+ const doc=container.ownerDocument;let armed=null;
+ container.classList.add('custom-track-library');
+ const node=(tag,text,cls)=>{const el=doc.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};
+ const button=(text,fn,cls)=>{const b=node('button',text,cls);b.type='button';b.addEventListener('click',fn);return b;};
+ const hide=()=>{container.hidden=true;armed=null;};
+ const close=()=>{hide();onClose();};
+ const preview=(spec,route)=>{
+  const canvas=node('canvas');canvas.width=200;canvas.height=140;canvas.setAttribute('aria-label',spec.name+' layout');const ctx=canvas.getContext('2d');if(!ctx)return canvas;
+  const points=route?.samples||spec.points.map(([x,z])=>({x,z}));ctx.fillStyle='#0d2536';ctx.fillRect(0,0,200,140);
+  if(points.length<2)return canvas;
+  const x0=Math.min(...points.map(p=>p.x)),x1=Math.max(...points.map(p=>p.x)),z0=Math.min(...points.map(p=>p.z)),z1=Math.max(...points.map(p=>p.z)),scale=Math.min(166/Math.max(1,x1-x0),106/Math.max(1,z1-z0));
+  const pos=p=>[100+(p.x-(x0+x1)/2)*scale,70+(p.z-(z0+z1)/2)*scale];
+  const stroke=(pts,w,color,loop=false)=>{ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(...pos(p)):ctx.moveTo(...pos(p)));if(loop)ctx.closePath();ctx.lineWidth=w;ctx.strokeStyle=color;ctx.lineJoin=ctx.lineCap='round';ctx.stroke();};
+  stroke(points,8,'#050f1a',points.length>2);stroke(points,5,route?'#bce9df':'#e6ac62',points.length>2);
+  for(const span of route?.bridgeSpans||[]){const pts=[];for(let i=span.start;i<=span.end;i++)pts.push(route.samples[i%route.n]);stroke(pts,8,'#050f1a');stroke(pts,5,'#d8f4ff');}
+  if(route){const xy=pos(route.samples[130]);ctx.fillStyle='#ff5449';ctx.beginPath();ctx.arc(...xy,3.5,0,Math.PI*2);ctx.fill();}
+  return canvas;
+ };
+ function refresh(focusId=null){
+  const records=listCustomCircuits(storage);container.replaceChildren();
+  const head=node('header',null,'ctl-head'),title=node('div');title.append(node('div','DRIVE MANIAC · TRACK WORKSHOP','ctl-kicker'),node('h2','Custom tracks'),node('p',records.length+' saved · '+records.filter(s=>validateCustomCircuit(s).ok).length+' race-ready'));
+  const buttons=node('div',null,'ctl-actions');const back=button('Main Menu',close);back.dataset.libraryBack='true';buttons.append(button('New track',()=>{hide();onEdit?.(null);},'ctl-primary'),back);head.append(title,buttons);container.append(head);
+  const list=node('div',null,'ctl-grid');container.append(list);
+  if(!records.length){const empty=node('section',null,'ctl-empty');empty.append(node('h3','Your tracks will appear here'),node('p','Create a circuit, save it at any stage, then edit or race it.'));empty.append(button('Create a track',()=>{hide();onEdit?.(null);},'ctl-primary'));list.append(empty);}
+  for(const spec of records){
+   const v=validateCustomCircuit(spec),card=node('article',null,'ctl-card');card.dataset.trackId=spec.id;card.append(preview(spec,v.route));
+   const info=node('div',null,'ctl-info');info.append(node('h3',spec.name),node('span',v.ok?'RACE READY':'DRAFT',v.ok?'ctl-ready':'ctl-draft'),node('p',themeFor(spec.theme).name+' · '+WEATHER[spec.weather]+' · '+spec.points.length+' points'+(v.route?' · '+Math.round(v.route.length)+' m':'')));
+   if(!v.ok)info.append(node('p',v.error.replace(/^Draft · /,''),'ctl-note'));
+   const actions=node('div',null,'ctl-card-actions'),play=button('Race',()=>{hide();onPlay?.(spec.id);},'ctl-primary');play.disabled=!v.ok;
+   const edit=button('Edit',()=>{hide();onEdit?.(spec.id);});edit.dataset.editId=spec.id;
+   const remove=button(armed===spec.id?'Confirm delete':'Delete',()=>{if(armed!==spec.id){armed=spec.id;refresh(spec.id);return;}armed=null;if(deleteCustomCircuit(spec.id,storage)){onChange(spec.id);refresh();}else{remove.textContent='Storage error';}},armed===spec.id?'ctl-danger':'');
+   remove.dataset.deleteId=spec.id;actions.append(play,edit,remove);info.append(actions);card.append(info);list.append(card);
+  }
+  if(focusId){Array.from(container.querySelectorAll('[data-delete-id]')).find(b=>b.dataset.deleteId===focusId)?.focus({preventScroll:true});}
+ }
+ function show(){armed=null;container.hidden=false;refresh();container.querySelector('button')?.focus({preventScroll:true});}
+ container.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}});
+ return {show,hide,refresh};
 }
