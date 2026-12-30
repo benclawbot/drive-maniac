@@ -86,9 +86,11 @@ export function createPostFX(renderer,{mobile=false}={}){
  class FinishPass extends Pass{
   render(r,writeBuffer,readBuffer){composite(readBuffer,this.renderToScreen?null:writeBuffer);}
  }
+ const prepareSceneTarget=()=>{renderer.getDrawingBufferSize(size);if(sceneTarget.width!==size.x||sceneTarget.height!==size.y)sceneTarget.setSize(size.x,size.y);return sceneTarget;};
  return{
+  prepareSceneTarget,
   render(scene,camera){
-   renderer.getDrawingBufferSize(size);if(sceneTarget.width!==size.x||sceneTarget.height!==size.y)sceneTarget.setSize(size.x,size.y);
+   prepareSceneTarget();
    renderer.setRenderTarget(sceneTarget);renderer.render(scene,camera);composite(sceneTarget,null);
   },
   createPass(){return new FinishPass();},

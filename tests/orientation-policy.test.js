@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {isHandheld,releaseOrientation,enforceFullscreenPolicy,viewportSize,changedOrientation,observeViewport} from '../src/orientation-policy.js';
+import {createFullscreenController,isHandheld,releaseOrientation,enforceFullscreenPolicy,viewportSize,changedOrientation,observeViewport} from '../src/orientation-policy.js';
 test('mobile fullscreen policy covers Android UA, touch pointer and iPad desktop UA',()=>{
  assert.ok(isHandheld({userAgent:'Mozilla/5.0 (Linux; Android 15) Chrome/140 Mobile Safari/537.36'},false));
  assert.ok(isHandheld({userAgentData:{mobile:true}},false));assert.ok(isHandheld({},true));
@@ -51,4 +51,46 @@ test('observer responds to CSS box resizing, visual viewport, orientation and fu
  rect={width:844,height:390};vv.handlers.get('resize')();f();
  assert.equal(changes[0].portrait,true);assert.equal(changes[1].portrait,false);
  assert.ok(unlocks>=1);orientation.handlers.get('change')();f();assert.ok(changes.length>=3);stop();
+});
+
+function fullscreenFixture({handheld=false,deny=false,already=false,active=true,unsupported=false}={}){
+ const handlers=new Map(),requests=[],doc={
+  fullscreenElement:already?{}:null,documentElement:{},fullscreenEnabled:true,
+  addEventListener(name,fn,opts){assert.equal(opts.capture,true);handlers.set(name,fn);},
+  removeEventListener(name,fn,capture){assert.equal(capture,true);if(handlers.get(name)===fn)handlers.delete(name);},
+  async exitFullscreen(){this.fullscreenElement=null;}
+ },win={navigator:{userActivation:{isActive:active}},screen:{orientation:{unlock(){}}}};
+ if(!unsupported)doc.documentElement.requestFullscreen=function(opts){requests.push({target:this,opts});if(deny)return Promise.reject(new Error('Denied'));doc.fullscreenElement=this;return Promise.resolve();};
+ const c=createFullscreenController(doc,win,handheld);
+ const dispatch=(type,fields={})=>handlers.get(type)?.({type,isTrusted:true,button:0,...fields});
+ return {c,doc,win,handlers,requests,dispatch};
+}
+const tick=()=>new Promise(r=>setTimeout(r,0));
+test('desktop automatically attempts once on first eligible trusted gesture and explicitly re-enters after Escape',async()=>{
+ const {c,doc,win,requests,dispatch,handlers}=fullscreenFixture();
+ assert.equal(requests.length,0);assert.equal(c.attempted,false);
+ dispatch('click',{isTrusted:false});dispatch('keydown',{key:'Escape'});dispatch('pointerdown',{button:2});dispatch('pointerdown',{pointerType:'touch'});
+ assert.equal(requests.length,0,'no synthetic or non-activating gesture');
+ win.navigator.userActivation.isActive=false;dispatch('pointerup');assert.equal(requests.length,0);
+ win.navigator.userActivation.isActive=true;dispatch('pointerdown',{pointerType:'mouse'});
+ assert.equal(requests.length,1,'request is synchronous to gesture');assert.equal(c.fullscreen,true);assert.equal(c.attempted,true);assert.equal(handlers.size,0);
+ assert.equal(requests[0].target,doc.documentElement);assert.deepEqual(requests[0].opts,{navigationUI:'hide'});
+ await tick();doc.fullscreenElement=null;dispatch('click');dispatch('keydown',{key:'Enter'});assert.equal(requests.length,1,'never automatically re-enter after exit');
+ assert.equal(await c.request(),true);assert.equal(requests.length,2);
+ c.dispose();assert.equal(handlers.size,0);
+});
+test('denied/unsupported browser fullscreen has no automatic retries or unhandled errors; explicit retry works',async()=>{
+ const a=fullscreenFixture({deny:true});
+ a.dispatch('keydown',{key:'Enter'});assert.equal(a.requests.length,1);await tick();
+ assert.equal(a.c.fullscreen,false);assert.equal(a.handlers.size,0);a.dispatch('click');assert.equal(a.requests.length,1);
+ assert.equal(await a.c.request(),false);assert.equal(a.requests.length,2);
+ const b=fullscreenFixture({unsupported:true});b.dispatch('click');await tick();assert.equal(b.c.attempted,true);assert.equal(await b.c.request(),false);
+});
+test('handheld controller never enters native fullscreen; existing session is released; portrait remains unlocked',async()=>{
+ const {c,doc,requests,handlers}=fullscreenFixture({handheld:true,already:true});
+ assert.equal(handlers.size,0);assert.equal(await c.request(),false);await tick();assert.equal(doc.fullscreenElement,null);assert.equal(requests.length,0);
+});
+test('initial fullscreen and explicit button never issue duplicate requests',async()=>{
+ const a=fullscreenFixture({already:true});assert.equal(a.handlers.size,0);assert.equal(await a.c.request(),true);assert.equal(a.requests.length,0);
+ const b=fullscreenFixture();b.dispatch('pointerdown',{pointerType:'mouse'});assert.equal(await b.c.request(),true);assert.equal(b.requests.length,1);
 });

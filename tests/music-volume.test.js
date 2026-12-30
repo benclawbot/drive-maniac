@@ -61,6 +61,8 @@ test('live mixer updates only music bus while retaining same playing media and p
  const prior=globalThis.document;globalThis.document={getElementById:()=>media};
  try{
   const audio=makeAudio({context:ctx});
+  assert.equal(await audio.prepare(),true);const warmCount=gains.length;assert.ok(warmCount>10);assert.equal(audio.state.unlocked,false);assert.equal(audio.state.active,false);assert.equal(media.plays,0);
+  assert.equal(await audio.prepare(),true);assert.equal(gains.length,warmCount,'no repeated graph construction');
   audio.setMusicVolume(.3);audio.unlock();
   await new Promise(resolve=>setImmediate(resolve));
   assert.ok(Math.abs(gains[4].gain.value-.186)<1e-12);

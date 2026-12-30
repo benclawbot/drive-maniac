@@ -21,6 +21,53 @@ export async function enforceFullscreenPolicy(doc,screen,handheld,requestDesktop
  }
  releaseOrientation(screen);
 }
+// Browsers require a transient user activation for native fullscreen.
+// Arm a single automatic attempt on the first *trusted* eligible gesture.
+// The entire document enters fullscreen, so the settings, game, editor and
+// HUD remain available. Never force fullscreen again after the player exits;
+// the explicit fullscreen button can still deliberately enter/retry.
+export function createFullscreenController(doc,win,handheld){
+ const events=['pointerdown','pointerup','keydown','click'];
+ let attempted=false,closed=false,pending=null;
+ const isFull=()=>!!(doc.fullscreenElement||doc.webkitFullscreenElement);
+ const disarm=()=>{for(const name of events)doc.removeEventListener?.(name,onGesture,true);};
+ function request(){
+  if(closed)return Promise.resolve(false);
+  if(handheld){void enforceFullscreenPolicy(doc,win.screen,true);return Promise.resolve(false);}
+  attempted=true;disarm();
+  if(isFull())return Promise.resolve(true);
+  if(pending)return pending;
+  // Do not defer this invocation to a timer or an animation frame: doing
+  // so can lose activation before the browser receives the request.
+  const enter=async()=>{
+   releaseOrientation(win.screen);
+   try{
+    if(doc.fullscreenEnabled===false)return false;
+    const root=doc.documentElement;
+    if(typeof root?.requestFullscreen==='function')await root.requestFullscreen({navigationUI:'hide'});
+    else if(typeof root?.webkitRequestFullscreen==='function')await root.webkitRequestFullscreen();
+    else return false;
+    return isFull();
+   }catch{return false;}
+   finally{releaseOrientation(win.screen);}
+  };
+  pending=enter().finally(()=>{pending=null;});
+  return pending;
+ }
+ function onGesture(e){
+  if(closed||attempted||handheld||e.isTrusted!==true)return;
+  if(e.type==='pointerdown'&&e.pointerType&&e.pointerType!=='mouse')return;
+  if((e.type==='pointerdown'||e.type==='pointerup'||e.type==='click')&&Number.isFinite(e.button)&&e.button!==0)return;
+  if(e.type==='keydown'&&(e.repeat||e.key==='Escape'||e.key==='Tab'||e.key==='Shift'||e.key==='Control'||e.key==='Alt'||e.key==='Meta'||e.ctrlKey||e.metaKey||e.altKey))return;
+  // When supported, the browser's active flag is authoritative; a trusted
+  // event such as a system Escape or touch pointerdown may not activate.
+  if(win.navigator?.userActivation?.isActive===false)return;
+  void request();
+ }
+ if(!handheld&&!isFull())for(const name of events)doc.addEventListener?.(name,onGesture,{capture:true,passive:true});
+ else attempted=true;
+ return {request,dispose(){closed=true;disarm();},get attempted(){return attempted;},get fullscreen(){return isFull();}};
+}
 export function viewportSize(win,doc){
  // Body is explicitly sized to 100dvh. Its actual layout box, not a possibly
  // stale physical screen orientation or window size, is the source of truth.

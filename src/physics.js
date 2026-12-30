@@ -1,5 +1,12 @@
 // Initial vertical slice only. Stable fixed step, explicit road progress and slip.
 export const MAX_DRIVE_SPEED=24.0;
+export const STEERING_MIN=.75,STEERING_MAX=1.5,STEERING_DEFAULT=1.2;
+// A saved sensitivity is a physical lock/response multiplier, not a second
+// joystick dead zone. Missing raw stepCar calibration retains historic AI.
+export function normalizeSteeringSensitivity(value,fallback=STEERING_DEFAULT){
+ const n=typeof value==='number'?value:typeof value==='string'&&value.trim()?Number(value):NaN;
+ return Math.min(STEERING_MAX,Math.max(STEERING_MIN,Number.isFinite(n)?n:fallback));
+}
 export const DT=1/60, clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), lerp=(a,b,t)=>a+(b-a)*t;
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export function carState(x,z,heading,progress=0){return {x,z,y:0,vx:0,vz:0,yaw:heading,w:0,roll:0,pitch:0,rollVelocity:0,pitchVelocity:0,heave:0,heaveVelocity:0,landingLoad:0,steer:0,rearGripFactor:1,progress,lap:0,finished:false,finishTime:null,slip:0,air:false};}
@@ -34,6 +41,17 @@ export function stepCar(c,input,grip=1,dt=DT){
  let f={x:Math.sin(c.yaw),z:Math.cos(c.yaw)},r={x:Math.cos(c.yaw),z:-Math.sin(c.yaw)};
  let u=c.vx*f.x+c.vz*f.z,v=c.vx*r.x+c.vz*r.z;
  const speed=Math.hypot(u,v),agile=Boolean(input.agileSteering),speedFraction=clamp(speed/MAX_DRIVE_SPEED,0,1);
+ const sensitivity=normalizeSteeringSensitivity(input.steeringSensitivity,1),tune=sensitivity-1;
+ // Preserve a delicate centre for fine touch/stick input, expand full lock
+ // and response progressively. Neutral steering remains exactly unchanged.
+ const command=Math.abs(steering),lockScale=1+tune*(.52+.48*command),response=1+tune*.82;
+ const authority=1+tune*clamp(command*2.5,0,1);
+ const slideAngle=Math.abs(Math.atan2(v,Math.max(2,Math.abs(u))));
+ // Extra yaw authority is a turn-in improvement, not unlimited spin torque.
+ // Once tyres are substantially sliding, taper the extra yaw gain naturally.
+ const turnGain=(authority-1)*(tune>0?clamp(1-(slideAngle-.11)/.37,.10,1):1);
+ const catchGain=Math.max(0,tune)*clamp((speed-5)/12,0,1)*(1-hb);
+ const opposite=steering*c.w<0;
  // Extra front authority at speed, fading out during a large slide or
  // deliberate handbrake drift. No change to parking or airborne control.
  const speedResponse=agile?clamp((speed-10)/14,0,1):0;
@@ -42,7 +60,7 @@ export function stepCar(c,input,grip=1,dt=DT){
  // Opponent controller retains its original calibration.
  const sl=agile?clamp(.65-speed*.013+.055*highSpeed,.24,.65):clamp(.62-speed*.014,.19,.62);
  const reversing=c.steer*steering<-.004;
- c.steer=lerp(c.steer,steering*sl,1-Math.exp(-dt*(agile?(reversing?25+8*highSpeed:19+4*highSpeed):12)));
+ c.steer=lerp(c.steer,steering*Math.min(.84,sl*lockScale),1-Math.exp(-dt*(agile?(reversing?25+8*highSpeed:19+4*highSpeed):12)*response));
  // A free-flight car keeps horizontal momentum. Wheels turning or braking
  // in the air cannot push on the road; preserve a little existing yaw inertia.
  if(c.air){
@@ -57,7 +75,7 @@ export function stepCar(c,input,grip=1,dt=DT){
  const frontSlip=Math.atan2(v+1.1*c.w,Math.max(2,Math.abs(u)))-c.steer*Math.sign(u||1);
  const rearSlip=Math.atan2(v-1.1*c.w,Math.max(2,Math.abs(u)));
  // Forward load transfer keeps the front tyres steering while trail braking.
- const front=-Math.tanh(frontSlip*3.2)*grip*7.8*rolling*(1-.13*brake)*(1+.17*highSpeed);
+ const front=-Math.tanh(frontSlip*3.2)*grip*7.8*rolling*(1-.13*brake)*(1+.17*highSpeed)*(1+(authority-1)*.39*(1-.45*hb));
  const signedSlip=Math.atan2(v,Math.max(2,Math.abs(u)));
  // Power rotation is progressive. Relax the rear contact patch first on a
  // handbrake pull, then restore grip over a short interval when released.
@@ -81,16 +99,16 @@ export function stepCar(c,input,grip=1,dt=DT){
  // forces simultaneously. Share a modest combined longitudinal/lateral budget.
  const tireScale=Math.min(1,12.0*grip/Math.max(1e-5,Math.hypot(tireX,tireY)));
  let ax=propel+tireX*tireScale,ay=tireY*tireScale;
- const yawGain=agile?.67-.045*speedFraction+.045*highSpeed:.55,yawDamping=agile?1.02+.12*highSpeed+(steering*c.w<0?.82*speedResponse*(1-hb):0):.85;
+ const yawGain=(agile?.67-.045*speedFraction+.045*highSpeed:.55)*(1+turnGain*.66*(1-.35*hb)),yawDamping=(agile?1.02+.12*highSpeed+(opposite?.82*speedResponse*(1-hb):0):.85)+catchGain*(opposite?3.1:slideAngle>.25?.72:0);
  // During a released drift, natural countersteer aligns the chassis
  // with its momentum; no direct rotation or velocity snap.
  const counter=steering*signedSlip>0||Math.abs(steering)<.10;
  const recovery=agile?clamp((Math.abs(signedSlip)-.12)/.45,0,1)*(1-hb)*(counter?1:.23)*rolling:0;
- const align=agile&&u>0?clamp(signedSlip*4.2,-2.6,2.6)*grip*recovery:0;
+ const align=agile&&u>0?clamp(signedSlip*4.2,-2.6,2.6)*grip*recovery*(1+catchGain*1.5):0;
  c.w+=((front-rear)*tireScale*1.12*yawGain+align-c.w*(yawDamping+recovery*1.4))*dt;
- if(speed<2)c.w=lerp(c.w,steering*u*(agile?.39:.32),dt*(agile?8:6));
+ if(speed<2)c.w=lerp(c.w,steering*u*(agile?.39:.32)*lockScale,Math.min(1,dt*(agile?8:6)*response));
  // Starter Kit direction assist: responsive at low speed, tire dynamics dominate at speed.
- if(Number.isFinite(input.headingTarget)){const err=wrap(input.headingTarget-c.yaw),assist=agile?clamp(1-speed/18,.20+.14*highSpeed,1):clamp(1-speed/15,.12,1);const strength=clamp(input.headingStrength??1,.10,1),micro=strength+(1-strength)*(.48+.52*Math.sqrt(Math.min(1,Math.abs(err)/.45)));const maxRate=agile?3.1:2.8;c.w=lerp(c.w,clamp(err*(agile?3.4:3)*micro*strength,-maxRate,maxRate),1-Math.exp(-dt*(agile?8.5+(err*c.w<0?3.4*speedResponse:0):7)*assist*rolling*(1-.50*recovery)));}
+ if(Number.isFinite(input.headingTarget)){const err=wrap(input.headingTarget-c.yaw),assist=agile?clamp(1-speed/18,.20+.14*highSpeed,1):clamp(1-speed/15,.12,1);const strength=clamp(input.headingStrength??1,.10,1),micro=strength+(1-strength)*(.48+.52*Math.sqrt(Math.min(1,Math.abs(err)/.45)));const headingScale=1+tune*(.52+.48*Math.min(1,Math.abs(err))),maxRate=(agile?3.1:2.8)*headingScale;c.w=lerp(c.w,clamp(err*(agile?3.4:3)*micro*strength*headingScale,-maxRate,maxRate),1-Math.exp(-dt*(agile?8.5+(err*c.w<0?3.4*speedResponse:0):7)*assist*rolling*(1-.50*recovery)*response));}
  c.vx+=(ax*f.x+ay*r.x)*dt;c.vz+=(ax*f.z+ay*r.z)*dt;
  if(input.noReverse&&brake>0&&throttle===0&&Math.hypot(c.vx,c.vz)<.45){c.vx=0;c.vz=0;}
  c.yaw=wrap(c.yaw+c.w*dt); c.x+=c.vx*dt;c.z+=c.vz*dt;

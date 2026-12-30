@@ -13,7 +13,7 @@ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export function proximityGain(distance,range){const k=clamp(1-distance/range,0,1);return k*k;}
 
 export function makeAudio({context=null}={}){
- let ctx=context,master,fxBus,ambBus,cueBus,musicBus,music,noiseBuffer,engine,gt3Bank,playerSample,rivals=[],layers={},timer=null;
+ let ctx=context,master,fxBus,ambBus,cueBus,musicBus,music,noiseBuffer,engine,gt3Bank,gt3Preload=null,playerSample,rivals=[],layers={},timer=null;
  let enabled=true,musicEnabled=true,musicVolume=1,active=false,unlocked=false,weather='sun',surfaceKind='asphalt',biomeKind='cascade',impactTime=-1,remoteImpactTime=-1,kerbPhase=0,rivalClock=0,wildlife=0,popUntil=0,popNext=0,lastThrottle=0,waterfall=[],switchTimer=null,finished=false;
  const drivetrain=createDrivetrain(),soundtrack=createSoundtrack();
  let desiredSong='menu',musicSync=0,hidden=false;
@@ -68,7 +68,7 @@ export function makeAudio({context=null}={}){
   master=gain(.82,limiter);limiter.connect(ctx.destination);
   fxBus=gain(0,master);ambBus=gain(0,master);cueBus=gain(enabled?.9:0,master);musicBus=gain(musicGain(musicEnabled,active,musicVolume),master);
   music=createMusicPlayer(ctx,musicBus);
-  engine=engineVoice(fxBus);gt3Bank=createGT3Bank(ctx);playerSample=gt3Bank.voice(fxBus);if(!context)void gt3Bank.preload().then(ok=>{if(typeof document!=='undefined')document.body.dataset.gt3Audio=ok?'recorded':'synthetic-fallback';});
+  engine=engineVoice(fxBus);gt3Bank=createGT3Bank(ctx);playerSample=gt3Bank.voice(fxBus);if(!context)gt3Preload=gt3Bank.preload().then(ok=>{if(typeof document!=='undefined')document.body.dataset.gt3Audio=ok?'recorded':'synthetic-fallback';return ok;});
   for(let i=0;i<3;i++)rivals.push(rivalVoice());
   layers.road=noiseLayer(fxBus,'lowpass',240,.8,.7);
   layers.wind=noiseLayer(fxBus,'bandpass',700,.5);
@@ -237,6 +237,14 @@ export function makeAudio({context=null}={}){
   ambience(c,dt);
  }
  return{
+  // Build the muted graph and start local sample decoding under the loading cover.
+  // Do not resume audio, unlock autoplay, or play music here.
+  async prepare(){try{if(!init())return false;return gt3Preload?await gt3Preload:true;}catch{
+   // Some browsers refuse AudioContext creation before interaction. Roll
+   // back a partial internal graph so the subsequent trusted gesture can retry.
+   if(!context){try{void ctx?.close?.().catch?.(()=>{});}catch{}ctx=null;master=fxBus=ambBus=cueBus=musicBus=music=noiseBuffer=engine=gt3Bank=playerSample=null;gt3Preload=null;rivals=[];layers={};}
+   return false;
+  }},
   // Browsers only allow sound after a gesture; the menu calls this on first touch.
   unlock(){if(unlocked){if(ctx?.state==='suspended')ctx.resume?.().catch(()=>{});if(!soundtrack.failed&&!soundtrack.playing&&musicEnabled)syncMusic();return;}if(begin()){mix();if(!active)song('menu');}},
   start(fresh=true){

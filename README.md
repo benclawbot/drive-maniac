@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V34**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V35**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,12 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V35 — responsive steering, fullscreen, startup readiness
+
+- Player steering defaults to 120% with a persistent 75–150% slider. It expands physical lock and response rather than clipping input; extra yaw authority tapers during a slide. AI, straight-line acceleration, braking and top speed retain their calibration. Deterministic full-lock tests at 5–24 m/s find about 12–16% smaller turning radii at the default, relative to V34.
+- Desktop makes a single fullscreen request on the first eligible trusted gesture; the explicit Fullscreen button and F key remain available, and exiting fullscreen is respected. Browser permissions still govern native fullscreen. Handheld orientation stays unlocked.
+- Initial level loading applies the selected graphics settings first, prepares actual starting camera and render targets (including post effects), and waits for GPU completion while the loading cover is present. Replay/race counters and countdown cannot progress during preparation. Restart or changed settings receive a fresh preflight; audio graph/sample preparation happens silently behind the loading cover. The compatibility mode remains available if WebGL is unavailable. Physical integrated-GPU startup performance is still to be tested.
 
 ## V34 — irregular asphalt weathering
 

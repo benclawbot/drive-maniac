@@ -30,8 +30,8 @@ test('final lap adds a musical layer',()=>{
  const count=i=>Array.from({length:128},(_,s)=>stepEvents(SONGS.race,64+s,i).length).reduce((a,b)=>a+b,0);
  assert.ok(count(1)>count(0));
 });
-test('audio is inert and safe where Web Audio is unavailable',()=>{
- const a=makeAudio();a.unlock();a.start();a.update({vx:1,vz:0},{},'sun');a.event({kind:'lap',id:0,lap:1},0);a.hit(5);a.countdown(3);a.pause();a.menu();a.finish(1);
+test('audio is inert and safe where Web Audio is unavailable',async()=>{
+ const a=makeAudio();assert.equal(await a.prepare(),false);a.unlock();a.start();a.update({vx:1,vz:0},{},'sun');a.event({kind:'lap',id:0,lap:1},0);a.hit(5);a.countdown(3);a.pause();a.menu();a.finish(1);
  assert.equal(a.state.unlocked,false);assert.equal(proximityGain(100,40),0);assert.equal(proximityGain(0,40),1);
 });
 
