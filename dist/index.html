@@ -89,7 +89,7 @@ body[data-handheld="true"] .dash canvas{width:clamp(92px,25vmin,128px)}
 .result-card:not([hidden]){animation:banner-in .45s cubic-bezier(.2,1.6,.4,1)}
 #result{background:#07162277;backdrop-filter:blur(2px)}
 @media (prefers-reduced-motion:reduce){.banner.go,.countdown:not([hidden]),.result-card{animation:none}}
-</style><script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script></head><body>
+</style><script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script><script>if('serviceWorker'in navigator){navigator.serviceWorker.register('./asset-cache.js',{type:'module'}).catch(()=>{});}</script></head><body>
 <canvas id="game" aria-label="Drive Maniac gameplay"></canvas>
 <div class="hud"><div class="metric brand"><span>Drive Maniac</span><strong>CASCADE COVE</strong></div><div class="metric"><span>Lap</span><strong id="lap">1/5</strong></div><div class="metric"><span>Position</span><strong><span style="display:inline;font-size:inherit;color:white" id="pos">1</span><span id="posTotal" style="display:inline;font-size:inherit;color:white">/5</span></strong></div><div class="metric" hidden><span>km/h</span><strong id="speed">0</strong></div><div class="metric"><span>Time</span><strong id="time">0:00.0</strong></div><button id="menuButton" aria-label="Pause or resume race">MENU</button></div>
 <div id="joystickZone" class="joystick-zone" hidden aria-label="Floating one-finger driving control"><div id="joystickBase" class="joystick-base" hidden><div class="joystick-tick top"></div><div class="joystick-tick bottom"></div><div class="joystick-tick left"></div><div class="joystick-tick right"></div><div id="joystickKnob" class="joystick-knob"></div></div><div class="joystick-hint">Touch anywhere · drag to drive · release to brake</div></div>
@@ -112,4 +112,4 @@ body[data-handheld="true"] .dash canvas{width:clamp(92px,25vmin,128px)}
 </div></div></section></div>
 <div class="screen" id="loading"><div class="loading-card"><h1>Drive<br>Maniac</h1><p id="loadmsg">Loading Cascade Cove…</p><div class="progress"><i id="loadbar"></i></div></div></div>
 <div class="screen" id="result" hidden><div class="result-card"><h2>Race finished</h2><strong id="place">1 / 5</strong><p id="finishTime">0:00.0</p><p id="record"></p><button class="primary" id="again">Race again</button></div></div>
-<script type="module" src="./main.js"></script></body></html>
+<script type="module" src="./game-fccce62d5016106e.js"></script></body></html>

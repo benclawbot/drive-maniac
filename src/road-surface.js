@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {assetURL} from './asset-revisions.js';
 import {projectHeroRoute} from './hero-route.js';
 import {roadLightingControl,ROAD_LIGHT_GLSL} from './cinematic-lighting.js';
 
@@ -15,8 +16,7 @@ function neutralField(){
 export async function loadRoadProbe(){
  const fieldJob=new T.TextureLoader().loadAsync('./assets/pbr/road-field-v10.png').then(fieldSettings).catch(e=>{console.warn('Track wear atlas unavailable',e);return neutralField();});
  const probeJob=(async()=>{try{
-  const p=await fetch('./assets/pbr/corner-probe/probe.json').then(r=>r.json());
-  const t=await new T.CubeTextureLoader().loadAsync(Array.from({length:6},(_,i)=>'./assets/pbr/corner-probe/probe-'+i+'.png'));
+  const [p,t]=await Promise.all([fetch(assetURL('./assets/pbr/corner-probe/probe.json')).then(r=>r.json()),new T.CubeTextureLoader().loadAsync(Array.from({length:6},(_,i)=>'./assets/pbr/corner-probe/probe-'+i+'.png'))]);
   t.colorSpace=T.LinearSRGBColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;
   return {texture:t,position:new T.Vector3(...p.position)};
  }catch(e){console.warn('Corner reflection probe unavailable',e);return {};}})();

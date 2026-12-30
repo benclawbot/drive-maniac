@@ -1,6 +1,7 @@
 // All sound is original and synthesised at run time: flat-six engine, tyres,
 // coast ambience, race cues and the soundtrack in music.js.
 import {createDrivetrain,stepDrivetrain,firingFrequency,IDLE_RPM,REDLINE_RPM} from './engine-model.js';
+import {MAX_DRIVE_SPEED} from './physics.js';
 import {createMusicPlayer,midiHz} from './music.js';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export function proximityGain(distance,range){const k=clamp(1-distance/range,0,1);return k*k;}
@@ -124,7 +125,7 @@ export function makeAudio({context=null}={}){
  }
  function update(c,inp={},value='sun',{dt=1/60,cars=null,playerIndex=0,right=null,countdown:count=0,halfWidth=Infinity}={}){
   weather=value;if(!master||!active)return;
-  const speed=Math.hypot(c.vx,c.vz),throttle=count>0?(inp.throttle||0):Math.max(inp.throttle||0,0),grounded=!c.air,fast=clamp(speed/26.4,0,1);
+  const speed=Math.hypot(c.vx,c.vz),throttle=count>0?(inp.throttle||0):Math.max(inp.throttle||0,0),grounded=!c.air,fast=clamp(speed/MAX_DRIVE_SPEED,0,1);
   const shift=stepDrivetrain(drivetrain,{speed,throttle,neutral:count>0,air:c.air},dt);
   const load=drivetrain.cut>0?0:throttle;
   engine.update(drivetrain.rpm,load,drivetrain.cut>0?.05:.085+load*.055+(drivetrain.rpm/REDLINE_RPM)*.025);

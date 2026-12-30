@@ -9,5 +9,5 @@ test('native Bloodshot liquid-web bakes retain real mesh topology and regenerate
 });
 test('waterfall assets use actual existing mesh, are prebaked and retain legacy fall fallback',()=>{
  const m=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),n=fs.readFileSync(new URL('../src/nature-motion.js',import.meta.url),'utf8');
- assert.ok(m.includes('fallNormal||fineWater')&&m.includes('ior:1.333'));assert.ok(n.includes("'bloodshot-waterfall-v1.png','waterfall-v10.png'"));assert.ok(n.includes('bloodshot-waterfall-normal-v1.png'));assert.ok(m.includes('await configureWater(water,ocean)'));
+ assert.ok(m.includes('fallNormal||fineWater')&&m.includes('ior:1.333'));assert.ok(n.includes("'bloodshot-waterfall-v1.png','waterfall-v10.png'"));assert.ok(n.includes('bloodshot-waterfall-normal-v1.png'));assert.ok(m.includes('configureWater(water,ocean,waterfall,fallNormal)')&&m.includes('waterfall:()=>waterfallTexture()')&&m.includes('fallNormal:()=>waterfallNormalTexture()')&&m.includes('await Promise.all([startAssetJobs(jobs,progress),routeReady])'));
 });

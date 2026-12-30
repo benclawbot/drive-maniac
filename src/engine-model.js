@@ -2,7 +2,7 @@
 // gear changes. It never feeds back into the physics simulation.
 export const IDLE_RPM=950,REDLINE_RPM=8600,SHIFT_UP_RPM=8150;
 // Speed (m/s) at which each gear would reach the redline.
-export const GEAR_TOPS=Object.freeze([6.4,10.2,14.2,18.6,23.2,28.4]);
+export const GEAR_TOPS=Object.freeze([6.4,10.2,14.2,18.6,23.2,26.0]);
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export const gearRpm=(speed,gear)=>IDLE_RPM+(REDLINE_RPM-IDLE_RPM)*clamp(speed/GEAR_TOPS[gear],0,1);
 export const firingFrequency=rpm=>rpm/60*3;

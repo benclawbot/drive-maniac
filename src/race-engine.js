@@ -1,4 +1,4 @@
-import {DT,clamp,wrap,carState,stepCar,suspensionLanding,resetSuspension} from './physics.js';
+import {DT,clamp,wrap,MAX_DRIVE_SPEED,carState,stepCar,suspensionLanding,resetSuspension} from './physics.js';
 import {projectHeroRoute} from './hero-route.js';
 import {resolveCarCollision} from './vehicle-collision.js';
 import {opponentRacecraft} from './opponent-racecraft.js';
@@ -32,10 +32,10 @@ export function routePose(track,progress,lateral=0){
  return {x:a.x+dx*u+nx*lateral,z:a.z+dz*u+nz*lateral,y:a.y+ny*u+lateral*bank,yaw,grade,surfaceGrade,roadYaw:yaw,bank,nx,nz};
 }
 export const AI_DIFFICULTIES=Object.freeze({
- easy:{pace:1.13,top:23.2,look:.28,turn:2.55,heading:.58},
- normal:{pace:1.48,top:26.4,look:.31,turn:2.75,heading:.78},
- hard:{pace:1.66,top:26.4,look:.33,turn:2.9,heading:.90},
- expert:{pace:1.84,top:26.4,look:.35,turn:3.0,heading:1}
+ easy:{pace:1.13,top:21.0,look:.28,turn:2.55,heading:.58},
+ normal:{pace:1.48,top:MAX_DRIVE_SPEED,look:.31,turn:2.75,heading:.78},
+ hard:{pace:1.66,top:MAX_DRIVE_SPEED,look:.33,turn:2.9,heading:.90},
+ expert:{pace:1.84,top:MAX_DRIVE_SPEED,look:.35,turn:3.0,heading:1}
 });
 export const DEFAULT_OPPONENT_DIFFICULTY='hard';
 export function setRaceDifficulty(race,level){

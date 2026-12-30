@@ -9,3 +9,16 @@ cpSync('assets/branding','dist/assets/branding',{recursive:true});
 if(existsSync('assets/pbr/corner-probe'))cpSync('assets/pbr/corner-probe','dist/assets/pbr/corner-probe',{recursive:true});
 
 cpSync('assets/icon.svg','dist/assets/icon.svg');
+
+import {readFileSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {build} from 'esbuild';
+await import('./tools/generate-asset-revisions.mjs');
+for(const f of ['startup-assets','asset-cache'])cpSync('src/'+f+'.js','dist/'+f+'.js');
+const bundle=await build({entryPoints:['src/main.js'],bundle:true,minify:true,format:'esm',platform:'browser',target:'es2022',write:false,legalComments:'inline',metafile:true});
+const output=bundle.outputFiles[0].contents;
+const hash=createHash('sha256').update(output).digest('hex').slice(0,16),filename='game-'+hash+'.js';
+writeFileSync('dist/'+filename,output);
+const html=readFileSync('dist/index.html','utf8').replace(/<script type="module" src="\.\/(?:main|game-[a-f0-9]{16})\.js"><\/script>/,'<script type="module" src="./'+filename+'"></script>');
+writeFileSync('dist/index.html',html);
+console.log('Bundled runtime:',filename,output.byteLength,'bytes,',Object.keys(bundle.metafile.inputs).length,'modules');

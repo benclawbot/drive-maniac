@@ -9,14 +9,14 @@ test('Manual full joystick never triggers artificial braking on a sharp directio
  assert.equal(input.throttle,1);assert.equal(input.brake,0);assert.equal(input.fastDrive,true);
  const assist=directionalInput({x:1,y:0},c,0,Math.PI/2,1,6);assert.ok(assist.brake>0);assert.equal(assist.fastDrive,false);
 });
-test('Full manual throttle reaches approximately 95 km/h on a level straight; release brakes',()=>{
+test('Full manual throttle reaches approximately 86 km/h on a level straight; release brakes',()=>{
  const c=carState(0,0,0);for(let i=0;i<60*25;i++)stepCar(c,directionalInput({x:0,y:1},c,0,Math.PI/2),1,DT);
  const speed=Math.hypot(c.vx,c.vz);assert.ok(speed>MAX_DRIVE_SPEED-.2&&speed<=MAX_DRIVE_SPEED+.2);for(let i=0;i<60*3;i++)stepCar(c,directionalInput({x:0,y:0},c,0,Math.PI/2),1,DT);assert.ok(Math.hypot(c.vx,c.vz)<10);
  console.log('TOP SPEED',speed*3.6);
 });
 test('Difficulty is a real opponent pace setting and does not modify player inputs',()=>{
  assert.deepEqual(Object.keys(AI_DIFFICULTIES),['easy','normal','hard','expert']);
- const r=createRace(track,{difficulty:'expert'});assert.equal(r.difficulty,'expert');const q=routePose(track,15,0);let c=carState(q.x,q.z,q.yaw,15);c.lateral=0;c.aiSkill=1;c.lane=0;c.y=q.y;c.vx=Math.sin(q.yaw)*24.5;c.vz=Math.cos(q.yaw)*24.5;
+ const r=createRace(track,{difficulty:'expert'});assert.equal(r.difficulty,'expert');const q=routePose(track,15,0);let c=carState(q.x,q.z,q.yaw,15);c.lateral=0;c.aiSkill=1;c.lane=0;c.y=q.y;c.vx=Math.sin(q.yaw)*22.5;c.vz=Math.cos(q.yaw)*22.5;
  const easy=raceAI(track,c,1,[],'easy'),expert=raceAI(track,c,1,[],'expert');assert.ok(expert.throttle>easy.throttle);assert.ok(expert.brake<easy.brake);
 });
 test('All difficulty levels complete a five-car race, with easy and expert distinct pace',()=>{

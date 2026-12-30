@@ -1,4 +1,7 @@
 import * as T from 'three';
+import {assetURL} from './asset-revisions.js';
+import {createLoadProgress,startAssetJobs} from './startup-assets.js';
+T.DefaultLoadingManager.setURLModifier(assetURL);
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
@@ -75,10 +78,14 @@ const presentation=new PresentationPoses(),orbit=new SmoothOrbit(),previewLens=n
 let drag=null,pinch=0,viewBox=viewportSize(window,document),viewAspect=viewBox.aspect;const fingers=new Map();
 const assets='./assets/runtime/';
 function loading(p,t){bar.style.width=Math.min(100,Math.round(p*100))+'%';msg.textContent=t;}
-const loader=new GLTFLoader();let progress={};const totalWeights={'gt3-high.glb':5.2,'gt3-far.glb':1.7,'gt3-medium.glb':.80,'gt3-distant.glb':.34,'hero-botanical-distant.glb':.17,'hero-course-ao.glb':5.3,'hero-props-grounded.glb':5.3,'crag-variants.glb':.34,'hero-water.glb':.8,'hero-botanical.glb':2.1,'hero-botanical-far.glb':.65,'hero-ocean-depth.glb':1.1,'meadow_2_2k.hdr':6};
-const total=Object.values(totalWeights).reduce((a,b)=>a+b,0);
-function prog(name,p){progress[name]=p;let sum=0;for(const f in totalWeights)sum+=(progress[f]||0)*totalWeights[f];loading(.10+.76*sum/total,'Loading circuit and original GT3 assets');}
-async function glb(name){return loader.loadAsync(assets+name,e=>{if(e.total)prog(name,e.loaded/e.total)}).then(g=>{prog(name,1);return g.scene;});}
+const loader=new GLTFLoader();
+const totalWeights={'gt3-high.glb':5.2,'gt3-far.glb':1.7,'gt3-medium.glb':.80,'gt3-distant.glb':.34,'hero-botanical-distant.glb':.17,'hero-course-ao.glb':5.3,'hero-props-grounded.glb':5.3,'crag-variants.glb':.34,'hero-water.glb':.8,'hero-botanical.glb':2.1,'hero-botanical-far.glb':.65,'hero-ocean-depth.glb':1.1,'meadow_2_2k.hdr':6,route:.16,meta:.06,land:.52,scan:9.4,roadProbe:1.2,foliage:.10,ocean:2.25,waterfall:.52,fallNormal:.20,finish:.2};
+const progress=createLoadProgress(p=>loading(.04+.81*p,'Loading models, lighting and surface detail'));
+for(const [name,weight] of Object.entries(totalWeights))progress.add(name,weight);
+function prog(name,p){progress.set(name,p);}
+async function glb(name){return loader.loadAsync(assets+name,e=>{if(e.total)prog(name,Math.min(.95,e.loaded/e.total))}).then(g=>{prog(name,1);return g.scene;});}
+const jsonAsset=async path=>{const r=await fetch(assetURL(path));if(!r.ok)throw Error('Asset '+r.status+': '+path);return r.json();};
+const paintLoading=()=>new Promise(resolve=>{const timer=setTimeout(resolve,50);requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(timer);resolve();}));});
 const frustum=new T.Frustum(),viewProjection=new T.Matrix4(),testSphere=new T.Sphere(),stats={triangles:0,calls:0,ms:0,fps:0,visibleCars:0,visibleTrees:0};
 const shadowCenter=new T.Vector3(999,999,999);let shadowRadius=0;const sunVector=new T.Vector3(-80,46,39);
 function fitShadow(center,d){if(!renderer.shadowMap.enabled)return;const radius=clamp(d*.75,30,82);if(shadowCenter.distanceTo(center)<5&&Math.abs(shadowRadius-radius)<5)return;shadowCenter.copy(center).multiplyScalar(4).round().multiplyScalar(.25);shadowRadius=radius;const sun=scene.getObjectByName('Sun');sun.target.position.copy(shadowCenter);sun.position.copy(shadowCenter).add(sunVector);Object.assign(sun.shadow.camera,{left:-radius,right:radius,top:radius,bottom:-radius});sun.shadow.camera.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true;}
@@ -268,14 +275,13 @@ function normalTexture(phase=0){
  for(let y=0;y<256;y++)for(let x=0;x<256;x++){let a=(y*256+x)*4;const n=waterNormalSample(x/256,y/256,phase);im.data[a]=Math.round(127.5*(n[0]+1));im.data[a+1]=Math.round(127.5*(n[1]+1));im.data[a+2]=Math.round(127.5*(n[2]+1));im.data[a+3]=255;}g.putImageData(im,0,0);let t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(8,8);return t;
 }
 function softTexture(){let c=document.createElement('canvas');c.width=c.height=64;let g=c.getContext('2d');let grad=g.createRadialGradient(32,32,1,32,32,31);grad.addColorStop(0,'rgba(255,255,255,1)');grad.addColorStop(.45,'rgba(255,255,255,.66)');grad.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=grad;g.fillRect(0,0,64,64);return new T.CanvasTexture(c);}
-async function configureWater(root,ocean){
- await preloadOceanData();
+function configureWater(root,ocean,flowing,fallNormal){
  waterNormal=normalTexture();nature.flow(waterNormal,.024,'x');const fineWater=normalTexture(4.7);fineWater.repeat.set(13,17);nature.flow(fineWater,-.018,'y');
  // Real changing reflective normals, depth-tinted original ocean vertex colors.
  ocean.traverse(o=>{if(!o.isMesh)return;if(!o.geometry.attributes.color){const n=o.geometry.attributes.position.count;o.geometry.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*3).fill(1),3));}
   const m=createOceanMaterial(natureTime);o.material=m;o.renderOrder=1;o.castShadow=false;o.receiveShadow=false;waterObjects.push(m);
  });
- const [flowing,fallNormal]=await Promise.all([waterfallTexture(),waterfallNormalTexture()]);nature.flow(flowing,.53);if(fallNormal)nature.flow(fallNormal,.53);
+ nature.flow(flowing,.53);if(fallNormal)nature.flow(fallNormal,.53);
  root.traverse(o=>{if(!o.isMesh)return;o.castShadow=false;o.receiveShadow=true;
   if(o.name.includes('waterfall')){const m=new T.MeshPhysicalMaterial({color:0xffffff,map:flowing,ior:1.333,roughness:.24,clearcoat:.56,clearcoatRoughness:.075,normalMap:fallNormal||fineWater,normalScale:new T.Vector2(.38,.44),transparent:true,opacity:.96,depthWrite:false,side:T.DoubleSide,envMapIntensity:.88});m.onBeforeCompile=s=>{s.uniforms.natureTime=natureTime;s.vertexShader='varying vec2 fallUV; uniform float natureTime;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  fallUV=uv;float flowEdge=.63*sin(fallUV.x*29.0+fallUV.y*8.0-natureTime*5.3)+.37*sin(fallUV.x*57.0+fallUV.y*19.0-natureTime*7.7);transformed.z+=.065*flowEdge*sin(fallUV.x*3.14159);
@@ -310,20 +316,30 @@ function waterfallFX(paths){
   ripple.forEach((r,i)=>{let f=(t*.8+i/6)%1;r.scale.setScalar(.30+f*3.1);r.material.opacity=(1-f)*.23;});
  }};
 }
-async function build3D(){
- await preloadCarFinish();
+async function build3D(routeReady){
  renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(renderLimits().start);renderer.setSize(viewBox.width,viewBox.height,false);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;renderer.shadowMap.enabled=!mobile;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
  scene=new T.Scene();scene.background=new T.Color(0x7dcfdc);camera=new T.PerspectiveCamera(CAMERA_FOV,viewAspect,.15,420);
  const sun=new T.DirectionalLight(0xffd6a0,3.25);sun.name='Sun';sun.position.set(-80,46,39);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-82,right:82,top:82,bottom:-82,near:1,far:220});sun.shadow.normalBias=.016;sun.shadow.bias=-.00009;sun.shadow.radius=2.6;const ambient=new T.HemisphereLight(0xb7d7ff,0x3f4a30,.79);ambient.name='Ambient sky';scene.add(sun,sun.target,ambient);
- const hdrPromise=new RGBELoader().loadAsync(assets+'meadow_2_2k.hdr',e=>{if(e.total)prog('meadow_2_2k.hdr',e.loaded/e.total)}).then(t=>{prog('meadow_2_2k.hdr',1);t.mapping=T.EquirectangularReflectionMapping;return t;});
- const [course,props,water,ocean,treesHigh,treesFar,treesDistant,high,far,medium,distant,crags,hdr,meta]=await Promise.all([glb('hero-course-ao.glb'),glb('hero-props-grounded.glb'),glb('hero-water.glb'),glb('hero-ocean-depth.glb'),glb('hero-botanical.glb'),glb('hero-botanical-far.glb'),glb('hero-botanical-distant.glb'),glb('gt3-high.glb'),glb('gt3-far.glb'),glb('gt3-medium.glb'),glb('gt3-distant.glb'),glb('crag-variants.glb'),hdrPromise,fetch(assets+'hero-scene.json').then(r=>r.json())]);
+ // All independent assets start together, while the smaller route loads.
+ const jobs={
+  'hero-course-ao.glb':()=>glb('hero-course-ao.glb'),'hero-props-grounded.glb':()=>glb('hero-props-grounded.glb'),
+  'hero-water.glb':()=>glb('hero-water.glb'),'hero-ocean-depth.glb':()=>glb('hero-ocean-depth.glb'),
+  'hero-botanical.glb':()=>glb('hero-botanical.glb'),'hero-botanical-far.glb':()=>glb('hero-botanical-far.glb'),'hero-botanical-distant.glb':()=>glb('hero-botanical-distant.glb'),
+  'gt3-high.glb':()=>glb('gt3-high.glb'),'gt3-far.glb':()=>glb('gt3-far.glb'),'gt3-medium.glb':()=>glb('gt3-medium.glb'),'gt3-distant.glb':()=>glb('gt3-distant.glb'),
+  'crag-variants.glb':()=>glb('crag-variants.glb'),
+  'meadow_2_2k.hdr':()=>new RGBELoader().loadAsync(assets+'meadow_2_2k.hdr',e=>{if(e.total)prog('meadow_2_2k.hdr',e.loaded/e.total)}).then(t=>{t.mapping=T.EquirectangularReflectionMapping;return t;}),
+  meta:()=>jsonAsset(assets+'hero-scene.json'),land:()=>loadLandMaterials(renderer),scan:()=>roadScan(),roadProbe:()=>loadRoadProbe(),foliage:()=>loadFoliage(renderer),ocean:()=>preloadOceanData(),waterfall:()=>waterfallTexture(),fallNormal:()=>waterfallNormalTexture(),finish:()=>preloadCarFinish()
+ };
+ const [loaded]=await Promise.all([startAssetJobs(jobs,progress),routeReady]);
+ const {'hero-course-ao.glb':course,'hero-props-grounded.glb':props,'hero-water.glb':water,'hero-ocean-depth.glb':ocean,'hero-botanical.glb':treesHigh,'hero-botanical-far.glb':treesFar,'hero-botanical-distant.glb':treesDistant,'gt3-high.glb':high,'gt3-far.glb':far,'gt3-medium.glb':medium,'gt3-distant.glb':distant,'crag-variants.glb':crags,'meadow_2_2k.hdr':hdr,meta,land:landTextures,scan,roadProbe,foliage,waterfall,fallNormal}=loaded;
+ loading(.87,'Assembling the circuit and car grid');await paintLoading();
  environment=hdr;scene.environment=hdr;scene.environmentIntensity=.47;scene.background=hdr;scene.backgroundIntensity=.89;scene.backgroundBlurriness=.012;
- cutStuntGap(course);configureSceneMaterials(course);hideAuthoredKerbs(course);configureSceneMaterials(props);const landTextures=await loadLandMaterials(renderer);replaceRockGeometry(props,crags);for(const root of [course,props])root.traverse(o=>{if(o.isMesh)for(const m of materialArray(o.material)){if(m.name.includes('Hero terrain vertex color'))naturalMaterial(m,landTextures,true);if(m.name.includes('Weathered layered stone'))naturalMaterial(m,landTextures,false);}});batchRepeated(course);batchRepeated(props);scene.add(course,props,ocean,water);
- const [scan,roadProbe]=await Promise.all([roadScan(),loadRoadProbe()]);course.traverse(o=>{if(o.isMesh)for(const m of materialArray(o.material))if(m.name.includes('Scanned asphalt')){Object.assign(m,scan);m.userData.roadMap=scan.map;m.color.setScalar(1.38);m.roughness=.77;tuneRoadSurface(o,track,roadProbe);m.needsUpdate=true;}});
- createRamp(scan,roadProbe);kerbVisual=createRoundedKerbs(scene,track);createTreeBatches(treesHigh,treesFar,treesDistant,meta,await loadFoliage(renderer));await configureWater(water,ocean);fallPaths=meta.waterfall_paths;audio.setWaterfall(fallPaths);particles=waterfallFX(fallPaths);
+ cutStuntGap(course);configureSceneMaterials(course);hideAuthoredKerbs(course);configureSceneMaterials(props);replaceRockGeometry(props,crags);for(const root of [course,props])root.traverse(o=>{if(o.isMesh)for(const m of materialArray(o.material)){if(m.name.includes('Hero terrain vertex color'))naturalMaterial(m,landTextures,true);if(m.name.includes('Weathered layered stone'))naturalMaterial(m,landTextures,false);}});batchRepeated(course);batchRepeated(props);scene.add(course,props,ocean,water);
+ course.traverse(o=>{if(o.isMesh)for(const m of materialArray(o.material))if(m.name.includes('Scanned asphalt')){Object.assign(m,scan);m.userData.roadMap=scan.map;m.color.setScalar(1.38);m.roughness=.77;tuneRoadSurface(o,track,roadProbe);m.needsUpdate=true;}});
+ createRamp(scan,roadProbe);kerbVisual=createRoundedKerbs(scene,track);createTreeBatches(treesHigh,treesFar,treesDistant,meta,foliage);configureWater(water,ocean,waterfall,fallNormal);fallPaths=meta.waterfall_paths;audio.setWaterfall(fallPaths);particles=waterfallFX(fallPaths);
  carBatches={high:makeCarMesh(high,'high'),far:makeCarMesh(far,'far'),medium:makeCarMesh(medium,'medium'),distant:makeCarMesh(distant,'distant')};setVehicleWeather(weather);
  const shadowMat=new T.MeshBasicMaterial({map:softTexture(),color:0x081316,transparent:true,opacity:.62,depthWrite:false,side:T.DoubleSide});shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1),shadowMat,10);shadows.frustumCulled=false;scene.add(shadows);const tireMat=new T.MeshBasicMaterial({map:softTexture(),color:0x03080b,transparent:true,opacity:.83,depthWrite:false,side:T.DoubleSide});tireShadows=new T.InstancedMesh(new T.PlaneGeometry(1,1),tireMat,40);tireShadows.name='GT3 tyre contact anchors';tireShadows.count=0;tireShadows.frustumCulled=false;scene.add(tireShadows);
- const dressing=createTrackDressing(scene,track);startLamps=dressing.lamps;startLamps.material=new T.MeshBasicMaterial({color:0xffffff});sceneLife=createSceneryLife(scene,track,natureTime,{mobile});nightLights=createNightLights(scene,track);actionFx=createActionFX(scene,{mobile});postFx=createPostFX(renderer,{mobile});headlights=createHeadlights(scene,10);raceFx=createRaceEffects(scene,track,softTexture(),{mobile});weatherFx=createWeatherParticles(scene,mobile);camera.position.set(29,112,145);camera.lookAt(0,8,0);updateFrustum();scene.traverse(o=>{if(o.isMesh)for(const m of materialArray(o.material))for(const k of ['map','normalMap','roughnessMap','aoMap','metalnessMap','emissiveMap','clearcoatNormalMap'])mipmapped(m[k]);});syncTrees();syncCars(0);bridgeVisibility=createBridgeVisibility(scene,track);addAtmosphere(scene);renderer.shadowMap.needsUpdate=true;configureWeather(weather);loading(.96,'Preparing your start grid');renderer.render(scene,camera);
+ const dressing=createTrackDressing(scene,track);startLamps=dressing.lamps;startLamps.material=new T.MeshBasicMaterial({color:0xffffff});sceneLife=createSceneryLife(scene,track,natureTime,{mobile});nightLights=createNightLights(scene,track);actionFx=createActionFX(scene,{mobile});postFx=createPostFX(renderer,{mobile});headlights=createHeadlights(scene,10);raceFx=createRaceEffects(scene,track,softTexture(),{mobile});weatherFx=createWeatherParticles(scene,mobile);camera.position.set(29,112,145);camera.lookAt(0,8,0);updateFrustum();const visitedTextures=new Set();scene.traverse(o=>{if(o.isMesh)for(const m of materialArray(o.material))for(const k of ['map','normalMap','roughnessMap','aoMap','metalnessMap','emissiveMap','clearcoatNormalMap']){const tex=m[k];if(tex&&!visitedTextures.has(tex)){visitedTextures.add(tex);mipmapped(tex);}}});syncTrees();syncCars(0);bridgeVisibility=createBridgeVisibility(scene,track);addAtmosphere(scene);renderer.shadowMap.needsUpdate=true;configureWeather(weather);loading(.96,'Preparing the first rendered frame');await paintLoading();renderer.render(scene,camera);
 }
 let ctx2;
 async function bakeCornerProbe(){
@@ -477,8 +493,8 @@ function setupControls(){
 }
 async function init(){
  void enforceFullscreenPolicy(document,window.screen,mobile);
- try{loading(.04,'Reading verified grade-separated route');track=prepareHeroRoute(await fetch('./assets/hero/hero-route.json').then(r=>r.json()));track.stuntGap=true;if(qa)racerCount=clamp(Math.round(Number(new URLSearchParams(location.search).get('racers'))||5),1,10);race=createRace(track,{count:racerCount,difficulty:opponentDifficulty});setupControls();
- try{await build3D();if(qa&&new URLSearchParams(location.search).get('weather'))configureWeather(new URLSearchParams(location.search).get('weather'));const qaDrive=qa?Math.min(18000,Number(new URLSearchParams(location.search).get('drive'))||0):0;for(let i=0;i<qaDrive;i++)stepRace(race,{},DT,{autopilot:true});}catch(err){console.error('3D renderer unavailable:',err);setupFallback();}
+ try{loading(.04,'Reading verified grade-separated route');const routeReady=jsonAsset('./assets/hero/hero-route.json').then(data=>{track=prepareHeroRoute(data);track.stuntGap=true;if(qa)racerCount=clamp(Math.round(Number(new URLSearchParams(location.search).get('racers'))||5),1,10);race=createRace(track,{count:racerCount,difficulty:opponentDifficulty});setupControls();prog('route',1);});
+ try{await build3D(routeReady);if(qa&&new URLSearchParams(location.search).get('weather'))configureWeather(new URLSearchParams(location.search).get('weather'));const qaDrive=qa?Math.min(18000,Number(new URLSearchParams(location.search).get('drive'))||0):0;for(let i=0;i<qaDrive;i++)stepRace(race,{},DT,{autopilot:true});}catch(err){console.error('3D renderer unavailable:',err);await routeReady;setupFallback();}
  loading(1,'Ready');loadPanel.hidden=true;$('menu').hidden=Boolean(qa);if(qa){$('graphics').value='benchmark';profile='benchmark';$('renderMode').textContent=qaDisplay?'Display-density QA photo mode':'Fixed 75% QA photo mode';if(qa==='bridge'||qa==='follow'){
   const params=new URLSearchParams(location.search),num=(key,fallback)=>params.has(key)&&Number.isFinite(Number(params.get(key)))?Number(params.get(key)):fallback;
   const sample=clamp(num('sample',qa==='bridge'?521:993),0,track.n-1),lateral=clamp(num('lateral',0),-track.width*.5+.95,track.width*.5-.95);

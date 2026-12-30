@@ -2,6 +2,7 @@
 // Two non-harmonic, time-periodic TMA cascades are sampled directly by WebGL2;
 // no live FFT or additional draw pass. See tools/bake_bloodshot_ocean.py.
 import * as T from 'three';
+import {assetURL} from './asset-revisions.js';
 export const OCEAN_LOOKS=Object.freeze({
  sun:{shallows:0x47b9b5,deep:0x073e60,glitter:0xfff0d0,strength:1.25,foam:0xe7f1ec,waves:1,roughness:.19},
  rain:{shallows:0x337c7d,deep:0x112e40,glitter:0xc7dcf2,strength:.34,foam:0xc7d8d9,waves:1.18,roughness:.25},
@@ -30,7 +31,7 @@ function bakedTextures(){
 export function preloadOceanData(){
  const data=bakedTextures();
  if(!data.promise){
-  const bytes=async(name,length)=>{const r=await fetch(new URL('./assets/runtime/'+name,import.meta.url));if(!r.ok)throw Error('Ocean asset '+r.status);const b=new Uint8Array(await r.arrayBuffer());if(b.length!==length)throw Error('Ocean asset byte count');return b;};
+  const bytes=async(name,length)=>{const r=await fetch(assetURL(new URL('./assets/runtime/'+name,import.meta.url)));if(!r.ok)throw Error('Ocean asset '+r.status);const b=new Uint8Array(await r.arrayBuffer());if(b.length!==length)throw Error('Ocean asset byte count');return b;};
   data.promise=Promise.all([bytes('ocean-fft-v1.bin',data.fft.image.data.length),bytes('ocean-coast-v1.bin',data.coast.image.data.length)]).then(([wave,coast])=>{
    data.fft.image.data.set(wave);data.coast.image.data.set(coast);data.fft.needsUpdate=true;data.coast.needsUpdate=true;data.ready.value=1;return true;
   }).catch(()=>false);
