@@ -5,3 +5,5 @@ test('tilt stays off by default and settings round trip',()=>{const m=new Map(),
 test('linear band focus rotates with angle, and its center stays sharp',()=>{const s={radius:20,feather:10};assert.equal(focusMask(.5,.5,1,s),0);assert.equal(focusMask(.9,.5,1,s),0);assert.equal(focusMask(.5,.9,1,s),1);assert.equal(focusMask(.9,.5,1,{...s,angle:90}),1);assert.equal(focusMask(.5,.9,1,{...s,angle:90}),0);});
 test('radial focus uses aspect-correct geometry',()=>{const s={type:'radial',radius:20,feather:20};assert.ok(Math.abs(focusMask(.6,.5,2,s)-focusMask(.5,.7,2,s))<1e-9);assert.equal(focusMask(.5,.5,2,s),0);});
 test('focus offset moves the sharp region, with a continuous feather',()=>{const s={radius:10,feather:40,offset:25};assert.equal(focusMask(.5,.75,1,s),0);assert.ok(focusMask(.5,.95,1,s)>0&&focusMask(.5,.95,1,s)<1);});
+
+test('lookahead focus shifts with the off-center driver and preserves manual offset',()=>{const s={type:'radial',radius:20,feather:15,offset:0};assert.equal(focusMask(.3,.28,1.6,s,{x:-.2,y:-.22}),0);assert.ok(focusMask(.5,.5,1.6,s,{x:-.2,y:-.22})>.9);});

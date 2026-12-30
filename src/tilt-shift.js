@@ -10,9 +10,9 @@ export function normalizeTilt(value={}){
 }
 export function loadTilt(storage){try{return normalizeTilt(JSON.parse(storage.getItem(TILT_KEY)||'{}')||{});}catch{return {...TILT_DEFAULTS};}}
 export function saveTilt(storage,s){try{storage.setItem(TILT_KEY,JSON.stringify(normalizeTilt(s)));}catch{}}
-export function focusMask(x,y,aspect,s){
+export function focusMask(x,y,aspect,s,focusCenter={x:0,y:0}){
  s=normalizeTilt(s);
- const a=s.angle*Math.PI/180,px=(x-.5)*aspect,py=y-.5-s.offset/100;
+ const a=s.angle*Math.PI/180,px=(x-.5-focusCenter.x)*aspect,py=y-.5-focusCenter.y-s.offset/100;
  const d=s.type==='radial'?Math.hypot(px,py):Math.abs(-Math.sin(a)*px+Math.cos(a)*py);
  const z=Math.max(0,Math.min(1,(d-s.radius/200)/(s.feather/100)));
  return z*z*(3-2*z);
@@ -20,10 +20,10 @@ export function focusMask(x,y,aspect,s){
 // Nine Gaussian taps per axis. Blur radius measured relative to image height
 // so device pixel ratio, orientation and graphics presets do not change the look.
 export const tiltShader={
- uniforms:{tDiffuse:{value:null},resolution:{value:null},direction:{value:null},strength:{value:12},radius:{value:.135},feather:{value:.25},angle:{value:0},offset:{value:0},radial:{value:0}},
+ uniforms:{tDiffuse:{value:null},resolution:{value:null},direction:{value:null},focusCenter:{value:null},strength:{value:12},radius:{value:.135},feather:{value:.25},angle:{value:0},offset:{value:0},radial:{value:0}},
  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
- fragmentShader:`uniform sampler2D tDiffuse;uniform vec2 resolution,direction;uniform float strength,radius,feather,angle,offset,radial;varying vec2 vUv;
- void main(){vec2 p=(vUv-.5)*vec2(resolution.x/resolution.y,1.);p.y-=offset;
+ fragmentShader:`uniform sampler2D tDiffuse;uniform vec2 resolution,direction,focusCenter;uniform float strength,radius,feather,angle,offset,radial;varying vec2 vUv;
+ void main(){vec2 p=(vUv-.5-focusCenter)*vec2(resolution.x/resolution.y,1.);p.y-=offset;
  float d=radial>.5?length(p):abs(dot(p,vec2(-sin(angle),cos(angle))));
  float m=smoothstep(radius,radius+feather,d);vec2 delta=direction/resolution*strength*(resolution.y/720.)*m/4.;
  vec4 c=texture2D(tDiffuse,vUv)*.204164;

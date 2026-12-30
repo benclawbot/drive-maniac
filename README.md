@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V35**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V36**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,12 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V36 — see the next corner
+
+- The default follow camera looks down the actual road ahead, smoothly increasing lead with vehicle speed. Real route geometry, sustained reverse motion, jumps, and player framing constrain the shift. The player is kept inside a safe projected margin even when using a close portrait orbit; the lens previews the longer stretch of road as needed.
+- User-selected orbit angle, elevation and relative zoom persist locally for the next race. The same circuit restores its exact orbit; another circuit restores the chosen orientation relative to its starting car. Reset view restores the original framing. Replay/overview cameras and QA views remain independent.
+- Both optical and linear/radial tilt shift keep the driver as the focus reference, while retaining the adjustable effect. The 2D fallback shares the forward framing. No race physics or world geometry changes.
 
 ## V35 — responsive steering, fullscreen, startup readiness
 
