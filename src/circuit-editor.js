@@ -14,7 +14,7 @@ function sanitize(record){
  if(record.points.some(p=>!Array.isArray(p)||p.length<2||!p.slice(0,2).every(Number.isFinite)||Math.abs(p[0])>WORLD||Math.abs(p[1])>WORLD))return null;
  const base=themeFor(record.theme);
  const name=String(record.name||'Custom circuit').trim().slice(0,48)||'Custom circuit';
- return {id:record.id,name,theme:base.id,biome:base.biome==='cascade'?'island':base.biome,weather:Object.hasOwn(WEATHER,record.weather)?record.weather:base.weather,width:clamp(finite(record.width,10),8.5,12),gravel:!!record.gravel,stuntCount:clamp(Math.round(finite(record.stuntCount??2,2)),0,2),seed:Math.max(1,Math.floor(finite(record.seed,base.seed||325)))%1000000,points:record.points.map(([x,z,y])=>[x,z,clamp(finite(y,.8),0,32)]),description:'Custom · '+base.name+' environment'};
+ return {id:record.id,name,theme:base.id,biome:base.biome==='cascade'?'island':base.biome,weather:Object.hasOwn(WEATHER,record.weather)?record.weather:base.weather,width:clamp(finite(record.width,10),8.5,12),surface:record.gravel||record.surface==='gravel'?'gravel':record.surface==='mixed'?'mixed':'asphalt',gravel:!!record.gravel||record.surface==='gravel',stuntCount:clamp(Math.round(finite(record.stuntCount??2,2)),0,2),seed:Math.max(1,Math.floor(finite(record.seed,base.seed||325)))%1000000,points:record.points.map(([x,z,y])=>[x,z,clamp(finite(y,.8),0,32)]),description:'Custom · '+base.name+' environment'};
 }
 function storeRecords(storage){
  try{const records=JSON.parse(storage?.getItem(KEY)||'[]');return Array.isArray(records)?records:[];}catch{return [];}
@@ -88,10 +88,10 @@ export function deleteCustomCircuit(id,storage=globalThis.localStorage){
 }
 const newId=()=> 'custom-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
 export function starterCircuit(theme='island',layout='theme'){
- const t=themeFor(theme),base=t.points?t:themeFor('island');
+ const t=themeFor(theme),base=t.editorPoints||t.points?t:themeFor('island');
  const oval=[[-88,-25,.8],[-63,-60,.8],[15,-65,.8],[74,-49,.8],[89,1,.8],[61,54,.8],[-8,63,.8],[-69,46,.8]];
  const figure=[[-92,-34,.8],[-45,-59,.8],[12,-59,.8],[65,-44,.8],[91,-7,.8],[68,38,.8],[30,53,.8],[-2,25,.8],[-40,48,.8],[-83,19,.8]];
- return {id:newId(),name:'My '+t.name,theme:t.id,biome:t.biome==='cascade'?'island':t.biome,weather:t.weather,width:t.width||10,gravel:!!t.gravel,stuntCount:2,seed:t.seed||325,points:copy(layout==='oval'?oval:layout==='technical'?figure:base.points)};
+ return {id:newId(),name:'My '+t.name,theme:t.id,biome:t.biome==='cascade'?'island':t.biome,weather:t.weather,width:t.width||10,surface:t.gravel?'gravel':t.surface==='mixed'?'mixed':'asphalt',gravel:!!t.gravel,stuntCount:2,seed:t.seed||325,points:copy(layout==='oval'?oval:layout==='technical'?figure:(base.editorPoints||base.points))};
 }
 
 const EDITOR_CSS=`
@@ -130,7 +130,7 @@ export function mountCircuitEditor({container,onPlay,onClose=()=>{},storage=glob
  <div class="dme-form" style="margin-top:12px">
  <label class="dme-wide">Circuit name<input data-e="name" type="text" maxlength="48" autocomplete="off"></label>
  <label class="dme-wide">Environment tiles<select data-e="theme"></select><small data-e="themeInfo" class="dme-hint"></small></label>
- <label>Road surface<select data-e="surface"><option value="asphalt">Asphalt</option><option value="gravel">Gravel</option></select></label>
+ <label>Road surface<select data-e="surface"><option value="asphalt">Asphalt</option><option value="mixed">Mixed asphalt / dirt</option><option value="gravel">Gravel</option></select></label>
  <label>Weather / time<select data-e="weather"></select></label>
  <label class="dme-wide">Auto stunt ramps<select data-e="ramps"><option value="0">None · no jump ramps</option><option value="1">Up to 1 ramp</option><option value="2">Up to 2 ramps</option></select><small class="dme-hint" data-e="rampInfo">Ramp locations are selected automatically on safe sections of the road.</small></label>
  <label class="dme-wide">Road width <output data-e="widthValue">10 m</output><input data-e="width" type="range" min="8.5" max="12" step=".5"></label>
@@ -157,7 +157,7 @@ export function mountCircuitEditor({container,onPlay,onClose=()=>{},storage=glob
  function checkpoint(){history.push(stateCopy());if(history.length>40)history.shift();}
  function setMode(value){mode=value;$('move').setAttribute('aria-pressed',String(value==='move'));$('add').setAttribute('aria-pressed',String(value==='add'||value==='draw'));$('draw').setAttribute('aria-pressed',String(value==='draw'));}
  function syncFields(){
-  $('name').value=draft.name;$('theme').value=draft.theme;$('surface').value=draft.gravel?'gravel':'asphalt';$('weather').value=draft.weather;$('ramps').value=String(draft.stuntCount??2);$('width').value=draft.width;
+  $('name').value=draft.name;$('theme').value=draft.theme;$('surface').value=draft.gravel?'gravel':draft.surface==='mixed'?'mixed':'asphalt';$('weather').value=draft.weather;$('ramps').value=String(draft.stuntCount??2);$('width').value=draft.width;
   $('widthValue').value=draft.width.toFixed(1).replace('.0','')+' m';$('height').disabled=selected<0;$('remove').disabled=selected<0;
   const y=selected>=0?(draft.points[selected]?.[2]??.8):0;$('height').value=y;$('heightValue').value=y.toFixed(1)+' m'+(selected>=0?' · point '+(selected+1):' · select a point');
   $('themeInfo').textContent=themeFor(draft.theme).description;
@@ -217,7 +217,7 @@ export function mountCircuitEditor({container,onPlay,onClose=()=>{},storage=glob
  $('theme').onchange=e=>{checkpoint();const t=themeFor(e.target.value);draft.theme=t.id;draft.biome=t.biome;draft.seed=t.seed||325;validate();};
  $('weather').onchange=e=>{checkpoint();draft.weather=e.target.value;validate();};
  $('ramps').onchange=e=>{checkpoint();draft.stuntCount=Number(e.target.value);validate();};
- $('surface').onchange=e=>{checkpoint();draft.gravel=e.target.value==='gravel';validate();};
+ $('surface').onchange=e=>{checkpoint();draft.surface=e.target.value;draft.gravel=e.target.value==='gravel';validate();};
  $('width').onchange=e=>{checkpoint();draft.width=Number(e.target.value);validate();};
  $('width').oninput=e=>{$('widthValue').value=Number(e.target.value).toFixed(1)+' m';};
  $('height').onchange=e=>{if(selected<0)return;checkpoint();draft.points[selected][2]=Number(e.target.value);validate();};

@@ -8,6 +8,7 @@ import {createMusicPlayer,midiHz} from './music.js';
 import {normalizeMusicVolume,musicGain} from './music-volume.js';
 import {feedbackSurface,contactMix,contactTexture,soundAt,assignRivalVoices,impactCharacter} from './race-feedback.js';
 import {hazardCue} from './circuit-hazards.js';
+import {raceSurfaceKind,mixedContactAudio} from './circuit-surfaces.js';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export function proximityGain(distance,range){const k=clamp(1-distance/range,0,1);return k*k;}
 
@@ -132,7 +133,7 @@ export function makeAudio({context=null}={}){
  function event(e,player,lapGoal=5,{cars=null,right=null,weather:value=weather,gravel=false,surface=null,track=null}={}){
   if(!ctx||!active||!enabled)return;
   const listener=cars?.[player],contactCar=cars?.[e.id??e.a]??listener,cue=hazardCue(track,contactCar,0);
-  const actualSurface=surface||(cue?.active?cue.kind:null),kind=actualSurface?feedbackSurface(value,gravel,actualSurface):(cars?feedbackSurface(value,gravel):surfaceKind);
+  const actualSurface=surface||(cue?.active?cue.kind:null),kind=track&&contactCar?raceSurfaceKind(track,contactCar,value,actualSurface):actualSurface?feedbackSurface(value,gravel,actualSurface):(cars?feedbackSurface(value,gravel):surfaceKind);
   if(e.kind==='impact'){
    const own=e.a===player||e.b===player;
    if(own){const other=cars?.[e.a===player?e.b:e.a];const spatial=soundAt(listener,other,right);hit(e.speed,{pan:spatial.pan*.55,surface:kind});}
@@ -184,7 +185,7 @@ export function makeAudio({context=null}={}){
   else{wildlife=9+Math.random()*14;burst({type:'lowpass',freq:240,to:55,length:2.8,peak:.55,attack:.12,pan,dest:ambBus});}
  }
  function update(c,inp={},value='sun',{dt=1/60,cars=null,playerIndex=0,right=null,countdown:count=0,halfWidth=Infinity,gravel=false,surface=null,biome='cascade',track=null}={}){
-  const cue=hazardCue(track,c,0);weather=value;surfaceKind=feedbackSurface(value,gravel,surface||(cue?.active?cue.kind:null));biomeKind=track?.biome??biome;if(!master||!active)return;
+  const cue=hazardCue(track,c,0),surfaceOverride=surface||(cue?.active?cue.kind:null);weather=value;surfaceKind=track?raceSurfaceKind(track,c,value,surfaceOverride):feedbackSurface(value,gravel,surfaceOverride);biomeKind=track?.biome??biome;if(!master||!active)return;
   const speed=Math.hypot(c.vx,c.vz),throttle=count>0?(inp.throttle||0):Math.max(inp.throttle||0,0),grounded=!c.air,fast=clamp(speed/MAX_DRIVE_SPEED,0,1);
   const shift=stepDrivetrain(drivetrain,{speed,throttle,neutral:count>0,air:c.air},dt);
   const load=drivetrain.cut>0?0:throttle;
@@ -203,7 +204,8 @@ export function makeAudio({context=null}={}){
   lastThrottle=throttle;
   if(ctx.currentTime<popUntil&&ctx.currentTime>=popNext){popNext=ctx.currentTime+.04+Math.random()*.12;burst({freq:500+Math.random()*900,q:1.4,length:.05,peak:.22+Math.random()*.14});}
   const touchesKerb=Boolean(c.curbContact&&Math.abs(c.lateral||0)>halfWidth-1.15);
-  const contact=contactMix({speed,slip:c.slip||0,brake:inp.brake||0,handbrake:inp.handbrake||0,grounded,surface:surfaceKind,curbContact:touchesKerb,speedLimit:MAX_DRIVE_SPEED});
+  const contactArgs={speed,slip:c.slip||0,brake:inp.brake||0,handbrake:inp.handbrake||0,grounded,surface:surfaceKind,curbContact:touchesKerb,speedLimit:MAX_DRIVE_SPEED};
+  const contact=track?mixedContactAudio(track,c,value,surfaceOverride,contactArgs):contactMix(contactArgs);
   set(layers.squealA.g.gain,contact.squeal*.85,.035);set(layers.squealB.g.gain,contact.squeal*.62,.041);set(layers.howl.g.gain,contact.squeal*contact.squeal*.14,.055);
   set(layers.squealA.f.frequency,contact.squealPitch,.07);set(layers.squealB.f.frequency,contact.squealPitch*1.51,.09);set(layers.howl.o.frequency,contact.squealPitch*.91);
   set(layers.road.g.gain,contact.rolling,.09);set(layers.road.f.frequency,contact.pitchFilter,.1);
@@ -225,8 +227,9 @@ export function makeAudio({context=null}={}){
    const f=firingFrequency(voice.box.rpm)*spatial.doppler*(.985+(o.id%5)*.009);
    const real=voice.sample?.update(voice.box.rpm,voice.box.cut>0?.15:1.05,voice.box.cut>0,spatial.doppler);
    for(const x of voice.oscs){set(x.o.frequency,f*x.ratio,.04);set(x.mix.gain,real?.20:1,.06);}
-   const rivalCue=hazardCue(track,o,0),rivalMaterial=track?feedbackSurface(value,gravel,rivalCue?.active?rivalCue.kind:null):surfaceKind;
-   const rivalContact=contactMix({speed:v,slip:o.slip||0,grounded:!o.air,surface:rivalMaterial,speedLimit:MAX_DRIVE_SPEED});
+   const rivalCue=hazardCue(track,o,0),rivalOverride=rivalCue?.active?rivalCue.kind:null,rivalMaterial=track?raceSurfaceKind(track,o,value,rivalOverride):surfaceKind;
+   const rivalArgs={speed:v,slip:o.slip||0,grounded:!o.air,surface:rivalMaterial,speedLimit:MAX_DRIVE_SPEED};
+   const rivalContact=track?mixedContactAudio(track,o,value,rivalOverride,rivalArgs):contactMix(rivalArgs);
    set(voice.tire.g.gain,rivalContact.rolling*.55+rivalContact.squeal*.35+rivalContact.grains*.32+rivalContact.crunch*.23+rivalContact.spray*.26,.075);
    set(voice.tire.f.frequency,rivalMaterial==='snow'?700:rivalMaterial==='gravel'?2100:1400,.1);
    set(voice.low.frequency,spatial.filter,.08);set(voice.g.gain,.083*spatial.gain,.09);set(voice.pan.pan,spatial.pan,.055);

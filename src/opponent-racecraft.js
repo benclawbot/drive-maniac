@@ -3,6 +3,7 @@
 // boost. Track station is wrapped explicitly at the finish line.
 import {clamp,wrap,MAX_DRIVE_SPEED} from './physics.js';
 import {getRivalProfile,rivalPaceFactor,rivalRaceTraits} from './rival-personality.js';
+import {contactDirtBlend,dirtAt} from './circuit-surfaces.js';
 const mod=(x,n)=>((x%n)+n)%n;
 const signed=(a,b,n)=>mod(a-b+n/2,n)-n/2;
 const speedOf=c=>Math.hypot(c.vx,c.vz);
@@ -49,17 +50,42 @@ function laneCost(lane,rivals,c,speed,preferred,traits){
  }
  return cost;
 }
+// Predict a continuous ramp's ballistic catch corridor before driving it.
+// This only picks an ordinary throttle/braking target; it never alters the
+// launch or landing physics, and the result is cached for the actual route.
+const crestPlans=new WeakMap();
+export function crestSafeSpeed(track,stunt,routePose){
+ let plans=crestPlans.get(track);if(!plans){plans=new Map();crestPlans.set(track,plans);}
+ if(plans.has(stunt))return plans.get(stunt);
+ const origin=routePose(track,stunt.lip,0),step=track.n/track.length,tx=Math.sin(origin.yaw),tz=Math.cos(origin.yaw);
+ let chosen=12;
+ for(let speed=MAX_DRIVE_SPEED;speed>=12;speed-=.5){
+  let maxSide=0,landed=false;
+  // Ballistic travel is along the lip tangent, not the road spline.
+  for(let t=.07;t<=2.0;t+=.07){
+   const travel=speed*t,road=routePose(track,stunt.lip+travel*step,0);
+   const dx=origin.x+tx*travel-road.x,dz=origin.z+tz*travel-road.z,side=(dx*road.nx+dz*road.nz);
+   // Keep an extra margin for lane choice and imperfect yaw at take-off.
+   maxSide=Math.max(maxSide,Math.abs(side)+travel*.045);
+   if(origin.y+stunt.launchGrade*speed*t-4.905*t*t<=road.y+side*road.bank){
+    landed=true;break;
+   }
+  }
+  if(landed&&maxSide<=Math.max(.7,track.width*.5-2.35)){chosen=speed;break;}
+ }
+ plans.set(stunt,chosen);return chosen;
+}
 export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geometry,dt=1/60){
  const {routePose,curvature,AI_DIFFICULTIES,RAMP,JUMP_LANDING}=geometry,tune=AI_DIFFICULTIES[difficulty]||AI_DIFFICULTIES.normal,baseTraits=raceTraits[difficulty]||raceTraits.normal;
- const profile=getRivalProfile(c.id),traits=rivalRaceTraits(profile,baseTraits,grip,r);
+ const profile=getRivalProfile(c.id),dirtBlend=c.air?(r.gravel?1:0):contactDirtBlend(r,c),traits=rivalRaceTraits(profile,baseTraits,grip,r,dirtBlend);
  const speed=speedOf(c),step=r.n/r.length,p=mod(c.progress,r.n),bend=curvature(r,p),rivals=rivalsAlong(r,c,others,step);
  // Clamp lane to the actual same-level road envelope; jumps narrow to centre.
  const lineLimit=Math.max(.5,r.width*.5-1.62),baseLane=clamp(c.lane||0,-lineLimit,lineLimit),gapApproach=r.stuntGap!==false&&(p>RAMP.start-38||p<JUMP_LANDING.end);
  // Continuous crests also reward a clean, settled trajectory. Leave distinct
  // launch lanes available; the original physical gap remains centre-seeking.
- const crestApproach=others.length>1&&r.stuntGap===false&&r.stunts?.some(st=>p>=st.start-11*step&&p<=st.end+3*step),neutralJump=gapApproach||crestApproach;
+ const crest=others.length>1&&r.stuntGap===false?r.stunts?.find(st=>p>=st.start-26*step&&p<=st.end+4*step):null,crestApproach=Boolean(crest),neutralJump=gapApproach||crestApproach;
  const state=c._racecraft??={lane:baseLane,cooldown:0,decision:'line'};state.cooldown=Math.max(0,state.cooldown-dt);
- const preferred=gapApproach?baseLane*.15:crestApproach?baseLane*.60:clamp(baseLane+profile.lineBias,-lineLimit,lineLimit);
+ const preferred=gapApproach?baseLane*.15:crestApproach?baseLane*.38:clamp(baseLane+profile.lineBias,-lineLimit,lineLimit);
  let lane=clamp(state.lane,-lineLimit,lineLimit),decision='line';
  if(neutralJump){
   // Don't cut across an occupied adjacent jump lane. When already airborne
@@ -95,17 +121,36 @@ export function opponentRacecraft(r,c,grip=1,others=[],difficulty='normal',geome
  // create a crash at intersections. Offset is bounded to the valid road.
  const mistake=racecraftMistake(c,r,traits,!neutralJump&&!c.air&&bend<.095&&rivals.every(v=>Math.abs(v.gap)>6));
  lane=clamp(lane+mistake.offset,-lineLimit,lineLimit);
- const look=clamp((3.7+speed*tune.look*(neutralJump?1:profile.look))*(1-.20*clamp(bend/.18,0,1)),4,13),q=routePose(r,p+look*step,lane),target=Math.atan2(q.x-c.x,q.z-c.z),err=wrap(target-c.yaw);
- const skill=c.aiSkill??1,top=Math.min(MAX_DRIVE_SPEED,tune.top),gripAccel=5.9*grip;
- const paceAt=k=>{
-  const style=neutralJump?1:rivalPaceFactor(profile,k,grip,r);
-  return clamp(Math.min(top,Math.sqrt(gripAccel/Math.max(.010,k))*skill*tune.pace)*style,6.1*tune.pace,top);
+ const look=clamp((3.7+speed*tune.look*(neutralJump?1:profile.look))*(1-.20*clamp(bend/.18,0,1)),4,crestApproach?8.5:13);
+ let q=routePose(r,p+look*step,lane);
+ // In the last few metres, aim along the physical launch tangent rather
+ // than turning early toward a curve beyond the descending catch surface.
+ if(crest&&p<=crest.lip&&p>crest.lip-6*step){const lip=routePose(r,crest.lip,lane),ahead=4;q={x:lip.x+Math.sin(lip.yaw)*ahead,z:lip.z+Math.cos(lip.yaw)*ahead};}
+ const target=Math.atan2(q.x-c.x,q.z-c.z),err=wrap(target-c.yaw);
+ const skill=c.aiSkill??1,top=Math.min(MAX_DRIVE_SPEED,tune.top);
+ // Current force grip already includes the measured dirt contact. Remove
+ // only the known soil fraction to predict the upcoming surface, keeping
+ // any live adverse hazard/weather penalty conservative.
+ const previewGrip=dirt=>grip*(1-.18*dirt)/(1-.18*dirtBlend);
+ const paceAt=(k,dirt=dirtBlend)=>{
+  const g=previewGrip(dirt),style=neutralJump?1:rivalPaceFactor(profile,k,g,r,dirt);
+  return clamp(Math.min(top,Math.sqrt(5.9*g/Math.max(.010,k))*skill*tune.pace)*style,6.1*tune.pace,top);
  };
  let desired=paceAt(bend);
+ if(crest&&p<=crest.lip){
+  const margin=Math.max(12,Math.min(crestSafeSpeed(r,crest,routePose),14.2+2.8*grip)),metres=Math.max(0,(crest.start-p)/step-1.0);
+  // Arrive at the *start* settled, not at the lip already sliding. The
+  // normal throttle applies on the ascent; airborne momentum is unchanged.
+  const lateralSafe=Math.max(10.5,Math.sqrt(6.6*grip/Math.max(.010,bend))*1.1);
+  desired=Math.min(desired,Math.sqrt(margin*margin+2*5.5*grip*metres),lateralSafe);
+ }
  // Brake before a bend rather than braking after the steering error appears.
  // Local curve speed + reachable braking distance; same vehicle grip limit.
  // Short horizon preserves the established fast GT3 race pace.
- if(!neutralJump){for(const metres of [11,20]){const upcoming=paceAt(curvature(r,p+metres*step)),reachable=Math.sqrt(upcoming*upcoming+2*8.0*grip*metres);desired=Math.min(desired,reachable);}}
+ if(!gapApproach){for(const metres of [11,20]){
+  const future=p+metres*step,dirt=dirtAt(r,future),upcoming=paceAt(curvature(r,future),dirt),reachable=Math.sqrt(upcoming*upcoming+2*8.0*Math.min(grip,previewGrip(dirt))*metres);
+  desired=Math.min(desired,reachable);
+ }}
  desired*=1-.12*Math.min(1,Math.abs(err));desired*=1-mistake.loss;
  for(const v of rivals){if(v.gap<=0||v.gap>24)continue;
   const intoLane=Math.abs(v.o.lateral-lane)<1.86,currentlyInLane=Math.abs(v.o.lateral-c.lateral)<1.82;

@@ -1,7 +1,7 @@
 // Driver instruments layered over the 3D view: tachometer with gear, live
 // minimap and short race banners. Pointer events stay with the joystick.
 import {createDrivetrain,stepDrivetrain,REDLINE_RPM,IDLE_RPM} from './engine-model.js';
-import {inJumpGap} from './race-engine.js';
+import {drawLayeredRoute} from './circuit-map.js';
 const hex=n=>'#'+n.toString(16).padStart(6,'0');
 export function mapTransform(samples,size,pad=9){
  let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;for(const p of samples){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);z0=Math.min(z0,p.z);z1=Math.max(z1,p.z);}
@@ -14,7 +14,7 @@ export function createRaceHud(document,track,colors){
  const size=300;
  if(ctx){
   map.width=map.height=size;project=mapTransform(track.samples,size,16);bg=document.createElement('canvas');bg.width=bg.height=size;const g=bg.getContext('2d');g.lineCap=g.lineJoin='round';
-  for(const [w,c] of [[17,'#06131ccc'],[10,'#e9f4f4']]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();track.samples.forEach((p,i)=>{if(inJumpGap(i,track))return;const [x,y]=project(p.x,p.z);i&&!inJumpGap(i-1,track)?g.lineTo(x,y):g.moveTo(x,y);});if(track.stuntGap===false)g.closePath();g.stroke();}
+  drawLayeredRoute(g,track,project,{width:9,road:'#e9f4f4',center:true,dashSize:3});
  }
  function drawTach(speed){
   if(!tctx)return;const w=tach.width,cx=w/2,cy=w/2,r=w*.42,a0=Math.PI*.75,span=Math.PI*1.5,n=(drivetrain.rpm-IDLE_RPM)/(REDLINE_RPM-IDLE_RPM);

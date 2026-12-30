@@ -67,3 +67,12 @@ test('Profiles do not rubber-band against player position or race rank',()=>{
   }
  }
 });
+test('Mixed-route dirt is treated as dry dirt rather than wet asphalt, with continuous rally specialization',()=>{
+ const rally=getRivalProfile(7),rain=getRivalProfile(3),mixed={...track,gravel:false,surfaceSectors:[{start:400,end:480,fadeMetres:10}]};
+ assert.equal(rivalConditions(.82,mixed,1),'dry');
+ assert.equal(rivalConditions(.91,mixed,.5),'dry');
+ assert.equal(rivalConditions(.82*.76,mixed,1),'wet');
+ const dryMid=rivalPaceFactor(rally,.052,.91,mixed,.5),dryCore=rivalPaceFactor(rally,.052,.82,mixed,1),dryRoad=rivalPaceFactor(rally,.052,1,mixed,0);
+ assert.ok(dryRoad<dryMid&&dryMid<dryCore&&Math.abs(dryMid-(dryRoad+dryCore)/2)<1e-12);
+ assert.ok(rivalPaceFactor(rally,.052,.82,mixed,1)>rivalPaceFactor(rain,.052,.82,mixed,1));
+});

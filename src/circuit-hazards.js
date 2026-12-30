@@ -18,7 +18,7 @@ const configurations=Object.freeze({
  canyon:{kind:'shale',label:'Loose shale',grip:.86,color:0xa8613b,detail:0xe9bc82,wet:false,slots:[.35,.70],sides:[1,-1]},
  docks:{kind:'grit',label:'Quayside grit',grip:.83,color:0x847c67,detail:0xb4b4a8,wet:false,slots:[.26,.77],sides:[-1,1]},
  zen:{kind:'petals',label:'Fallen blossoms',grip:.86,color:0xca8ca9,detail:0xffc8d9,wet:false,slots:[.38,.66],sides:[1,-1]},
- autumn:{kind:'leaves',label:'Leaf-covered asphalt',grip:.81,color:0x98552c,detail:0xe6a052,wet:false,slots:[.44,.83],sides:[-1,1]},
+ autumn:{kind:'leaves',label:'Leaf-covered road',grip:.81,color:0x98552c,detail:0xe6a052,wet:false,slots:[.44,.83],sides:[-1,1]},
  island:{kind:'sand',label:'Windblown sand',grip:.82,color:0xc4aa71,detail:0xf7dd9c,wet:false,slots:[.32,.79],sides:[1,-1]}
 });
 export const CIRCUIT_HAZARD_TYPES=configurations;
@@ -66,6 +66,10 @@ export function planCircuitHazards(track,spec){
  // station coordinates are not derived from generated course stunts).
  if(track.stuntGap!==false){forbidden.push([0,80+margin],[960-margin,n-1]);}
  for(const s of track.stunts||[]){forbidden.push([s.start-margin,s.end+margin]);}
+ // New flyovers are rendered as taggable elevated decks. Keep untagged
+ // surface decal meshes entirely off these spans, so opening a cutaway
+ // can never leave decorative hazard flecks floating over the lower road.
+ for(const s of track.crossings||track.bridgeSpans||[]){if(Number.isFinite(s.start)&&Number.isFinite(s.end))forbidden.push([s.start-margin,s.end+margin]);}
  const picked=[];
  for(let k=0;k<theme.slots.length;k++){
   const lengthMetres=k?11.6:14.5,span=Math.max(8,Math.round(lengthMetres/metres)),target=theme.slots[k]*n;

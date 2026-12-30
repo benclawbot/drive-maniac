@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Native GLES validation of fully expanded Three.js occlusion variants."""
-import ctypes as C, os, pathlib, re, json, struct, time, subprocess
+import ctypes as C, os, pathlib, re, json, struct, time, subprocess, sys
 import numpy as np
 from PIL import Image,ImageDraw
 os.environ.setdefault('EGL_PLATFORM','surfaceless')
@@ -20,8 +20,8 @@ surf=E.eglCreatePbufferSurface(D,config,(I*5)(0x3057,W,0x3056,H,0x3038));ctx=E.e
 assert E.eglMakeCurrent(D,surf,surf,ctx)
 for n,r,a in [
  ('glGetString',C.c_char_p,[U]),('glGetError',U,[]),('glCreateShader',U,[U]),('glShaderSource',None,[U,I,C.POINTER(C.c_char_p),C.POINTER(I)]),
- ('glCompileShader',None,[U]),('glGetShaderiv',None,[U,U,C.POINTER(I)]),('glGetShaderInfoLog',None,[U,I,C.POINTER(I),P]),
- ('glCreateProgram',U,[]),('glAttachShader',None,[U,U]),('glLinkProgram',None,[U]),('glGetProgramiv',None,[U,U,C.POINTER(I)]),('glGetProgramInfoLog',None,[U,I,C.POINTER(I),P]),('glUseProgram',None,[U]),
+ ('glCompileShader',None,[U]),('glDeleteShader',None,[U]),('glGetShaderiv',None,[U,U,C.POINTER(I)]),('glGetShaderInfoLog',None,[U,I,C.POINTER(I),P]),
+ ('glCreateProgram',U,[]),('glDeleteProgram',None,[U]),('glAttachShader',None,[U,U]),('glLinkProgram',None,[U]),('glGetProgramiv',None,[U,U,C.POINTER(I)]),('glGetProgramInfoLog',None,[U,I,C.POINTER(I),P]),('glUseProgram',None,[U]),
  ('glGetUniformLocation',I,[U,C.c_char_p]),('glUniform1f',None,[I,F]),('glUniform1i',None,[I,I]),('glUniform3f',None,[I,F,F,F]),('glUniformMatrix4fv',None,[I,I,B,P]),
  ('glGenVertexArrays',None,[I,C.POINTER(U)]),('glBindVertexArray',None,[U]),('glGenBuffers',None,[I,C.POINTER(U)]),('glBindBuffer',None,[U,U]),('glBufferData',None,[U,C.c_ssize_t,P,U]),
  ('glEnableVertexAttribArray',None,[U]),('glVertexAttribPointer',None,[U,I,U,B,I,P]),('glDrawElements',None,[U,I,U,P]),
@@ -36,7 +36,8 @@ def shader(kind,src):
  return h
 def program(vs,fs):
  p=G.glCreateProgram()
- for kind,s in [(0x8B31,vs),(0x8B30,fs)]:G.glAttachShader(p,shader(kind,s))
+ for kind,s in [(0x8B31,vs),(0x8B30,fs)]:
+  h=shader(kind,s);G.glAttachShader(p,h);G.glDeleteShader(h)
  G.glLinkProgram(p);ok=I();G.glGetProgramiv(p,0x8B82,C.byref(ok))
  if not ok.value:
   log=C.create_string_buffer(24000);G.glGetProgramInfoLog(p,len(log),None,log);raise RuntimeError(log.value.decode())
@@ -49,9 +50,11 @@ def uniform(p,n,v):
  elif isinstance(v,int):G.glUniform1i(attr(p,n),v)
  else:G.glUniform1f(attr(p,n),float(v))
 
-for q in json.loads(subprocess.check_output(['node','tools/circuit-three-programs.mjs'],cwd=ROOT,text=True)):
+programs=json.loads(pathlib.Path(sys.argv[1]).read_text() if len(sys.argv)>1 else subprocess.check_output(['node','tools/circuit-three-programs.mjs'],cwd=ROOT,text=True))
+for q in programs:
  try:
-  program(q['vertex'],q['fragment'])
+  p=program(q['vertex'],q['fragment']);G.glDeleteProgram(p)
   print('Linked:',q['name'],flush=True)
  except RuntimeError as ex:raise RuntimeError(q['name']+': '+str(ex)) from ex
 assert G.glGetError()==0
+print('Native GLES programs linked:',len(programs),flush=True)

@@ -26,6 +26,7 @@ test('All ten built-in hazard types are unique, deterministic, navigable and saf
    const p=(z.start+z.end)/2;
    assert.ok(z.end<START_LINE-Math.ceil(27/metres)||z.start>START_LINE+Math.ceil(12/metres));
    for(const s of track.stunts||[])assert.ok(z.end<s.start||z.start>s.end);
+   for(const s of track.crossings||track.bridgeSpans||[])assert.ok(z.end<s.start||z.start>s.end,'decal cannot float over cutaway deck');
    if(track.stuntGap){assert.ok(z.start>JUMP_LANDING.end);assert.ok(z.end<RAMP.start);}
    assert.ok(z.grip>=.77&&z.grip<=.86);
    const heading=routePose(track,p,0);

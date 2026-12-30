@@ -3,6 +3,7 @@ import {projectHeroRoute} from './hero-route.js';
 import {resolveCarCollision} from './vehicle-collision.js';
 import {opponentRacecraft} from './opponent-racecraft.js';
 import {hazardGrip} from './circuit-hazards.js';
+import {dirtAt,mixedDirtGrip,planCircuitSurfaces} from './circuit-surfaces.js';
 const mod=(x,n)=>((x%n)+n)%n;
 const signedDelta=(a,b,n)=>mod(a-b+n/2,n)-n/2;
 const sample=(r,i)=>r.samples[mod(Math.floor(i),r.n)];
@@ -45,6 +46,9 @@ export function setRaceDifficulty(race,level){
  race.difficulty=level;return true;
 }
 export function createRace(track,{count=5,laps=5,player=0,difficulty='normal'}={}){
+ // Main normally plans once at load; headless/custom races use the same
+ // station field. Cache by the actual track, not weather or current driver.
+ if(track.surfaceSectors===undefined&&Object.isExtensible(track))track.surfaceSectors=planCircuitSurfaces(track);
  const cars=[];const spacing=track.n/track.length*4.6;
  for(let i=0;i<count;i++){
   const before=track.n/track.length*3+Math.floor(i/2)*spacing,p=mod(START_LINE-before,track.n),side=i%2?1.65:-1.65,q=routePose(track,p,side);
@@ -58,7 +62,12 @@ function curvature(r,p){
  return Math.max(Math.abs(wrap(q1.yaw-q.yaw))/4,Math.abs(wrap(q2.yaw-q1.yaw))/4,Math.abs(wrap(q3.yaw-q2.yaw))/4);
 }
 // Soft arcade braking preview for the one-finger interface; no automatic steering.
-export function mobileCornerLimit(r,c,grip=1){return clamp(Math.sqrt(5.9*grip/Math.max(.010,curvature(r,c.progress)))*1.25,6.5,22*Math.sqrt(grip));}
+export function mobileCornerLimit(r,c,grip=1){
+ // Match the physical mixed surface and preview contact grip up to the
+ // same 12m horizon as curvature; no double application on full gravel.
+ const step=r.n/r.length,contactGrip=mixedDirtGrip(r,c),previewGrip=r.gravel?1:1-.18*Math.max(dirtAt(r,c.progress+6*step),dirtAt(r,c.progress+12*step)),effective=grip*Math.min(contactGrip,previewGrip);
+ return clamp(Math.sqrt(5.9*effective/Math.max(.010,curvature(r,c.progress)))*1.25,6.5,22*Math.sqrt(effective));
+}
 export function raceAI(r,c,grip=1,others=[],difficulty='normal'){
  return opponentRacecraft(r,c,grip,others,difficulty,{routePose,curvature,AI_DIFFICULTIES,RAMP,JUMP_LANDING});
 }
@@ -191,7 +200,7 @@ export function stepRace(race,input={},dt=DT,{autopilot=false}={}){
  race.time+=dt;race.events.length=0;
  for(const c of race.cars){
   if(c.finished){c.vx*=Math.max(0,1-dt*3);c.vz*=Math.max(0,1-dt*3);continue;}
-  const surfaceGrip=race.grip*hazardGrip(race.track,c,race.time);const isAI=autopilot||c.id!==race.playerIndex;const cmd=isAI?raceAI(race.track,c,surfaceGrip,race.cars,race.difficulty):{...input,fastDrive:input.fastDrive??true,agileSteering:true};if(isAI){cmd.fastDrive=true;cmd.agileSteering=true;}
+  const surfaceGrip=race.grip*hazardGrip(race.track,c,race.time)*mixedDirtGrip(race.track,c);const isAI=autopilot||c.id!==race.playerIndex;const cmd=isAI?raceAI(race.track,c,surfaceGrip,race.cars,race.difficulty):{...input,fastDrive:input.fastDrive??true,agileSteering:true};if(isAI){cmd.fastDrive=true;cmd.agileSteering=true;}
   stepCar(c,cmd,c.air?surfaceGrip*.18:surfaceGrip,dt);
   const gradeForce=c.air?0:-Math.sin(c.surfaceGrade??c.grade)*9.81*.38;const p=routePose(race.track,c.progress);
   c.vx+=Math.sin(p.yaw)*gradeForce*dt;c.vz+=Math.cos(p.yaw)*gradeForce*dt;

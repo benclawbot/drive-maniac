@@ -52,17 +52,20 @@ export function driverIdentity(id,playerIndex=0){
 // Classify the current effective grip rather than the course's default
 // forecast: users can choose other weather from the race menu.
 // Gravel multiplies the weather grip by .82 in the race engine.
-export function rivalConditions(grip=1,track={}){
- const effective=clamp(Number.isFinite(grip)?grip:1,0,1)/(track.gravel?.82:1);
+export function rivalConditions(grip=1,track={},dirtBlend=track.gravel?1:0){
+ // Normalize the actual loose-surface contact before classifying rain/snow.
+ // A dry dirt sector is not mislabeled 'wet' just because it has less grip.
+ const dirt=track.gravel?1:clamp(dirtBlend,0,1);
+ const effective=clamp(Number.isFinite(grip)?grip:1,0,1)/(1-.18*dirt);
  return effective<=.64?'snow':effective<=.88?'wet':'dry';
 }
-export function rivalPaceFactor(profile,bend,grip,track){
+export function rivalPaceFactor(profile,bend,grip,track={},dirtBlend=track.gravel?1:0){
  const cornerWeight=clamp((Math.abs(bend)-.016)/.065,0,1);
- const weather=rivalConditions(grip,track),surface=weather==='wet'?profile.wet:weather==='snow'?profile.snow:1;
- return (profile.straight+(profile.corner-profile.straight)*cornerWeight)*surface*(track?.gravel?profile.gravel:1);
+ const weather=rivalConditions(grip,track,dirtBlend),surface=weather==='wet'?profile.wet:weather==='snow'?profile.snow:1;
+ return (profile.straight+(profile.corner-profile.straight)*cornerWeight)*surface*(1+(profile.gravel-1)*(track.gravel?1:clamp(dirtBlend,0,1)));
 }
-export function rivalRaceTraits(profile,base,grip,track){
- const weather=rivalConditions(grip,track);
+export function rivalRaceTraits(profile,base,grip,track={},dirtBlend=track.gravel?1:0){
+ const weather=rivalConditions(grip,track,dirtBlend);
  // In poor weather even the aggressive profiles leave more room. The
  // existing safety-envelope occupancy checks are unchanged.
  return {

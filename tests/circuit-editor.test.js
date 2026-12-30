@@ -49,3 +49,25 @@ test('automatic crest count is editable, stored, restored, and previewed from ex
  }
  c.stuntCount=99;assert.equal(validateCustomCircuit(c).spec.stuntCount,2);
 });
+test('environment starter preserves safe editor geometry instead of copying built-in flyovers; legacy saves remain loadable',()=>{
+ const storage=new Storage();
+ for(const theme of CIRCUITS){
+  const c=starterCircuit(theme.id,'theme'),v=validateCustomCircuit(c);
+  assert.ok(v.ok,theme.id+': '+v.error);
+  if(theme.editorPoints)assert.deepEqual(c.points,theme.editorPoints);
+  assert.ok(!v.route.crossings?.length);
+  const saved=saveCustomCircuit(c,storage);
+  assert.ok(saved.ok,saved.error);
+  const restored=readCustomCircuit(c.id,storage);
+  assert.deepEqual(restored.points,c.points);
+ }
+});
+test('mixed road preference survives save/reload and explicit legacy gravel flag wins',()=>{
+ const storage=new Storage(),c=starterCircuit('vineyard','oval');
+ c.surface='mixed';c.gravel=false;
+ assert.ok(saveCustomCircuit(c,storage).ok);
+ assert.equal(readCustomCircuit(c.id,storage).surface,'mixed');
+ c.gravel=true;
+ assert.ok(saveCustomCircuit(c,storage).ok);
+ assert.equal(readCustomCircuit(c.id,storage).surface,'gravel');
+});

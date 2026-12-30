@@ -26,7 +26,7 @@ for(const spec of CIRCUITS.slice(1))test(spec.name+' completes five actual racin
 });
 test('Custom ramp counts work, slow crest traversal stays grounded, and fast aligned car launches',()=>{
  const base=CIRCUITS.find(t=>t.id==='vineyard');
- for(const count of [0,1,2]){const track=makeCircuitRoute({...base,id:'custom-fixture',stuntCount:count});assert.equal(track.stunts.length,count);
+ for(const count of [0,1,2]){const track=makeCircuitRoute({...base,id:'custom-fixture',points:base.editorPoints||base.points,stuntCount:count});assert.equal(track.stunts.length,count);
  const race=createRace(track,{count:1,laps:1});for(let i=0;i<60*160&&!race.done;i++)stepRace(race,{},DT,{autopilot:true});assert.ok(race.done);assert.ok(race.cars[0].jumps<=count);if(count>0)assert.ok(race.cars[0].jumps>0);assert.equal(race.cars[0].landings,race.cars[0].jumps);}
  const track=makeCircuitRoute(base),stunt=track.stunts[0];
  for(const speed of [5,19]){

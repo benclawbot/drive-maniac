@@ -203,3 +203,7 @@ Ten selectable closed circuits with distinct environments, custom circuit editor
 ### V29 — Racing Season
 
 Five progressing championship cups and trophy cabinet; nine distinct rivals; Race Theatre with actual recorded jumps/drifts, multiple cameras and slow motion; two clearly marked track-specific grip hazards per circuit; animated crowds and themed moving scenery; physical-contact audio and particles. See [V29 details](docs/drive-maniac-season-v29.md).
+
+### V30 — Multi-level World Tour
+
+Nine rebuilt 1.1–1.3 km technical circuits, 27 physical ramp crests, five true grade-separated flyovers, substantial full-width dirt sections, more distinctive terrain and authored botanical detail, mixed surfaces in the editor, layered route maps and measured GT3 headlight origins. See [V30 implementation and verification](docs/drive-maniac-multilevel-v30.md).
