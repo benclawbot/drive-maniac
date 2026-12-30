@@ -1,0 +1,184 @@
+[
+  {
+    "filename": "rock-relief.png",
+    "source": "cliff-stone-original.jpg",
+    "source_sha256": "d35e6d995351331ce9339e503528cd4bab7612af791579bd78ca1bc7b9be9cf2",
+    "derived_sha256": "5657564f5837ace69fb2f0982472acd79af8f5e30918de4082705a216de6ba3f",
+    "channels": "RG tangent-space normal XY (GL convention), B deterministic seamless multiscale noise, A derived roughness",
+    "license": "CC0-1.0; synthetic derivative of existing CC0 color scan",
+    "size": [
+      256,
+      256
+    ],
+    "normal_strength": 0.67,
+    "roughness_base": 0.77
+  },
+  {
+    "filename": "meadow-relief.png",
+    "source": "meadow-original.jpg",
+    "source_sha256": "ca3f20bb8ea2b76c16faa6844ec51167423a9156e3b0e8f166fd49c19e98c55d",
+    "derived_sha256": "0bc0226fc2aa54f4ad3d5a6d38c8d7fb2d74afa712f0e21c2b4ed96180ecda42",
+    "channels": "RG tangent-space normal XY (GL convention), B deterministic seamless multiscale noise, A derived roughness",
+    "license": "CC0-1.0; synthetic derivative of existing CC0 color scan",
+    "size": [
+      256,
+      256
+    ],
+    "normal_strength": 0.49,
+    "roughness_base": 0.84
+  },
+  {
+    "filename": "shore-relief.png",
+    "source": "shore-sand-original.jpg",
+    "source_sha256": "f720b88c870d75174a03cca637d0a7553485220979a0316356acd7f772ab53a0",
+    "derived_sha256": "d979f016f63c6de4dd44e6bfe2f6501b11e806a565dd0e872aacf76f74e768b7",
+    "channels": "RG tangent-space normal XY (GL convention), B deterministic seamless multiscale noise, A derived roughness",
+    "license": "CC0-1.0; synthetic derivative of existing CC0 color scan",
+    "size": [
+      256,
+      256
+    ],
+    "normal_strength": 0.38,
+    "roughness_base": 0.9
+  },
+  {
+    "filename": "grass-relief.png",
+    "source": "ground-v31/grass.jpg",
+    "source_sha256": "cb08e88cfc58732e930c9c0fe5e25cda74df7e6ae421bd2d3b0f39b013d785d6",
+    "derived_sha256": "765969c908d2c605c3a12a2261381d39548613ab2b342eedadacd35188f64e93",
+    "channels": "RG tangent-space normal XY (GL convention), B deterministic seamless multiscale noise, A derived roughness",
+    "license": "CC0-1.0; synthetic derivative of existing CC0 color scan",
+    "size": [
+      256,
+      256
+    ],
+    "normal_strength": 0.5,
+    "roughness_base": 0.83
+  },
+  {
+    "filename": "field-soil-relief.png",
+    "source": "ground-v31/field-soil.jpg",
+    "source_sha256": "d852f1729175662d9bde41670ef8b9fbf63eed5a46b6c73e6fa7662eaa62d59f",
+    "derived_sha256": "5f94ee5d2b9e132f49d1165383d1c25810acc7aead69f55a09d34bd320f2db54",
+    "channels": "RG tangent-space normal XY (GL convention), B deterministic seamless multiscale noise, A derived roughness",
+    "license": "CC0-1.0; synthetic derivative of existing CC0 color scan",
+    "size": [
+      256,
+      256
+    ],
+    "normal_strength": 0.61,
+    "roughness_base": 0.87
+  },
+  {
+    "filename": "forest-moss-relief.png",
+    "source": "ground-v31/forest-moss.jpg",
+    "source_sha256": "9e018f15958c628ac8553a3329e3ed814bb3c07e51d1a259021764a6a93965b7",
+    "derived_sha256": "5e3a6b73ebf133afda14b22dbda330fb77cacf3f86da3f0ac6ea4afcfb5f6c59",
+    "channels": "RG tangent-space normal XY (GL convention), B deterministic seamless multiscale noise, A derived roughness",
+    "license": "CC0-1.0; synthetic derivative of existing CC0 color scan",
+    "size": [
+      256,
+      256
+    ],
+    "normal_strength": 0.52,
+    "roughness_base": 0.86
+  },
+  {
+    "filename": "leaf-litter-relief.png",
+    "source": "ground-v31/leaf-litter.jpg",
+    "source_sha256": "cd5f0978aaf80c793c6543c19201b30de7c77739957f2db1943220396932d116",
+    "derived_sha256": "9499ace26496ac43b6b661ad80e6efad9190daa1133ef3194309d10b08d762d3",
+    "channels": "RG tangent-space normal XY (GL convention), B deterministic seamless multiscale noise, A derived roughness",
+    "license": "CC0-1.0; synthetic derivative of existing CC0 color scan",
+    "size": [
+      256,
+      256
+    ],
+    "normal_strength": 0.65,
+    "roughness_base": 0.83
+  },
+  {
+    "filename": "coastal-sand-relief.png",
+    "source": "ground-v31/coastal-sand.jpg",
+    "source_sha256": "ae391e12b7a7bbaba984d9d72c3399e80811ec8970675d0f498c8eddecb4b309",
+    "derived_sha256": "ceba8e82b03a94b0b7265481a752c830e22416d10b59554a33fd3f97b8822a90",
+    "channels": "RG tangent-space normal XY (GL convention), B deterministic seamless multiscale noise, A derived roughness",
+    "license": "CC0-1.0; synthetic derivative of existing CC0 color scan",
+    "size": [
+      256,
+      256
+    ],
+    "normal_strength": 0.38,
+    "roughness_base": 0.91
+  },
+  {
+    "filename": "rocky-dirt-relief.png",
+    "source": "ground-v31/rocky-dirt.jpg",
+    "source_sha256": "b4dc43366077c41d750b422c6c9f29a535891e01375460620a71fe1fd759402b",
+    "derived_sha256": "6b68a263bcaf89dcef2fa060511f2ef47b801791bd21dbc3a255a794f5d497ca",
+    "channels": "RG tangent-space normal XY (GL convention), B deterministic seamless multiscale noise, A derived roughness",
+    "license": "CC0-1.0; synthetic derivative of existing CC0 color scan",
+    "size": [
+      256,
+      256
+    ],
+    "normal_strength": 0.73,
+    "roughness_base": 0.86
+  },
+  {
+    "filename": "snow-relief.png",
+    "source": "ground-v31/snow.jpg",
+    "source_sha256": "12987a2abbae260ed16f8536d57585e14780c65fec41c5c535b37e0efa43110c",
+    "derived_sha256": "cbc3fcb1c430798c91735ff5953651e479f390a2dd3d05c789a9f73b1ce98757",
+    "channels": "RG tangent-space normal XY (GL convention), B deterministic seamless multiscale noise, A derived roughness",
+    "license": "CC0-1.0; synthetic derivative of existing CC0 color scan",
+    "size": [
+      256,
+      256
+    ],
+    "normal_strength": 0.32,
+    "roughness_base": 0.79
+  },
+  {
+    "filename": "pavers-relief.png",
+    "source": "ground-v31/pavers.jpg",
+    "source_sha256": "0adfffab5dc9515581d3b0b6900b293bd11776eba7959b67cb89983aa202ca5f",
+    "derived_sha256": "4ad5e7acee133dd6fa362d081e6c92c3a59ec7dadb87da4e3d6526e1de6b6060",
+    "channels": "RG tangent-space normal XY (GL convention), B deterministic seamless multiscale noise, A derived roughness",
+    "license": "CC0-1.0; synthetic derivative of existing CC0 color scan",
+    "size": [
+      256,
+      256
+    ],
+    "normal_strength": 0.57,
+    "roughness_base": 0.73
+  },
+  {
+    "filename": "plaster-relief.png",
+    "source": "ground-v31/plaster.jpg",
+    "source_sha256": "52dfab6687980670d89758ca9ea33523f1ad015f167b0c7952e4759d731309ec",
+    "derived_sha256": "203dbc077efa2255ded15a2445ce466b5881a1746e8f782f9bc39bc8cddf9972",
+    "channels": "RG tangent-space normal XY (GL convention), B deterministic seamless multiscale noise, A derived roughness",
+    "license": "CC0-1.0; synthetic derivative of existing CC0 color scan",
+    "size": [
+      256,
+      256
+    ],
+    "normal_strength": 0.34,
+    "roughness_base": 0.78
+  },
+  {
+    "filename": "roof-relief.png",
+    "source": "ground-v31/roof.jpg",
+    "source_sha256": "d2abb6ac1e78f4aa91e2ca12cdc50907efc7365976f19db5102bef1da77efbfa",
+    "derived_sha256": "e90cb88dca9b394c912cd82385d3e2ac355725918b6d25e591a9a13573fee3c6",
+    "channels": "RG tangent-space normal XY (GL convention), B deterministic seamless multiscale noise, A derived roughness",
+    "license": "CC0-1.0; synthetic derivative of existing CC0 color scan",
+    "size": [
+      256,
+      256
+    ],
+    "normal_strength": 0.53,
+    "roughness_base": 0.68
+  }
+]

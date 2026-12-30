@@ -1,6 +1,7 @@
 // Original, non-colliding miniature-world set pieces. All ground placement is
 // obtained from the actual scene terrain and all motion uses a bounded clock.
 import * as T from 'three';
+import {installVertexWind,bakeWindWeights} from './nature-motion.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {START_LINE,inJumpGap,rampElevation} from './race-engine.js';
 const TAU=Math.PI*2,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),clamp=T.MathUtils.clamp;
@@ -122,16 +123,13 @@ function createCrowd(root,track,spec,ground,water,rng,time,mobile,blocked){
   const poles=combine([geom(new T.CylinderGeometry(.036,.045,2.8,7),0,1.4,0),geom(new T.SphereGeometry(.075,8,6),0,2.82,0)]);
   makeInstances(root,'Flag masts',poles,standard(0xbac4cc,{metalness:.46,roughness:.45}),flagPoints.map(p=>({...p,color:null})));
   const flag=new T.PlaneGeometry(1.22,.76,14,4);flag.translate(.61,2.40,0);
-  const flagMat=shaderMotion(standard(0xffffff,{side:T.DoubleSide,roughness:.63}),time,'flags',`
-  float phase=dmLifeTime*5.5+float(gl_InstanceID)*1.47;
-  transformed.z+=sin(position.x*6.-phase)*position.x*.19;
-  transformed.y+=cos(position.x*4.-phase*.88)*position.x*.07;
-  `);
+  const flagMat=standard(0xffffff,{side:T.DoubleSide,roughness:.63});bakeWindWeights(flag,x=>x/1.22);
   // Checkered double-sided flags with saturated event colours.
   flagMat.onBeforeCompile=((old)=>function(s,r){old.call(this,s,r);s.vertexShader='varying vec2 dmFlagUV;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ndmFlagUV=uv;');s.fragmentShader='varying vec2 dmFlagUV;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
   float check=mod(floor(dmFlagUV.x*5.)+floor(dmFlagUV.y*3.),2.);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9),check*.84);
   `);})(flagMat.onBeforeCompile);
+  flagMat.customProgramCacheKey=()=> 'dm-race-chequered-flags';installVertexWind(flagMat,{gain:.25,weighted:true,cloth:true});
   makeInstances(root,'Waving chequered race flags',flag,flagMat,flagPoints.map((p,i)=>({...p,color:shirts[(i+1)%shirts.length],yaw:p.yaw+.56,scale:1})));
  }
  // Rain umbrellas are weather-dependent, above grounded spectators only.

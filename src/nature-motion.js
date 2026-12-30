@@ -1,43 +1,74 @@
 import * as T from 'three';
 const TAU=Math.PI*2;
-export function windOffset(height,worldX,worldZ,seconds,gain=.042){
- const weight=Math.max(0,height)**2,phase=worldX*.137+worldZ*.193;
- const q=seconds*1.65+phase+height*2.8;
- return [Math.sin(q)*weight*gain,Math.sin(q*1.65+phase)*weight*gain*.64];
+// One spatially coherent breeze clock: no per-plant CPU work or allocation.
+export const windTime={value:0}, windStrength={value:1}, windQuality={value:1};
+const clamp01=x=>Math.min(1,Math.max(0,x));
+export function windOffset(height,worldX,worldZ,seconds,gain=.042,strength=1,weight=1){
+ const h=Math.max(0,height),w=h*h*weight*gain*strength;
+ const sweep=Math.sin(seconds*.73-worldX*.055-worldZ*.035);
+ const gust=.40+.60*(.5+.5*sweep);
+ const q=seconds*2.1+worldX*.31+worldZ*.23+h*2.8;
+ return [w*(gust*.82+.18*Math.sin(q)),w*(gust*.49+.12*Math.sin(q*1.37))];
 }
-export function flowOffset(seconds,speed){return ((seconds*speed)%1+1)%1;}
-export function makeNatureMotion(){
- const time={value:0};const flowing=[];const installed=new WeakSet();
- function wind(material,gain=.042,base=0){
-  if(!material||installed.has(material))return;
-  installed.add(material);
-  const previous=material.onBeforeCompile,prevKey=material.customProgramCacheKey.bind(material);
-  material.onBeforeCompile=function(shader,renderer){
-   previous.call(this,shader,renderer);
-   shader.uniforms.natureTime=time;
-   shader.vertexShader='uniform float natureTime;\n'+shader.vertexShader;
-   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   vec4 rootLocal = vec4(0.0,0.0,0.0,1.0);
+export function setWindWeather(w){windStrength.value=w==='rain'?1.65:w==='snow'?.72:w==='night'?.80:1;}
+export function setWindQuality(q){windQuality.value=q==='low'?.24:1;}
+// Static, normalized vertex flexibility for composite plants/cloth. The callback
+// is only called while constructing a source geometry, never while rendering.
+export function bakeWindWeights(g,weight){
+ const pos=g.attributes.position,a=new Float32Array(pos.count);
+ for(let i=0;i<pos.count;i++)a[i]=clamp01(weight(pos.getX(i),pos.getY(i),pos.getZ(i),i));
+ g.setAttribute('dmWindWeight',new T.BufferAttribute(a,1));return g;
+}
+const installed=new WeakSet();
+export function installVertexWind(material,{time=windTime,gain=.042,base=0,weighted=false,cloth=false}={}){
+ if(!material||installed.has(material))return material;
+ installed.add(material);
+ const previous=material.onBeforeCompile,prevKey=material.customProgramCacheKey();
+ material.onBeforeCompile=function(shader,renderer){
+  previous.call(this,shader,renderer);
+  shader.uniforms.natureTime=time;shader.uniforms.dmWindStrength=windStrength;shader.uniforms.dmWindQuality=windQuality;
+  shader.vertexShader='uniform float natureTime;\nuniform float dmWindStrength;\nuniform float dmWindQuality;\n'+(weighted?'attribute float dmWindWeight;\n':'')+shader.vertexShader;
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   vec4 dmWindRoot = vec4(0.,0.,0.,1.);
+   mat3 dmWindBasis = mat3(modelMatrix);
    #ifdef USE_INSTANCING
-   rootLocal = instanceMatrix * rootLocal;
+     dmWindRoot = instanceMatrix * dmWindRoot;
+     dmWindBasis = dmWindBasis * mat3(instanceMatrix);
    #endif
-   vec3 rootWorld = (modelMatrix * rootLocal).xyz;
-   float h = max(0.0, position.y + ${Number(base).toFixed(5)});
-   float phase = rootWorld.x * .137 + rootWorld.z * .193;
-   float q = natureTime * 1.65 + phase + h * 2.8;
-   transformed.x += sin(q) * h * h * ${Number(gain).toFixed(6)};
-   transformed.z += sin(q*1.65+phase) * h * h * ${Number(gain*.64).toFixed(6)};
+   vec3 dmWindWorld = (modelMatrix * dmWindRoot).xyz;
+   float dmWindH = ${cloth?'1.0':`max(0.,position.y + ${Number(base).toFixed(5)})`};
+   float dmWeight = ${weighted?'dmWindWeight':'1.0'};
+   float dmGust = .40+.60*(.5+.5*sin(natureTime*.73-dmWindWorld.x*.055-dmWindWorld.z*.035));
+   float dmWindQ = natureTime*2.1+dmWindWorld.x*.31+dmWindWorld.z*.23+dmWindH*2.8${cloth?'+position.x*6.0':''};
+   float dmWindAmp = dmWindH*dmWindH*dmWeight*${gain.toFixed(6)}*dmWindStrength*dmWindQuality;
+   vec3 dmWindWorldOffset = vec3(.82,.0,.49)*dmGust;
+   if(dmWindQuality>.5)dmWindWorldOffset+=vec3(.18*sin(dmWindQ),0.,.12*sin(dmWindQ*1.37));
+   dmWindWorldOffset*=dmWindAmp;
+   // Rotate the common wind direction into this instance's local frame.
+   // The object's authored scale still controls how far a tip moves.
+   transformed.x += dot(dmWindWorldOffset,normalize(dmWindBasis[0]));
+   transformed.z += dot(dmWindWorldOffset,normalize(dmWindBasis[2]));
+   ${cloth?'transformed.z += dmWindAmp*(.60*sin(natureTime*5.1-dmWindH*4.2-position.x*6.0-position.y*5.0+dmWindWorld.x*.21+dmWindWorld.z*.17));':''}
    `);
-  };
-  material.customProgramCacheKey=()=>prevKey()+'-anchored-nature-wind-v1-'+gain+'-'+base;
-  material.needsUpdate=true;
- }
+ };
+ material.customProgramCacheKey=()=>prevKey+'-world-gust-v37-'+gain+'-'+base+'-'+weighted+'-'+cloth;
+ material.needsUpdate=true;return material;
+}
+export function windShadow(mesh,options={}){
+ if(!mesh.castShadow)return mesh;
+ const m=mesh.material,d=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:m.map,alphaMap:m.alphaMap,alphaTest:m.alphaTest,side:m.side});
+ installVertexWind(d,options);mesh.customDepthMaterial=d;return mesh;
+}
+export function makeNatureMotion(){
+ const time=windTime,flowing=[];
+ function wind(material,gain=.042,base=0){return installVertexWind(material,{time,gain,base});}
  function flow(texture,speed,axis='y'){
   texture.wrapS=texture.wrapT=T.RepeatWrapping;flowing.push({texture,speed,axis});
  }
  function update(seconds){time.value=seconds;for(const o of flowing)o.texture.offset[o.axis]=flowOffset(seconds,o.speed);}
- return {time,wind,flow,update};
+ return {time,wind,flow,update,setWeather:setWindWeather,setQuality:setWindQuality};
 }
+export function flowOffset(seconds,speed){return ((seconds*speed)%1+1)%1;}
 // Tileable value noise. Long, asymmetric filaments and turbulent broken
 // foam replace perfectly periodic bands; everything is generated locally.
 const hash=(x,y)=>{let n=Math.imul(x+319,374761393)^Math.imul(y+791,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;};

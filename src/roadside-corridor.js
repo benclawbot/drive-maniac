@@ -2,6 +2,7 @@
 // every 12-16m roadside segment has its own visible planting/landform palette.
 // No decorative object enters the driving envelope or spans a lower road.
 import * as T from 'three';
+import {installVertexWind,bakeWindWeights} from './nature-motion.js';
 import {tuftSource,bloomSource} from './track-dressing.js';
 import {fernKit,flowerBankKit,agaveKit,reedKit} from './botanical-microkits.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -374,7 +375,16 @@ export function createRoadsideVegetation(group,track,spec,near,ground,plan,{mobi
  // transforms and colors into the compact instances. Max 24 material draws.
  for(const [kind,items] of records){
   const specData=defaults[kind];if(!specData)continue;
-  const [hi,lo,m,range]=specData,meshes=[];
+  const [hi,lo,source,range]=specData,meshes=[];
+  const gain={grass:.53,wheat:.52,fieldwheat:.52,fern:.24,flower:.40,flowerbank:.13,agave:.14,reedbank:.19,hedge:.10,grove:.10,vine:.08,fieldvine:.08,vineleaves:.08,fieldcrown:.03}[kind];
+  // Only flexible types use this shader, keeping stones, planters, litter and
+  // rigid cactus still. Vines include woody posts/wires; mask those by UV.
+  const weighted=kind==='vine'||kind==='fieldvine';
+  let m=source;
+  if(gain){m=source.clone();m.onBeforeCompile=source.onBeforeCompile;m.customProgramCacheKey=source.customProgramCacheKey;
+   if(weighted)for(const g of [hi,lo]){const uv=g.attributes.uv;bakeWindWeights(g,(_x,_y,_z,i)=>uv.getX(i)>=0?1:0);}
+   installVertexWind(m,{gain,weighted});
+  }
   const compiled=items.map(e=>{
    d.position.set(e.x,e.y-.012,e.z);d.rotation.set(e.pitch||0,e.yaw,0,'YXZ');d.scale.set(e.sx,e.sy,e.sz);d.updateMatrix();
    return {matrix:d.matrix.clone(),color:new T.Color(e.c),center:V(e.x,e.y+e.sy*.35,e.z),r:Math.max(e.sx,e.sy,e.sz)*.70+.14,range,station:e.station,side:e.side,kind};

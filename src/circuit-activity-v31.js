@@ -3,6 +3,7 @@
 // One reusable instanced batch per geometry/material role, compact near-camera
 // updates, deterministic motion. Decorations never enter the race physics.
 import * as T from 'three';
+import {installVertexWind,bakeWindWeights} from './nature-motion.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const TAU=Math.PI*2,clamp=T.MathUtils.clamp;
@@ -109,7 +110,14 @@ function fanLowerGeometry(){
  parts.push([new T.SphereGeometry(.162,8,5,0,TAU,0,Math.PI*.57),[0,1.42,0],[1,1,1],0x553c29]);
  return coloredGeometry(parts);
 }
-function pennantGeometry(){const s=new T.Shape();s.moveTo(-.5,.5);s.lineTo(.5,.5);s.lineTo(0,-.55);s.closePath();const g=new T.ExtrudeGeometry(s,{depth:.025,bevelEnabled:false});return g;}
+function pennantGeometry(){
+ // The flag is only 35–44 cm wide and 34–51 cm tall. A 6×4 grid
+ // resolves the gust curvature at race-camera distance with half the triangles.
+ const g=new T.PlaneGeometry(1,1,6,4);
+ const p=g.attributes.position;
+ for(let i=0;i<p.count;i++){const f=p.getY(i)+.5;p.setX(i,p.getX(i)*(.03+.97*f));}
+ g.computeVertexNormals();return bakeWindWeights(g,(_x,y)=>.5-y);
+}
 function balloonGeometry(){
  const g=new T.SphereGeometry(.5,18,12),p=g.attributes.position,ca=new Float32Array(p.count*3);
  for(let i=0;i<p.count;i++){const a=(Math.atan2(p.getZ(i),p.getX(i))+TAU)%TAU,j=Math.floor(a/TAU*12),c=new T.Color(j%2?0xfff4cf:0xffffff);const scale=j%2?.72:1;ca.set([c.r*scale,c.g*scale,c.b*scale],i*3);}
@@ -128,7 +136,7 @@ function createBatcher(root,textures={}){
  },mats={
   paint:material(0xffffff,{roughness:.42,metalness:.08}),rubber:material(0x23272b,{roughness:.95}),
   metal:material(0xb8c6cc,{metalness:.48,roughness:.52,map:tex('metal')}),glass:material(0x3a6579,{roughness:.19,metalness:.25}),
-  cloth:material(0xffffff,{roughness:.9}),face:material(0xb98765,{roughness:.8}),
+  cloth:material(0xffffff,{roughness:.9}),flagCloth:installVertexWind(material(0xffffff,{roughness:.9,side:T.DoubleSide}),{gain:.34,weighted:true,cloth:true}),face:material(0xb98765,{roughness:.8}),
   ground:material(0xffffff,{roughness:.96,map:tex('gravel','sand','rock')}),stone:material(0xa5a79d,{roughness:.93,map:tex('stone','rock')}),
   wood:material(0xffffff,{roughness:.86,map:tex('wood')}),fanBase:material(0xffffff,{roughness:.87,vertexColors:true}),balloonMat:material(0xffffff,{roughness:.48,vertexColors:true}),
   ember:material(0xffffff,{emissive:0xffbe64,emissiveIntensity:.62,roughness:.4}),
@@ -179,7 +187,15 @@ function createBatcher(root,textures={}){
  return {add,finish,update(t,poses){
   let moving=0;
   for(const b of groups)if(b.dynamic){
-   let j=0;for(const p of b.records){const pose=poses.get(p.actor);if(!pose)continue;b.mesh.setMatrixAt(j,matrix(p,pose,t));b.mesh.setColorAt(j,c.setHex(p.color));j++;}
+   let j=0;
+   if(b.mat==='flagCloth'){
+    // Flag deformation lives solely on the GPU; only re-upload the fixed
+    // transforms when distance culling changes the visible flag set.
+    const visible=b.records.filter(p=>poses.has(p.actor)),prev=b.visible||[];
+    if(visible.length===prev.length&&visible.every((p,i)=>p===prev[i])){moving+=visible.length;continue;}
+    b.visible=visible;for(const p of visible){b.mesh.setMatrixAt(j,matrix(p,poses.get(p.actor),0));b.mesh.setColorAt(j,c.setHex(p.color));j++;}
+   }else for(const p of b.records){const pose=poses.get(p.actor);if(!pose)continue;b.mesh.setMatrixAt(j,matrix(p,pose,t));b.mesh.setColorAt(j,c.setHex(p.color));j++;}
+
    b.mesh.count=j;b.mesh.instanceMatrix.needsUpdate=true;if(b.mesh.instanceColor)b.mesh.instanceColor.needsUpdate=true;moving+=j;
   }
   return moving;
@@ -280,7 +296,8 @@ function actorParts(batch,actor,kind,color){
 function flag(batch,path,k,flagColor){
  const p=path.points[k],yaw=Math.atan2(path.tx,path.tz),actor={path,phase:path.phase+k,static:true,pose:{x:p.x,y:p.y,z:p.z,yaw}};
  batch.add('cyl','metal',[p.x,p.y+1.30,p.z],[.075,2.60,.075],0xffffff);
- batch.add('box','cloth',[.37,2.32,0],[.72,.43,.045],flagColor,[0,.0,0],actor,(t,p,r)=>{r[1]=.32*Math.sin(t*4+actor.phase);r[2]=.06*Math.sin(t*5+actor.phase);});
+ batch.add('cyl','metal',[p.x+Math.cos(yaw)*.20,p.y+2.575,p.z-Math.sin(yaw)*.20],[.04,.44,.04],0xffffff,[0,yaw,Math.PI/2]);
+ batch.add('pennant','flagCloth',[.20,2.32,0],[.44,.51,1],flagColor,[0,0,0],actor);
  return actor;
 }
 const HUB_COLORS={
@@ -327,7 +344,7 @@ function buildHub(batch,site,k,mobile,actors){
  for(const side of [-1,1])fixed('cyl','metal',[side*1.43,1.50,.65],[.055,2.85,.055]);
  fixed('box','metal',[0,2.76,.65],[2.86,.035,.04]);
  const pennants={path:{center:site},static:true,phase:site.phase,pose:{x:site.x,y:site.y,z:site.z,yaw}};
- for(let j=0;j<5;j++)batch.add('pennant','cloth',[(j-2)*.53,2.55,.65],[.35,.34,.8],colors[j%3],[0,0,0],pennants,(t,p,r)=>{r[1]=Math.sin(t*4.3+site.phase+j*.73)*.43;r[2]=Math.sin(t*3.+j)*.16;});
+ for(let j=0;j<5;j++)batch.add('pennant','flagCloth',[(j-2)*.53,2.59,.65],[.35,.34,.8],colors[j%3],[0,0,0],pennants);
  actors.push(pennants);
  // Friendly fans on the spectator platform in bright outfits. Legs/faces
  // share one baked vertex-colored model, shirts/cheering arms stay animated.

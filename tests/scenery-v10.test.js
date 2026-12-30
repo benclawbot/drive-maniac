@@ -32,7 +32,7 @@ test('leaf sprays use four separately padded mip islands per original crown; loc
  assert.equal(seen.size,4);
  const m=new T.MeshStandardMaterial();m.name='Leaf shade 2';leafMaterial(m,new T.Texture());const turn=makeNatureMotion();turn.wind(m,.037);
  const sh={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>\n#include <normal_fragment_begin>'};m.onBeforeCompile(sh,{});
- assert.match(sh.vertexShader,/rootWorld/);assert.match(sh.vertexShader,/dmPlantTone/);assert.match(sh.fragmentShader,/faceDirection/);assert.equal(m.depthWrite,true);assert.ok(m.alphaTest>.2);
+ assert.match(sh.vertexShader,/dmWindWorld/);assert.match(sh.vertexShader,/dmPlantTone/);assert.match(sh.fragmentShader,/faceDirection/);assert.equal(m.depthWrite,true);assert.ok(m.alphaTest>.2);
 });
 test('crown atlas is mip-safe for all original species; Blender fracture variants and texture regenerate scripts accompany the release',()=>{
  const assets=new URL('../assets/pbr/leaf-cluster-original.png',import.meta.url);

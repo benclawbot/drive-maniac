@@ -2,7 +2,9 @@
 // rectangular ring mesh with the exact same material and first-row samples.
 // No distant backdrop photograph or camera-facing landscape billboards.
 import * as T from 'three';
+import {installVertexWind} from './nature-motion.js';
 import {AIR_LOOKS} from './atmosphere.js';
+import {proceduralSkyTint} from './cinematic-lighting.js';
 const TAU=Math.PI*2,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
 const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -200,12 +202,7 @@ function buildHorizonForest(root,surface,spec,mobile,time){
   (pine?pines:broad).push({x:pos.x,y,z:pos.z,h,rot:rand()*TAU,color:palette[Math.floor(rand()*palette.length)],w:.75+rand()*.45});
  }
  const material=new T.MeshStandardMaterial({name:'Far real botanical silhouettes',color:0xffffff,vertexColors:true,roughness:.96,side:T.FrontSide});
- material.onBeforeCompile=s=>{s.uniforms.dmHorizonWind=time;s.vertexShader='uniform float dmHorizonWind;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
- #ifdef USE_INSTANCING
- float dmFarWind=sin(dmHorizonWind*.65+instanceMatrix[3].x*.036+instanceMatrix[3].z*.039);
- transformed.x+=max(0.,position.y-.25)*max(0.,position.y-.25)*dmFarWind*.018;
- #endif`);};
- material.customProgramCacheKey=()=> 'dm-v31-real-horizon-far-tree';
+ installVertexWind(material,{gain:.028});
  const dummy=new T.Object3D();let total=0;
  for(const [pine,items] of [[true,pines],[false,broad]]){
   if(!items.length)continue;const geo=farTree(pine);
@@ -311,7 +308,7 @@ export const SKY_FRAGMENT=`
     vec2 cell=floor(starUV),local=fract(starUV)-.5;
     float aa=max(fwidth(starUV.x),fwidth(starUV.y));
     float rnd=skyHash(cell),star=step(.993,rnd)*(1.-smoothstep(.022,.095+aa*.30,length(local)))*(1.-coverage)*smoothstep(.10,.34,d.y)*(1.-smoothstep(.17,.50,aa));
-    vec3 moonDir=normalize(vec3(.56,.54,-.68));float moon=smoothstep(.99958,.99982,dot(d,moonDir));
+    vec3 moonDir=S;float moon=smoothstep(.99958,.99982,dot(d,moonDir));
     color+=vec3(.69,.83,1.)*(star*.50+moon*.92*(1.-coverage*.82))*dmSkyNight;
    }
   }
@@ -320,12 +317,12 @@ export const SKY_FRAGMENT=`
   #include <colorspace_fragment>
  }
 `;
-export function createProceduralCircuitSky(scene,weather='sun'){
+export function createProceduralCircuitSky(scene,weather='sun',biome=null){
  const time={value:0},night={value:0},u={dmSkyTime:time,dmSkyNight:night,dmSkyTop:{value:new T.Color()},dmSkyHorizon:{value:new T.Color()},dmSkyCloud:{value:new T.Color()},dmSkyShade:{value:new T.Color()},dmSkyCoverage:{value:0},dmSkySun:{value:0}};
  const material=new T.ShaderMaterial({name:'Weather procedural sky without photo',uniforms:u,vertexShader:SKY_VERTEX,fragmentShader:SKY_FRAGMENT,side:T.BackSide,depthWrite:false,depthTest:true,fog:false});
  scene.background=null; // retain scene.environment for HDRI reflections only
  const sky=new T.Mesh(new T.SphereGeometry(1,40,24),material);sky.name='Procedural angular sky';sky.frustumCulled=false;sky.renderOrder=-10000;scene.add(sky);
- function setWeather(w){const look=SKY_LOOKS[w]||SKY_LOOKS.sun;for(const [key,name] of [['top','dmSkyTop'],['horizon','dmSkyHorizon'],['cloud','dmSkyCloud'],['shade','dmSkyShade']])u[name].value.setHex(look[key]);u.dmSkyCoverage.value=look.coverage;u.dmSkySun.value=look.sun;night.value=look.night;}
+ function setWeather(w){const look=SKY_LOOKS[w]||SKY_LOOKS.sun;for(const [key,name] of [['top','dmSkyTop'],['horizon','dmSkyHorizon'],['cloud','dmSkyCloud'],['shade','dmSkyShade']])u[name].value.setHex(key==='top'?proceduralSkyTint(look[key],w,biome):look[key]);u.dmSkyCoverage.value=look.coverage;u.dmSkySun.value=look.sun;night.value=look.night;}
  setWeather(weather);
  return {sky,time,night,setWeather,update(t){time.value=Number.isFinite(t)?t:0;}};
 }
@@ -346,7 +343,7 @@ export function createCircuitHorizon(scene,track,spec,{terrain,bounds,landTextur
  const root=new T.Group();root.name='V31 continuous real distant landscape';scene.add(root);
  const ocean=scene.getObjectByName(spec.biome+' animated water'),waterY=ocean?.position?.y??-.45;
  const surface=buildHorizonTerrain(terrain,spec,{waterY}),mesh=new T.Mesh(surface.geometry,terrain.material);mesh.name='Continuous terrain horizon beyond actual grid';mesh.receiveShadow=true;mesh.castShadow=false;root.add(mesh);
- const far=Math.max(surface.boundary.rx,surface.boundary.rz)+surface.rings.at(-1)+300,sky=createProceduralCircuitSky(scene,spec.weather||'sun');
+ const far=Math.max(surface.boundary.rx,surface.boundary.rz)+surface.rings.at(-1)+300,sky=createProceduralCircuitSky(scene,spec.weather||'sun',spec.biome);
  const trees=buildHorizonForest(root,surface,spec,mobile,sky.time),buildings=buildSkyline(root,surface,spec,mobile,sky.night),water=extendOcean(root,scene,spec,far);
  let triangles=0,batches=0;root.traverse(o=>{if(!o.isMesh)return;batches++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);});
  return {root,sky:sky.sky,surface,mesh,recommendedFar:Math.ceil(far*1.24),stats:{trees,buildings,water,triangles,batches},heightAt:surface.heightAt,update(t){sky.update(t);},setWeather:sky.setWeather};

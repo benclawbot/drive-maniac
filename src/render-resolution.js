@@ -21,6 +21,16 @@ export function resolutionStep(ratio,limits,direction){
 }
 export function classifyFrame(ms){return ms<=18.3?'healthy':ms>23?'slow':'hold';}
 export function playerLod(lod,pixels){return lod==='distant'&&pixels>=35?'medium':lod;}
+// Keep the original high-poly GT3 on the player at exactly the old thresholds.
+// An opponent's far model still preserves the five functional groups and
+// original silhouette/materials; reserve its full high mesh for genuinely
+// close views rather than paying 230k+ triangles for a ~200px silhouette.
+// Separate enter/exit bands avoid rapid LOD switching while orbiting/drifting.
+export function vehicleLod(pixels,previous,isPlayer=false){
+ const high=isPlayer?(previous==='high'?150:185):(previous==='high'?215:265);
+ const lod=pixels>high?'high':pixels>(previous==='far'?115:136)?'far':pixels>(previous==='medium'?74:85)?'medium':'distant';
+ return isPlayer?playerLod(lod,pixels):lod;
+}
 
 // Resizing a WebGL canvas allocates a new empty drawing buffer. Do not do
 // this after drawing the frame (or in a viewport event between frames): the

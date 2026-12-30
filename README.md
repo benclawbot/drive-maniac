@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V36**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V37**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,19 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V37 — baked cinematic material and lighting pass
+
+- The nine generated circuits use deterministic per-route ambient visibility and soft static light fields, baked separately for desktop and mobile scene density. Cascade Cove retains its authored Blender bake. Built-in circuits download and decode only their selected offline atlas instead of casting rays during loading; custom routes receive a bounded one-time approximation.
+- CC0-derived packed normal, roughness and multiscale variation maps extend terrain, cliff, masonry and other scenery material detail beyond the existing asphalt and scanned props. Weather mixes retain local material identity.
+- Shared spatial, height-weighted GPU vertex wind animates foliage with grounded roots and weather-dependent gusts. Static supports stay still; shadows use matching vertex movement. No extra per-plant CPU animation loop.
+- Non-Cascade waterfront circuits reuse the existing baked spectral wave data, with their own pre-baked terrain-derived bathymetry, safe displacement masks, foam and caustic response. Water placement and physical road surfaces are preserved.
+- Rain, snow and night use separately calibrated offline HDRI variants (derived from the CC0 original); sunny Cascade retains its previously approved lighting. Vivid colors and clear road silhouettes remain the intent.
+- Four 48³ log-HDR filmic color grades use one trilinear LUT sample in the existing finish pass; the shader falls back to an analytic grade if an asset is unavailable. No additional screen pass or hardware ray tracing. Low-quality direct rendering still uses weather-specific filmic exposure.
+- Fullscreen toggle remains available in the race HUD, menu and via F. Desktop restores its fullscreen intent after track navigation on the first browser-permitted trusted interaction; deliberate exits are respected. Portrait/landscape remain unlocked.
+- Use screen-space hysteresis to reserve the most detailed rival model for genuine close-ups, with original player LOD thresholds unchanged.
+- Verification: 448 automated checks, 966 native GLES shader variants linked (11 maximum active fragment samplers), and 956 geometry-only camera checks across desktop/mobile. Desktop p95 visible geometry fell from 1,028,478 to 832,147 triangles with rival-only LOD adjustment; peak 1,025,072, max 252 geometry draws. Mobile peak 709,513 triangles. These are diagnostic geometry counts, not measured device FPS. No lane-volume intrusions detected.
+- See [rendering skill](skills/rendering/SKILL.md) and the reproducible scripts in `tools/`. Physical device FPS and visual preference still require a real hardware playtest.
 
 ## V36 — see the next corner
 

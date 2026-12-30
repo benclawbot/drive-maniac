@@ -51,10 +51,37 @@ def uniform(p,n,v):
  else:G.glUniform1f(attr(p,n),float(v))
 
 programs=json.loads(pathlib.Path(sys.argv[1]).read_text() if len(sys.argv)>1 else subprocess.check_output(['node','tools/circuit-three-programs.mjs'],cwd=ROOT,text=True))
+# GLES 3.1+ program-interface introspection reports which linked stage truly
+# uses a sampler (not merely a declaration or a #ifdef inactive uniform).
+# Arrays count once per texture element; shared vertex+fragment samplers count
+# against both stage limits. No texture memory or FPS claims are inferred.
+bind(G,'glGetProgramInterfaceiv',None,[U,U,U,C.POINTER(I)])
+bind(G,'glGetProgramResourceiv',None,[U,U,U,I,C.POINTER(U),I,C.POINTER(I),C.POINTER(I)])
+bind(G,'glGetProgramResourceName',None,[U,U,U,I,C.POINTER(I),P])
+bind(G,'glGetIntegerv',None,[U,C.POINTER(I)])
+SAMPLER_TYPES={0x8B5D,0x8B5E,0x8B5F,0x8B60,0x8B61,0x8B62,0x8DC0,0x8DC1,0x8DC2,0x8DC3,0x8DC4,0x8DC5,0x8DC9,0x8DCA,0x8DCB,0x8DCC,0x8DCD,0x8DCE,0x8DCF,0x8DD0,0x8DD1,0x8DD2,0x8DD3,0x8DD4,0x8DD5,0x8DD6,0x8DD7,0x8DD8,0x9108,0x9109,0x910A,0x8D66,0x900C,0x900D,0x900E,0x900F}
+def sampler_counts(p):
+ interface=0x92E1; count=I();G.glGetProgramInterfaceiv(p,interface,0x92F5,C.byref(count))
+ props=(U*4)(0x92FA,0x92FB,0x9306,0x930A); values=(I*4)();v=f=unique=0; names=[]
+ for i in range(count.value):
+  G.glGetProgramResourceiv(p,interface,i,len(props),props,len(values),None,values)
+  typ,size,vertex,fragment=values
+  if typ not in SAMPLER_TYPES:continue
+  name=C.create_string_buffer(1024);G.glGetProgramResourceName(p,interface,i,len(name),None,name)
+  v+=size*bool(vertex);f+=size*bool(fragment);unique+=size
+  names.append((name.value.decode(),size,bool(vertex),bool(fragment)))
+ return {'vertex':v,'fragment':f,'combined':v+f,'unique':unique,'samplers':names}
+budgets=[]
+for symbol in [0x8B4C,0x8872,0x8B4D]:
+ n=I();G.glGetIntegerv(symbol,C.byref(n));budgets.append(n.value)
+print('Native sampler hardware limits (vertex, fragment, combined):',budgets,flush=True)
+sampler_records=[]
 for q in programs:
  try:
-  p=program(q['vertex'],q['fragment']);G.glDeleteProgram(p)
+  p=program(q['vertex'],q['fragment']);counts=sampler_counts(p);G.glDeleteProgram(p);sampler_records.append({'name':q['name'],**counts})
   print('Linked:',q['name'],flush=True)
  except RuntimeError as ex:raise RuntimeError(q['name']+': '+str(ex)) from ex
 assert G.glGetError()==0
 print('Native GLES programs linked:',len(programs),flush=True)
+for stage in ['vertex','fragment','combined','unique']:
+ worst=max(sampler_records,key=lambda q:q[stage]);print('Peak active samplers ('+stage+'):',json.dumps(worst),flush=True)

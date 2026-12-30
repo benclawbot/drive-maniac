@@ -1,6 +1,7 @@
 // Ambient life around the island: gulls, sailing boats, a lighthouse, hot-air
 // balloons and pennants. All original procedural meshes, none of it collides.
 import * as T from 'three';
+import {installVertexWind,bakeWindWeights} from './nature-motion.js';
 import {routePose,START_LINE,rampElevation,inJumpGap} from './race-engine.js';
 
 const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.75,...extra});
@@ -65,10 +66,7 @@ export function createSceneryLife(scene,track,time,{mobile=false}={}){
  const poles=new T.InstancedMesh(new T.CylinderGeometry(.035,.045,2.2,5),std(0xd9dde0,{metalness:.5,roughness:.35}),valid.length);
  const cloth=new T.PlaneGeometry(1,.52,10,1);cloth.translate(.5,0,0);
  const flagMat=std(0xffffff,{side:T.DoubleSide,roughness:.7});
- flagMat.onBeforeCompile=s=>{s.uniforms.natureTime=time;s.vertexShader='uniform float natureTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
- transformed.z+=sin(position.x*7.0-natureTime*7.5+float(gl_InstanceID)*1.7)*.16*position.x;
- transformed.y*=1.0-position.x*.55;`);};
- flagMat.customProgramCacheKey=()=>'pennant-wave';
+ bakeWindWeights(cloth,x=>Math.max(0,x));installVertexWind(flagMat,{gain:.22,weighted:true,cloth:true});
  const flags=new T.InstancedMesh(cloth,flagMat,valid.length),dummy=new T.Object3D(),tint=new T.Color(),palette=[0xe8322a,0xffcb2f,0x1fb7c9,0xf6f2e6];
  valid.forEach(([i,side],k)=>{
   const q=routePose(track,i,side*(track.width*.5+.95)),y=q.y+rampElevation(i);

@@ -1,0 +1,161 @@
+{
+  "source": "https://polyhaven.com/a/meadow_2",
+  "license": "CC0",
+  "source_sha256": "18155b1114a567d3abcae29a89a4e8c12cb56fcda1edbb107fa79137f9a673f2",
+  "size": [
+    512,
+    256
+  ],
+  "sunYawRadians": -2.061670178918302,
+  "sun": {
+    "skyMean": 1.448294758796692,
+    "groundMean": 0.10357949137687683,
+    "peak": 67021.703125,
+    "skyP95": 0.9856139421463013,
+    "skyP995": 1.9990664720535278,
+    "meanRGB": [
+      0.7246095538139343,
+      0.7271732091903687,
+      0.6986603140830994
+    ]
+  },
+  "variants": {
+    "rain": {
+      "file": "meadow-weather-v37-rain.hdr",
+      "bytes": 275885,
+      "sha256": "b27a42aa52b9f892e1c69be60a743940d674d894ff52421702787f739b8fd5ff",
+      "skyMean": 0.25508639216423035,
+      "groundMean": 0.09056984633207321,
+      "peak": 0.6856937408447266,
+      "skyP95": 0.5285367369651794,
+      "skyP995": 0.6692289113998413,
+      "meanRGB": [
+        0.14299771189689636,
+        0.1767934262752533,
+        0.19134491682052612
+      ]
+    },
+    "snow": {
+      "file": "meadow-weather-v37-snow.hdr",
+      "bytes": 292888,
+      "sha256": "4e73653a4cc4a0f2832649187299e223726f2976c1677d31373ba71404f5e5f5",
+      "skyMean": 0.2698882520198822,
+      "groundMean": 0.10346709936857224,
+      "peak": 1.0048531293869019,
+      "skyP95": 0.7317681312561035,
+      "skyP995": 0.9910547137260437,
+      "meanRGB": [
+        0.1569393426179886,
+        0.18716338276863098,
+        0.22822938859462738
+      ]
+    },
+    "night": {
+      "file": "meadow-weather-v37-night.hdr",
+      "bytes": 282764,
+      "sha256": "6eda728197cfcc79e862268c85ccda87e0b5e805c0fe37e5818c3af174fbc8a5",
+      "skyMean": 0.023584680631756783,
+      "groundMean": 0.00894027017056942,
+      "peak": 0.8085593581199646,
+      "skyP95": 0.0734504908323288,
+      "skyP995": 0.14035436511039734,
+      "meanRGB": [
+        0.011914782226085663,
+        0.016575099900364876,
+        0.024822862818837166
+      ]
+    }
+  },
+  "bouncePalette": {
+    "alpine": {
+      "base": "snow",
+      "accent": "rocky-dirt",
+      "measuredLinear": [
+        0.35532593727111816,
+        0.3167286813259125,
+        0.29538124799728394
+      ],
+      "groundHex": 13490142
+    },
+    "neon": {
+      "base": "pavers",
+      "accent": "field-soil",
+      "measuredLinear": [
+        0.1530454009771347,
+        0.12453103065490723,
+        0.09307818114757538
+      ],
+      "groundHex": 9147545
+    },
+    "vineyard": {
+      "base": "grass",
+      "accent": "field-soil",
+      "measuredLinear": [
+        0.2661153972148895,
+        0.19775937497615814,
+        0.0951153114438057
+      ],
+      "groundHex": 12166754
+    },
+    "rainforest": {
+      "base": "forest-moss",
+      "accent": "leaf-litter",
+      "measuredLinear": [
+        0.3040286898612976,
+        0.18262237310409546,
+        0.06269487738609314
+      ],
+      "groundHex": 4546883
+    },
+    "canyon": {
+      "base": "rocky-dirt",
+      "accent": "coastal-sand",
+      "measuredLinear": [
+        0.27845701575279236,
+        0.1730613112449646,
+        0.08627703040838242
+      ],
+      "groundHex": 12880986
+    },
+    "docks": {
+      "base": "pavers",
+      "accent": "coastal-sand",
+      "measuredLinear": [
+        0.1718492954969406,
+        0.13828130066394806,
+        0.10051687061786652
+      ],
+      "groundHex": 8360589
+    },
+    "zen": {
+      "base": "grass",
+      "accent": "pavers",
+      "measuredLinear": [
+        0.2625594437122345,
+        0.19787658751010895,
+        0.10002294927835464
+      ],
+      "groundHex": 9740140
+    },
+    "autumn": {
+      "base": "leaf-litter",
+      "accent": "forest-moss",
+      "measuredLinear": [
+        0.33803677558898926,
+        0.20449483394622803,
+        0.08424171805381775
+      ],
+      "groundHex": 12817750
+    },
+    "island": {
+      "base": "grass",
+      "accent": "coastal-sand",
+      "measuredLinear": [
+        0.28491929173469543,
+        0.21150963008403778,
+        0.10255400091409683
+      ],
+      "groundHex": 8825463
+    }
+  }
+}

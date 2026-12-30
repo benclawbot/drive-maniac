@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {resolutionLimits,resolutionStep,classifyFrame,playerLod} from '../src/render-resolution.js';
+import {resolutionLimits,resolutionStep,classifyFrame,playerLod,vehicleLod} from '../src/render-resolution.js';
 test('High density portrait phone renders substantially more actual pixels, within budget',()=>{
  const p=resolutionLimits(390,820,2.37,true,'auto');
  assert.ok(p.start>1.45&&p.ceiling>1.8);assert.ok(390*820*p.start**2<=900001);assert.ok(390*820*p.ceiling**2<=1350001);
@@ -15,4 +15,11 @@ test('Same-area rotation does not move the pixel budget; benchmark remains exact
 test('Low profile explicitly bounds mobile workload; only a visible player avoids the cheapest LOD',()=>{
  const r=resolutionLimits(390,820,2.37,true,'low');assert.ok(r.ceiling**2*390*820<=520001);assert.equal(r.start,r.ceiling);
  assert.equal(playerLod('distant',35),'medium');assert.equal(playerLod('distant',20),'distant');assert.equal(playerLod('high',220),'high');
+});
+test('V37 reserves ultra-detailed opponent mesh for genuinely close screen footprints, without altering player thresholds',()=>{
+ const original=(px,prev)=>playerLod(px>(prev==='high'?150:185)?'high':px>(prev==='far'?115:136)?'far':px>(prev==='medium'?74:85)?'medium':'distant',px);
+ for(const prev of ['high','far','medium','distant',undefined])for(let px=0;px<=400;px++)assert.equal(vehicleLod(px,prev,true),original(px,prev));
+ assert.equal(vehicleLod(220,'far',false),'far');assert.equal(vehicleLod(266,'far',false),'high');
+ assert.equal(vehicleLod(220,'high',false),'high');assert.equal(vehicleLod(214,'high',false),'far');
+ assert.equal(vehicleLod(265,'far',false),'far');assert.equal(vehicleLod(136,'far',false),'far');
 });

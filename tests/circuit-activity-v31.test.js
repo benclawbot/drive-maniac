@@ -61,8 +61,8 @@ test('wood, metal and path detail use supplied PBR maps and hubs contain separat
  assert.equal(group.getObjectByName('Roadside activity baked ground').material.map,sand);
  assert.equal(group.getObjectByName('Roadside activity baked stone').material.map,rock);
  assert.equal(group.getObjectByName('Roadside activity cyl|metal|moving').material.map,metal);
- const pennants=group.getObjectByName('Roadside activity pennant|cloth|moving');assert.ok(pennants.count>=activity.hubs.length*5);
+ const pennants=group.getObjectByName('Roadside activity pennant|flagCloth|moving');assert.ok(pennants.count>=activity.hubs.length*5);
  const color=new T.Color(),colors=new Set();for(let i=0;i<pennants.count;i++){pennants.getColorAt(i,color);colors.add(color.getHex());}assert.ok(colors.size>=3);
- const old=Array.from(pennants.instanceMatrix.array.slice(0,pennants.count*16));activity.update(1.42);assert.notDeepEqual(Array.from(pennants.instanceMatrix.array.slice(0,pennants.count*16)),old);
+ const old=Array.from(pennants.instanceMatrix.array.slice(0,pennants.count*16));activity.update(1.42);assert.deepEqual(Array.from(pennants.instanceMatrix.array.slice(0,pennants.count*16)),old);const shader={uniforms:{},vertexShader:'#include <begin_vertex>'};pennants.material.onBeforeCompile(shader,{});assert.match(shader.vertexShader,/dmWindWeight/);assert.ok(pennants.geometry.attributes.dmWindWeight.array.includes(0));
  assert.equal(activity.stats.batches<=18,true);
 });

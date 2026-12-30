@@ -1,7 +1,10 @@
+import {installCircuitBakedLighting} from './circuit-baked-light.js';
 // Generated themed scenery for the nine new circuits. All geometry and pigments
 // are original; the shared existing scan textures retain their recorded licenses.
 // Road meshes and terrain shoulder elevations come from the exact racing samples.
 import * as T from 'three';
+import {bindRelief,reliefAvailable,installSceneryRelief} from './scenery-relief-v37.js';
+import {installVertexWind,bakeWindWeights} from './nature-motion.js';
 import { tuneRoadSurface,surfaceWeather } from './road-surface.js';
 import {buildBotanicalWorld} from './circuit-nature.js';
 import {planVegetationCorridor,createRoadsideVegetation} from './roadside-corridor.js';
@@ -9,6 +12,7 @@ import {createCircuitLandmarks} from './circuit-landmarks-v31.js';
 import {createCircuitActivity} from './circuit-activity-v31.js';
 import {createScannedPropKit} from './scanned-props-v32.js';
 import {installDirtSurfaceShader} from './circuit-surfaces.js';
+import {bakeCircuitBathymetry,createCircuitWaterMaterial,selectCircuitWaterBake} from './ocean-material.js';
 const clamp=T.MathUtils.clamp,mix=T.MathUtils.lerp;
 const smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const tau=Math.PI*2;
@@ -27,7 +31,7 @@ const colors={
 };
 const waterBiomes=new Set(['island','docks','rainforest','zen','autumn']);
 const material=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.79,...extra});
-function batcher(group,crags=null){
+function batcher(group,crags=null,tex=null){
  const batches=new Map(),geo={
   box:new T.BoxGeometry(1,1,1), cylinder:new T.CylinderGeometry(.48,.55,1,10),
   cone:new T.ConeGeometry(.58,1,12), ball:new T.SphereGeometry(.5,12,8),
@@ -62,6 +66,8 @@ function batcher(group,crags=null){
   m.onBeforeCompile=function(sh,r){old.call(this,sh,r);sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n#if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)\n totalEmissiveRadiance*=vColor.rgb;\n#endif');};
   m.customProgramCacheKey=()=>prior+'-colored-facade-emission-v31';
  }
+ installSceneryRelief(m,tex,{scale:/wood|bark/.test(key)?.66:.47,strength:/stone|rock|mesa|mountain/i.test(key)?.72:.49});
+ if(key==='crop')installVertexWind(m,{gain:.08,base:.50});
  mats.set(key,m);}batches.set(id,{geometry:geo[kind],material:mats.get(key),items:[]});}return batches.get(id);};
  function put(kind,key,pos,scale,col,rot=0,opts={}){if(kind==='rock'&&geo.crag0)kind='crag'+(Math.abs(Math.floor(pos[0]*13.7+pos[2]*29.1+scale[0]*.74))%Object.keys(geo).filter(k=>k.startsWith('crag')).length);const b=obtain(kind,key,opts);dummy.position.set(...pos);dummy.scale.set(...scale);if(rot?.isQuaternion)dummy.quaternion.copy(rot);else if(Array.isArray(rot))dummy.rotation.set(...rot);else dummy.rotation.set(0,rot,0);dummy.updateMatrix();b.items.push([dummy.matrix.clone(),new T.Color(col)]);}
  function beam(key,a,b,width,col,opts={}){const delta=V(...b).sub(V(...a)),q=new T.Quaternion().setFromUnitVectors(V(0,1,0),delta.clone().normalize());put('beam',key,a.map((x,i)=>(x+b[i])*.5),[width,delta.length(),width],col,q,opts);}
@@ -202,10 +208,12 @@ function terrainMesh(group,track,spec,near,hf,bounds,tex){
  // derivative detail give convincing terrain at close chase-camera distance.
  if(tex?.grass&&tex?.rock&&tex?.sand){
   m.map=tex.biomeBase||tex.grass;
+  const baked=reliefAvailable(tex);
   m.onBeforeCompile=sh=>{
    sh.uniforms.dmGroundGrass={value:tex.biomeBase||tex.grass};sh.uniforms.dmGroundRock={value:tex.rock};sh.uniforms.dmGroundSand={value:tex.biomeAccent||tex.sand};
    sh.vertexShader='attribute vec3 dmTerrainFacies; varying vec3 dmGroundWorld,dmGroundFacies;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    dmGroundWorld=(modelMatrix*vec4(position,1.)).xyz;dmGroundFacies=dmTerrainFacies;`);
+   if(baked)bindRelief(sh,tex,{biome:true});
    sh.fragmentShader='varying vec3 dmGroundWorld,dmGroundFacies; uniform sampler2D dmGroundGrass,dmGroundRock,dmGroundSand;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP
    vec3 wp=dmGroundWorld;
    vec3 gn=normalize(cross(dFdx(wp),dFdy(wp)));if(gn.y<0.)gn=-gn;
@@ -234,23 +242,40 @@ function terrainMesh(group,track,spec,near,hf,bounds,tex){
    sWeight=max(sWeight,furrow*.70*fieldPatch);`:b==='autumn'||b==='rainforest'?`sWeight=max(sWeight,smoothstep(.37,.79,dmPatch)*.52);`:''}
    vec3 scanned=mix(mix(grass,rock,rWeight),sand,sWeight);
    float dmGroundLuma=dot(scanned,vec3(.21,.72,.07));
+   ${baked?`// Offline-derived packed normal/noise/roughness, blended by the
+   // exact same facies weights as the underlying real color scans.
+   vec3 dmGroundRockAxis=dmReliefAxis(rw);
+   vec4 dmGroundRockPack=texture2D(dmReliefRock,dmReliefUV(wp,dmGroundRockAxis,.43));
+   vec4 dmGroundBasePack=texture2D(dmReliefBase,uv);
+   vec2 dmGroundSandUV=mat2(.94,.34,-.34,.94)*wp.xz*.41+vec2(.12,.28);
+   vec4 dmGroundSandPack=texture2D(dmReliefAccent,dmGroundSandUV);
+   float dmGroundNoise=texture2D(dmReliefBase,mat2(.81,-.58,.58,.81)*wp.xz*.037+vec2(.13,.61)).b;
+   vec3 dmRockN=dmReliefWorld(dmGroundRockPack.rg,dmGroundRockAxis)*smoothstep(.34,.72,max(rw.x,max(rw.y,rw.z)));
+   vec2 dmSandN=mat2(.94,-.34,.34,.94)*(dmGroundSandPack.rg*2.-1.);
+   vec3 dmGroundBakedNormal=mix(mix(dmReliefWorld(dmGroundBasePack.rg,vec3(0.,1.,0.)),dmRockN,rWeight),vec3(dmSandN.x,0.,dmSandN.y),sWeight);
+   vec4 dmGroundBakedFacies=mix(mix(dmGroundBasePack,dmGroundRockPack,rWeight),dmGroundSandPack,sWeight);
+   `:''}
    float dmBeds=.5+.5*sin(wp.y*3.7+wp.x*.18-wp.z*.07+sin(wp.x*.15+wp.z*.14)*1.6);
-   float groundMacro=.5+.5*sin(wp.x*.081+sin(wp.z*.11))*cos(wp.z*.07-wp.x*.045);
+   float groundMacro=${baked?'dmGroundNoise':'.5+.5*sin(wp.x*.081+sin(wp.z*.11))*cos(wp.z*.07-wp.x*.045)'};
    vec3 scanColor=scanned/max(.075,dmGroundLuma);
    float grain=clamp(.21+dmGroundLuma*2.10,.33,1.34);
    diffuseColor.rgb*=mix(vec3(1.),clamp(scanColor,.48,1.58),.40)*grain*(.70+groundMacro*.30+dmPatch*.08)*mix(1.,.72+dmBeds*.36,rWeight);
    ${b==='vineyard'?`diffuseColor.rgb*=1.-fieldPatch*furrow*.28;`:''}
+   ${baked?'diffuseColor.rgb*=.90+.20*dmGroundBakedFacies.b;':''}
    #else
    float dmGroundLuma=.4;
    #endif`);
+   if(baked)sh.fragmentShader=sh.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   roughnessFactor=clamp(mix(roughnessFactor,dmGroundBakedFacies.a,.65),.32,.99);`);
    sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
    vec3 dmGroundDx=dFdx(-vViewPosition),dmGroundDy=dFdy(-vViewPosition);
    vec3 dmGroundR1=cross(dmGroundDy,normal),dmGroundR2=cross(normal,dmGroundDx);
    float dmGroundDet=dot(dmGroundDx,dmGroundR1);
    vec3 dmGroundGradient=sign(dmGroundDet)*(dFdx(dmGroundLuma)*dmGroundR1+dFdy(dmGroundLuma)*dmGroundR2);
-   normal=normalize(max(abs(dmGroundDet),1e-8)*normal-dmGroundGradient*.065);
+   normal=normalize(max(abs(dmGroundDet),1e-8)*normal-dmGroundGradient*${baked?'.035':'.065'});
+   ${baked?'normal=dmReliefApply(normal,dmGroundBakedNormal,mix(.53,.76,rWeight));':''}
    `);
-  };m.customProgramCacheKey=()=> 'dm33-scanned-terrain-'+b;
+  };m.customProgramCacheKey=()=> 'dm33-scanned-terrain-'+b+'-relief-v37-'+baked;
  }else if(tex?.grass)m.map=tex.grass;
  const mesh=new T.Mesh(g,m);mesh.name='Route-conforming '+b+' terrain';mesh.receiveShadow=true;group.add(mesh);return mesh;
 }
@@ -401,7 +426,7 @@ function palmsGeo(){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
 }
 function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
- const rng=random(spec.seed||123),b=spec.biome,palette=colors[b]||colors.island,B=batcher(group,options.crags),{beam}=B;
+ const rng=random(spec.seed||123),b=spec.biome,palette=colors[b]||colors.island,B=batcher(group,options.crags,tex),{beam}=B;
  const reservations=[],treePoses=[],authored=!!(options.treesHigh&&options.treesFar&&options.treesDistant&&leafTex);
  function put(kind,key,pos,scale,col,rot=0,opts={}){
   if(/^(plaster|tower|container|pagodaPlaster|silo|mesaLayer|mountain|warehouse|villageAnnex|shelter|gardenPavilion)$/.test(key))reservations.push({x:pos[0],z:pos[2],r:Math.max(scale[0],scale[2])*.54});
@@ -526,7 +551,7 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
  if(b==='docks'){
   const shipping=[0xdd6839,0xe5b741,0x4484af,0x337f82,0x9da5a1];
   for(let i=0;i<62;i++){const [x,z]=pos(rng()*1.75-.88,rng()*1.55-.78);if(!clear(x,z,4)||ground(x,z)<-.2)continue;const y=ground(x,z),stacks=1+Math.floor(rng()*3),c=pick(shipping);
-   for(let j=0;j<stacks;j++){const yy=y+(j+.5)*2.1;put('box','container',[x,yy,z],[6.25,2.0,2.7],j===0?c:pick(shipping),0,{metalness:.35,roughness:.59,map:tex?.rock||null});for(let k=0;k<12;k++){for(let s of [-1,1])put('box','containerRib',[x-2.92+k*.53,yy,z+s*1.37],[.079,1.93,.085],0xffffff,0,{metalness:.24,roughness:.7});}}
+   for(let j=0;j<stacks;j++){const yy=y+(j+.5)*2.1;put('box','container',[x,yy,z],[6.25,2.0,2.7],j===0?c:pick(shipping),0,{metalness:.35,roughness:.59,map:tex?.metal||tex?.rock||null,normalMap:tex?.metalNormal||null,roughnessMap:tex?.metalArm||null});for(let k=0;k<12;k++){for(let s of [-1,1])put('box','containerRib',[x-2.92+k*.53,yy,z+s*1.37],[.079,1.93,.085],0xffffff,0,{metalness:.24,roughness:.7});}}
   }
   for(const [u,v] of [[-.85,-.82],[.88,.67],[-.7,.84]]){const [x,z]=pos(u,v);if(!clear(x,z,3))continue;const y=ground(x,z);for(let s of [-1,1]){beam('crane',[x+s*2,y,z-2],[x+s*1.4,y+12,z],.53,0xe5ac2f,{metalness:.22,roughness:.55});beam('crane',[x+s*2,y,z+2],[x+s*1.4,y+12,z],.53,0xe5ac2f);}beam('crane',[x-2,y+12,z],[x+9,y+12,z],.57,0xefbe3b);beam('crane',[x,y+12,z],[x+5,y+17,z],.35,0xe6a731);beam('wire',[x+5,y+17,z],[x+9,y+12,z],.13,0x454c50);beam('wire',[x+8,y+12,z],[x+8,y+6,z],.09,0x454c50);put('box','container',[x+8,y+5.7,z],[2.0,.5,1.1],0x5f6c73,0,paint);}
  }
@@ -582,22 +607,17 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
   if(!items.length)return;const inst=new T.InstancedMesh(geo,mat,items.length),o=new T.Object3D();inst.name=name;inst.castShadow=false;inst.receiveShadow=true;
   items.forEach(([p,s,a,c],i)=>{o.position.set(...p);o.scale.set(...s);o.rotation.set(0,a,0);o.updateMatrix();inst.setMatrixAt(i,o.matrix);inst.setColorAt(i,new T.Color(c));});inst.computeBoundingSphere();group.add(inst);foliageMaterials.push(mat);
  };
- const sway={value:0};const botanical=authored?buildBotanicalWorld(group,spec,treePoses,{...options,leafTex,barkTex:tex?.rock,time:sway}):null;const wind=m=>{m.onBeforeCompile=s=>{s.uniforms.dmCircuitWind=sway;s.vertexShader='uniform float dmCircuitWind;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
- #ifdef USE_INSTANCING
- float dmWindPhase=dot(instanceMatrix[3].xz,vec2(.12,.17));
- transformed.x+=sin(dmCircuitWind*1.7+dmWindPhase+position.y)*max(0.,position.y)*.025;
- transformed.z+=cos(dmCircuitWind*1.2+dmWindPhase)*max(0.,position.y)*.02;
- #endif`);};if(m.map===leafTex){const old=m.onBeforeCompile;m.onBeforeCompile=s=>{old(s);s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP
+ const sway={value:0};const botanical=authored?buildBotanicalWorld(group,spec,treePoses,{...options,leafTex,barkTex:tex?.rock,time:sway}):null;const wind=(m,opts={})=>{if(m.map===leafTex){const old=m.onBeforeCompile;m.onBeforeCompile=s=>{old(s);s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP
  vec4 crownScan=texture2D(map,vMapUv);
  float crownLuma=dot(crownScan.rgb,vec3(.21,.72,.07));
  diffuseColor.rgb*=clamp(.65+crownLuma*.82,.58,1.22);
  diffuseColor.a*=crownScan.a;
- #endif`);};}m.customProgramCacheKey=()=> 'dm-procedural-circuit-canopy-'+(m.map===leafTex);return m;};
+ #endif`);};}m.customProgramCacheKey=()=> 'dm-procedural-circuit-canopy-'+(m.map===leafTex);return installVertexWind(m,{gain:.09,...opts});};
  addCrowns('Branch leaf sprays',leaflet,leafItems,wind(material(0xffffff,{map:leafTex||null,alphaTest:leafTex?.isTexture ? .29 : 0,side:T.DoubleSide,alphaToCoverage:true,roughness:.91})));
- addCrowns('Curved palm fronds',palmsGeo(),palmItems,wind(material(0xffffff,{map:tex?.grass||null,side:T.DoubleSide,roughness:.78})));
+ addCrowns('Curved palm fronds',bakeWindWeights(palmsGeo(),(x,y,z)=>Math.min(1,Math.hypot(x,z))**2),palmItems,wind(material(0xffffff,{map:tex?.grass||null,side:T.DoubleSide,roughness:.78}),{gain:.12,weighted:true,cloth:true}));
  // Conifers: many individual boughs, frosted slope palette, not a single cone.
- const pine=new T.ConeGeometry(.64,1,8,2);addCrowns('Layered alpine boughs',pine,pineItems,material(0xffffff,{map:tex?.grass||null,roughness:.96}));
- if(b==='alpine')addCrowns('Snow on conifer boughs',pine,pineItems.filter((_,i)=>i%3===0).map(([p,s,a])=>[[p[0],p[1]+s[1]*.22,p[2]],[s[0]*.76,s[1]*.86,s[2]*.76],a,0xe4f0fa]),material(0xffffff,{roughness:.89,map:tex?.rock||null}));
+ const pine=bakeWindWeights(new T.ConeGeometry(.64,1,8,2),(x,y,z)=>Math.min(1,Math.hypot(x,z)*1.56));addCrowns('Layered alpine boughs',pine,pineItems,installVertexWind(material(0xffffff,{map:tex?.grass||null,roughness:.96}),{gain:.025,base:1,weighted:true}));
+ if(b==='alpine')addCrowns('Snow on conifer boughs',pine,pineItems.filter((_,i)=>i%3===0).map(([p,s,a])=>[[p[0],p[1]+s[1]*.22,p[2]],[s[0]*.76,s[1]*.86,s[2]*.76],a,0xe4f0fa]),installVertexWind(material(0xffffff,{roughness:.89,map:tex?.rock||null}),{gain:.025,base:1,weighted:true}));
  return {update(t,camera){sway.value=t;botanical?.update(t,camera);corridor.update(t,camera);activity.update(t,camera);landmarks.update(t,camera);},setWeather(w){activity.setWeather(w);},batchCount,treeCount:treePoses.length,groundCoverCount,botanical,corridor,landmarks,activity,scannedProps,vegetationPlan};
 }
 function createTreeContactShadows(group,track,near,ground,poses){
@@ -711,40 +731,31 @@ function decorateScenicLandscape({group,track,spec,near,ground,bb,rng,put,beam,p
    if(prev!==null)idx.push(prev,k,prev+1,prev+1,k,k+1);prev=k;
   }
  }
- if(idx.length){const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();const mesh=new T.Mesh(geo,material(b==='neon'||b==='docks'?0x888f8e:0xb4a17e,{map:tex?.sand||null,roughness:.94,side:T.DoubleSide}));mesh.name='Terrain conforming scenic side paths';mesh.receiveShadow=true;group.add(mesh);}
+ if(idx.length){const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();const mesh=new T.Mesh(geo,material(b==='neon'||b==='docks'?0x888f8e:0xb4a17e,{map:tex?.sand||null,roughness:.94,side:T.DoubleSide}));installSceneryRelief(mesh.material,tex,{scale:.41,strength:.51});mesh.name='Terrain conforming scenic side paths';mesh.receiveShadow=true;group.add(mesh);}
 }
-function makeWater(group,spec,bb,tex,track,hf){
- if(!waterBiomes.has(spec.biome))return {update(){},setWeather(){}};
- const c=spec.biome==='rainforest'?0x297d88:spec.biome==='docks'?0x246f8a:0x2caab6;
- const time={value:0},rain={value:0},waterY=Math.min(-.45,...track.samples.map(p=>p.y-Math.abs(p.bank)*track.width*.5-.14));
- // Bake a small, deterministic bathymetry field from the actual generated terrain.
- // Water outside this local rectangle is deep ocean; no screen-space reflection.
- const ds=128,depthData=new Uint8Array(ds*ds*4),depthMin=V(bb.cx-bb.rx-45,0,bb.cz-bb.rz-45),depthSize=new T.Vector2(bb.rx*2+90,bb.rz*2+90);
- for(let j=0;j<ds;j++)for(let i=0;i<ds;i++){const x=depthMin.x+i/(ds-1)*depthSize.x,z=depthMin.z+j/(ds-1)*depthSize.y,depth=clamp((waterY-hf(x,z))/3.0,0,1),k=(j*ds+i)*4;depthData[k]=Math.round(depth*255);depthData[k+3]=255;}
- const depthTex=new T.DataTexture(depthData,ds,ds,T.RGBAFormat);depthTex.minFilter=depthTex.magFilter=T.LinearFilter;depthTex.generateMipmaps=false;depthTex.needsUpdate=true;
- const m=new T.MeshPhysicalMaterial({color:c,roughness:.18,metalness:.05,clearcoat:1,clearcoatRoughness:.12,envMapIntensity:1.2,side:T.DoubleSide});
- m.onBeforeCompile=s=>{s.uniforms.dmWaterTime=time;s.uniforms.dmWaterRain=rain;s.uniforms.dmWaterDepth={value:depthTex};s.uniforms.dmWaterDepthMin={value:new T.Vector2(depthMin.x,depthMin.z)};s.uniforms.dmWaterDepthSize={value:depthSize};s.vertexShader='varying vec3 dmCircuitWaterWorld;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ndmCircuitWaterWorld=(modelMatrix*vec4(position,1.)).xyz;');s.fragmentShader='uniform float dmWaterTime; uniform float dmWaterRain; uniform sampler2D dmWaterDepth; uniform vec2 dmWaterDepthMin; uniform vec2 dmWaterDepthSize; varying vec3 dmCircuitWaterWorld;\n'+s.fragmentShader;
- s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- vec2 wp=dmCircuitWaterWorld.xz;
- float dmRipA=sin(wp.x*1.45+wp.y*.74+dmWaterTime*1.65);
- float dmRipB=sin(wp.y*2.12-wp.x*.31-dmWaterTime*1.33);
- vec2 dmWaterUV=(wp-dmWaterDepthMin)/dmWaterDepthSize;
- float dmDepth=texture2D(dmWaterDepth,clamp(dmWaterUV,0.,1.)).r;
- if(any(lessThan(dmWaterUV,vec2(0.)))||any(greaterThan(dmWaterUV,vec2(1.))))dmDepth=1.;
- float dmShallow=1.-smoothstep(.04,.70,dmDepth);
- vec3 dmDeep=diffuseColor.rgb*vec3(.34,.67,.90);
- vec3 dmShallowColor=diffuseColor.rgb*vec3(1.45,1.35,.87)+vec3(.013,.045,.025);
- float dmWash=.5+.5*sin(dmDepth*49.-dmWaterTime*2.6+dmRipA*.4+dmRipB*.22);
- float dmFoam=(1.-smoothstep(.025,.13,dmDepth))*smoothstep(.58,.95,dmWash)*smoothstep(-.55,.65,dmRipA);
- diffuseColor.rgb=mix(mix(dmDeep,dmShallowColor,dmShallow)*(.94+.065*dmRipA*dmRipB),vec3(.7,.84,.82),dmFoam*.70);
- `);
- s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
- vec3 waterNormal=normalize(vec3(.045*cos(dmCircuitWaterWorld.x*.9+dmCircuitWaterWorld.z*.6+dmWaterTime),1.,.07*cos(dmCircuitWaterWorld.z*1.1-dmWaterTime*1.23)));
- normal=normalize(mix(normal,normalize(mat3(viewMatrix)*waterNormal),.65+dmWaterRain*.15));`);
- };m.customProgramCacheKey=()=> 'dm-circuit-animated-water';
- const ocean=spec.biome==='island'||spec.biome==='docks';const g=ocean?new T.PlaneGeometry(430,430):new T.PlaneGeometry(bb.rx*1.65,bb.rz*1.65);
- g.rotateX(-Math.PI/2);const mesh=new T.Mesh(g,m);mesh.name=spec.biome+' animated water';mesh.position.set(bb.cx,waterY,bb.cz);mesh.receiveShadow=true;group.add(mesh);
- return {waterY,update(t){time.value=t;},setWeather(w){rain.value=w==='rain'?1:0;}};
+function makeWater(group,spec,bb,tex,track,hf,mobile=false,terrain=null,bakedWater=null){
+ if(!waterBiomes.has(spec.biome))return {update(){},setWeather(){},source:'none'};
+ const time={value:0},waterY=Math.min(-.45,...track.samples.map(p=>p.y-Math.abs(p.bank)*track.width*.5-.14));
+ const ocean=spec.biome==='island'||spec.biome==='docks',W=ocean?430:bb.rx*1.65,D=ocean?430:bb.rz*1.65;
+ const segments=ocean?(mobile?88:112):(mobile?48:64);
+ const packed=terrain&&selectCircuitWaterBake(bakedWater,track,terrain,bb,waterY,mobile,W,D,segments);
+ const bathy=packed?.bathy||bakeCircuitBathymetry(hf,waterY,bb);
+ const m=createCircuitWaterMaterial(time,bathy,{biome:spec.biome,center:new T.Vector2(bb.cx,bb.cz),halfExtent:new T.Vector2(W*.5,D*.5)});
+ const g=new T.PlaneGeometry(W,D,segments,segments);g.rotateX(-Math.PI/2);
+ // Baked conservative displacement mask: no crest enters any driving deck
+ // or shoulder, even when the lower crossing is very close to sea level.
+ const p=g.attributes.position,mask=new Float32Array(p.count*3);let near,guard;
+ if(!packed){near=locator(track);guard=track.width*.5+2.75+Math.hypot(W/segments,D/segments);}
+ for(let i=0;i<p.count;i++){
+  let safety;
+  if(packed)safety=packed.mask[i];
+  else{const x=p.getX(i)+bb.cx,z=p.getZ(i)+bb.cz,q=near(x,z),depth=waterY-hf(x,z);safety=smooth(guard,guard+9.0,q.d)*smooth(.15,1.30,depth);}
+  mask[i*3]=safety;mask[i*3+1]=mask[i*3+2]=1;
+ }
+ g.setAttribute('color',new T.BufferAttribute(mask,3));
+ const mesh=new T.Mesh(g,m);mesh.name=spec.biome+' animated water';mesh.position.set(bb.cx,waterY,bb.cz);mesh.receiveShadow=true;mesh.castShadow=false;mesh.renderOrder=1;group.add(mesh);
+ const source=packed?'offline':'custom-once';mesh.userData.bathymetrySource=source;
+ return {waterY,source,update(t){time.value=t;},setWeather(w){m.userData.setWeather(w);}};
 }
 function addStuntMarkings(group,track,hf){
  if(!track.stunts?.length)return;
@@ -768,11 +779,12 @@ function addStuntMarkings(group,track,hf){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(ind);g.computeVertexNormals();
  const m=material(0xf3ca39,{roughness:.51,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});const mesh=new T.Mesh(g,m);mesh.name='Stunt ramp edge chevrons';mesh.receiveShadow=true;group.add(mesh);
 }
-export function createCircuitWorld(scene,track,spec,{scan={},landTextures={},roadProbe=null,foliage=null,treesHigh=null,treesFar=null,treesDistant=null,crags=null,mobile=false,scannedProps=null}={}){
+export function createCircuitWorld(scene,track,spec,{scan={},landTextures={},roadProbe=null,foliage=null,treesHigh=null,treesFar=null,treesDistant=null,crags=null,mobile=false,scannedProps=null,skipLightingBake=false,bakedWater=null}={}){
  const group=new T.Group();group.name=spec.name+' generated world';scene.add(group);
  const near=locator(track),groundNear=locator(track,{groundOnly:true}),bounds=routeBounds(track),hf=heightField(track,spec,groundNear,bounds);
  const terrain=terrainMesh(group,track,spec,groundNear,hf,bounds,landTextures),ground=terrainHeightSampler(terrain),road=createRoad(group,track,spec,scan,roadProbe,landTextures,ground,groundNear);
  addStuntMarkings(group,track,ground);
- const water=makeWater(group,spec,bounds,landTextures,track,ground),scenery=buildScenery(group,track,spec,near,ground,bounds,landTextures,foliage,{treesHigh,treesFar,treesDistant,crags,mobile,waterY:water.waterY,scannedProps});
- return {group,terrain,road,fallPaths:[],bounds,update(t,camera){water.update(t);scenery.update(t,camera);},setWeather(w){water.setWeather(w);scenery.setWeather(w);},get stats(){return {sceneryBatches:scenery.batchCount,trees:scenery.treeCount,groundCover:scenery.groundCoverCount,botanical:scenery.botanical?.stats||null,corridor:scenery.corridor.stats,landmarks:scenery.landmarks.stats,activity:scenery.activity.stats,scannedProps:scenery.scannedProps.stats,coverage:scenery.vegetationPlan.stats};}};
+ const water=makeWater(group,spec,bounds,landTextures,track,ground,mobile,terrain,bakedWater),scenery=buildScenery(group,track,spec,near,ground,bounds,landTextures,foliage,{treesHigh,treesFar,treesDistant,crags,mobile,waterY:water.waterY,scannedProps});
+ const bakedLighting=installCircuitBakedLighting(group,track,spec,terrain,ground,{mobile,skip:skipLightingBake});
+ return {group,terrain,road,bakedLighting,waterBake:water.source,fallPaths:[],bounds,update(t,camera){water.update(t);scenery.update(t,camera);},setWeather(w){water.setWeather(w);scenery.setWeather(w);},get stats(){return {waterBake:water.source,sceneryBatches:scenery.batchCount,trees:scenery.treeCount,groundCover:scenery.groundCoverCount,botanical:scenery.botanical?.stats||null,corridor:scenery.corridor.stats,landmarks:scenery.landmarks.stats,activity:scenery.activity.stats,scannedProps:scenery.scannedProps.stats,coverage:scenery.vegetationPlan.stats};}};
 }

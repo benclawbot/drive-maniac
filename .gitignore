@@ -23,3 +23,7 @@ dist/assets/audio/
 
 # Personal/noncommercial Mozart track: keep authorized copy out of public source clones.
 assets/audio/roll-with-the-tide-a-c56d31885f84.mp3
+
+# Local Python diagnostic caches.
+__pycache__/
+*.pyc

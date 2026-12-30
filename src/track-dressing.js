@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {installVertexWind} from './nature-motion.js';
 import {routePose,START_LINE,inJumpGap,rampElevation} from './race-engine.js';
 const seeded=(seed)=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 function geometry(positions,colors,indices){
@@ -64,8 +65,8 @@ function replaceUnderstorey(scene){
  const random=seeded(0xc0febabe),dummy=new T.Object3D(),tint=new T.Color(),colorB=new T.Color();
  const tuft=tuftSource(),bloom=bloomSource();
  const grassMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.93,side:T.DoubleSide});
- grassMat.name='Grounded meadow grass and seed heads';
- const flowerMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.88,vertexColors:true,side:T.DoubleSide});flowerMat.name='Meadow wildflower petals';
+ grassMat.name='Grounded meadow grass and seed heads';installVertexWind(grassMat,{gain:.53});
+ const flowerMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.88,vertexColors:true,side:T.DoubleSide});flowerMat.name='Meadow wildflower petals';installVertexWind(flowerMat,{gain:.40});
  // Deterministic score selection limits overdraw, avoids the "uniform sprinkler" pattern.
  const make=(all,geo,mat,limit,isGrass)=>{
   const src=all.sort((a,b)=>a.score-b.score).slice(0,limit),cells=[[],[],[],[]];

@@ -20,16 +20,19 @@ import {startingCameraPose,CHASE_DISTANCE,startDistance} from '../src/mobile-con
 import {CAMERA_FOV,CAMERA_TARGET_HEIGHT,SmoothOrbit,previewFov} from '../src/camera-follow.js';
 import {roadQuaternion,sprungQuaternion,sprungOrigin} from '../src/vehicle-presentation.js';
 import {createBridgeFootprint} from '../src/bridge-visibility.js';
-import {resolutionLimits,playerLod} from '../src/render-resolution.js';
+import * as resolutionModule from '../src/render-resolution.js';
+const {resolutionLimits,playerLod}=resolutionModule;
 const horizonModule=await import('../src/circuit-horizon.js').catch(()=>null),occlusionModule=await import('../src/scenery-occlusion.js').catch(()=>null),landModule=await import('../src/land-material.js'),scannedPropsModule=await import('../src/scanned-props-v32.js').catch(()=>null);
 const output=path.resolve(process.argv[2]||'/tmp/dm31-coverage'),selected=process.argv.slice(3);
 fs.mkdirSync(output,{recursive:true});
 const loader=new GLTFLoader();
 async function model(name){const b=fs.readFileSync(new URL('../assets/runtime/'+name+'.glb',import.meta.url));return (await loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')).scene;}
-const [treesHigh,treesFar,treesDistant,crags,carFar,carMedium,carDistant]=await Promise.all(['hero-botanical','hero-botanical-far','hero-botanical-distant','crag-variants','gt3-far','gt3-medium','gt3-distant'].map(model));
+const [treesHigh,treesFar,treesDistant,crags,carHigh,carFar,carMedium,carDistant]=await Promise.all(['hero-botanical','hero-botanical-far','hero-botanical-distant','crag-variants','gt3-high','gt3-far','gt3-medium','gt3-distant'].map(model));
 const tx=()=>new T.Texture(),foliage=tx(),landTextures=Object.fromEntries(['rock','grass','sand','detail','erosion','biomeBase','biomeAccent','plaster','roof','pavers','wood','woodNormal','woodArm','metal','metalNormal','metalArm','brick','brickNormal','brickArm','brickAlt','brickAltNormal','brickAltArm','stone','stoneNormal','stoneArm'].map(k=>[k,tx()])),scan={map:tx(),normalMap:tx(),roughnessMap:tx()},roadProbe={field:tx(),detail:tx()};
 const classLegend={0:'sky',1:'terrain/bare',2:'drivable road/kerbs',3:'water',4:'trees and canopies',5:'structures and trackside life',6:'rocks and stonework',7:'groundcover, crops and shrubs',8:'car'};
-const aspect=390/844,renderHeight=844*resolutionLimits(390,844,3,true,'auto').start,colors=[0xe51b24,0x20a8bc,0xfac52e,0x348e5d,0x765cc0];
+// Preserve the original mobile diagnostic by default; run the same station
+// sweep with the desktop/camera/geometry profile when requested.
+const mobile=process.env.DM_COVERAGE_PROFILE!=='desktop',viewport=mobile?[390,844,3]:[1920,1080,1],aspect=viewport[0]/viewport[1],renderHeight=viewport[1]*resolutionLimits(...viewport,mobile,'auto').start,colors=[0xe51b24,0x20a8bc,0xfac52e,0x348e5d,0x765cc0];
 const dummy=new T.Object3D(),tmp=new T.Matrix4(),p3=new T.Vector3(),q1=new T.Quaternion(),q2=new T.Quaternion(),center=new T.Vector3(),box=new T.Box3();
 const mod=(x,n)=>((x%n)+n)%n;
 const solid=kind=>[4,5,6,7].includes(kind);
@@ -115,15 +118,17 @@ function sceneExporter(out){
  return {frame,finish(meta){fs.writeFileSync(out+'.bin',Buffer.concat(chunks.list,chunks.bytes));fs.writeFileSync(out+'.json',JSON.stringify({...meta,classLegend,geos,frames}));}};
 }
 function carSet(scene){
- const sources=[carFar,carMedium,carDistant],groups=Array.from({length:5},(_,i)=>{
+ const sources=[carHigh,carFar,carMedium,carDistant],groups=Array.from({length:5},(_,i)=>{
   return sources.map((src,k)=>{const o=src.clone(true);o.name='Diagnostic actual Porsche GT3 '+i; o.userData.coverageCar=true;o.scale.setScalar(.84);o.traverse(m=>{if(m.isMesh){m.userData.coverageCar=true;m.material=m.material.clone();if(/livery/i.test(m.material.name))m.material.color.setHex(colors[i]);}});scene.add(o);return o;});
  });
  return function place(cars,cam){
   for(let i=0;i<cars.length;i++){
-   const c=cars[i],dx=c.x-cam.position.x,dy=c.y-cam.position.y,dz=c.z-cam.position.z,dist=Math.hypot(dx,dy,dz),px=(i===0?renderHeight:Math.min(renderHeight,844))*3.8/(2*Math.tan(T.MathUtils.degToRad(cam.fov*.5))*Math.max(.01,dist));
-   let lod=px>136?'far':px>85?'medium':'distant';if(i===0)lod=playerLod(lod,px);
-   let selected=lod==='far'?0:lod==='medium'?1:2;
-   for(let k=0;k<3;k++){const o=groups[i][k];o.visible=k===selected;if(!o.visible)continue;roadQuaternion(c,q1);sprungQuaternion(c,q1,q2);sprungOrigin(c,q1,q2,p3);o.position.copy(p3);o.quaternion.copy(q2);}
+   const c=cars[i],dx=c.x-cam.position.x,dy=c.y-cam.position.y,dz=c.z-cam.position.z,dist=Math.hypot(dx,dy,dz),px=(i===0||!mobile?renderHeight:Math.min(renderHeight,viewport[1]))*3.8/(2*Math.tan(T.MathUtils.degToRad(cam.fov*.5))*Math.max(.01,dist));
+   // V36 baseline can run this same script without the V37 helper. Each
+   // independent camera starts from no prior LOD, just as a fresh replay cut.
+   let lod=resolutionModule.vehicleLod?resolutionModule.vehicleLod(px,undefined,i===0):px>185?'high':px>136?'far':px>85?'medium':'distant';if(i===0)lod=playerLod(lod,px);
+   let selected=lod==='high'?0:lod==='far'?1:lod==='medium'?2:3;
+   for(let k=0;k<4;k++){const o=groups[i][k];o.visible=k===selected;if(!o.visible)continue;roadQuaternion(c,q1);sprungQuaternion(c,q1,q2);sprungOrigin(c,q1,q2,p3);o.position.copy(p3);o.quaternion.copy(q2);}
   }
  };
 }
@@ -132,8 +137,8 @@ for(const spec of CIRCUITS.slice(1).filter(s=>!selected.length||selected.include
  const started=performance.now(),track=makeCircuitRoute(spec),scene=new T.Scene();
  track.name=spec.name;track.surfaceSectors=planCircuitSurfaces(track,spec);track.hazards=planCircuitHazards(track,spec);
  const scannedProps=await scannedPropsModule?.loadScannedPropKit(file=>model(file.replace(/\.glb$/,'')),spec.biome);
- const world=createCircuitWorld(scene,track,spec,{scan,landTextures,roadProbe,foliage,treesHigh,treesFar,treesDistant,crags,mobile:true,scannedProps});
- const audit=auditScenery(world,track),dynamicAudit={samples:0,objects:0,checkedVertices:0,hits:[]},roadAuditIndex=roadIndex(track),horizon=horizonModule?.createCircuitHorizon(scene,track,spec,{terrain:world.terrain,bounds:world.bounds,landTextures,mobile:true});createRoundedKerbs(scene,track);createTrackDressing(scene,track);createCircuitHazards(scene,track,spec);const life=createCircuitLife(scene,track,spec,{mobile:true});const place=carSet(scene),occlusion=occlusionModule?.createSceneryOcclusion(scene,track);
+ const world=createCircuitWorld(scene,track,spec,{scan,landTextures,roadProbe,foliage,treesHigh,treesFar,treesDistant,crags,mobile,scannedProps});
+ const audit=auditScenery(world,track),dynamicAudit={samples:0,objects:0,checkedVertices:0,hits:[]},roadAuditIndex=roadIndex(track),horizon=horizonModule?.createCircuitHorizon(scene,track,spec,{terrain:world.terrain,bounds:world.bounds,landTextures,mobile});createRoundedKerbs(scene,track);createTrackDressing(scene,track);createCircuitHazards(scene,track,spec);const life=createCircuitLife(scene,track,spec,{mobile});const place=carSet(scene),occlusion=occlusionModule?.createSceneryOcclusion(scene,track);
  const footprint=createBridgeFootprint(track),race=createRace(track,{count:5}),start=startingCameraPose(race.cars[0],aspect);
  const epi=[...Array.from({length:25},(_,i)=>({station:i*track.n/25,view:'fixed-start',k:i})),...[140,160,180].map((station,k)=>({station,view:'fixed-start',k:25+k})),...Array.from({length:25},(_,i)=>({station:i*track.n/25,view:'angled-closer',k:28+i}))];
  if(spec.id==='vineyard'){for(let i=0;i<288;i++)stepRace(race,{},1/60,{autopilot:true});epi.push({station:race.cars[0].progress,view:'simulation-4.8s',k:53,actualRace:race});}
@@ -149,6 +154,6 @@ for(const spec of CIRCUITS.slice(1).filter(s=>!selected.length||selected.include
   occlusion?.update(cam,player,1,true);const guard=occlusion?Object.fromEntries(Object.entries(occlusion.uniforms).map(([k,u])=>[k,Array.isArray(u.value)?u.value.map(v=>v.toArray()):u.value?.toArray?u.value.toArray():u.value])):null;
   ex.frame({scene,cam,player,station:e.station,view:e.view,track,world,extra:{underBridge:!!footprint.above(player),simulatedSeconds:e.actualRace?.time||null,guard}});
  }
- ex.finish({id:spec.id,name:spec.name,length:track.length,n:track.n,weather:spec.weather,aspect,estimatedRenderHeight:renderHeight,biomeScans:landModule.BIOME_SCANS?.[spec.biome]?.map(k=>'ground-v31/'+k+'.jpg')||['meadow-original.jpg','cliff-stone-original.jpg'],audit,dynamicAudit,notes:'Actual geometry + material colors, fixed camera/LOD poses. No full game shader lighting, shadows, water shaders, procedural sky, post processing or bridge cutaway; actual V31 scenery cutaway is applied in diagnostic. Native metric excludes underpass frames. Draw counts batch equivalent car geometries, other effects/shadow/post passes omitted; duplicate mesh instances may represent one object.'});
+ ex.finish({id:spec.id,name:spec.name,length:track.length,n:track.n,weather:spec.weather,profile:mobile?'mobile':'desktop',aspect,estimatedRenderHeight:renderHeight,biomeScans:landModule.BIOME_SCANS?.[spec.biome]?.map(k=>'ground-v31/'+k+'.jpg')||['meadow-original.jpg','cliff-stone-original.jpg'],audit,dynamicAudit,notes:'Actual geometry + material colors, fixed camera/LOD poses. No full game shader lighting, shadows, water shaders, procedural sky, post processing or bridge cutaway; actual V31 scenery cutaway is applied in diagnostic. Native metric excludes underpass frames. Draw counts batch equivalent car geometries, other effects/shadow/post passes omitted; duplicate mesh instances may represent one object.'});
  console.log(spec.id,epi.length+' cameras',Math.round(performance.now()-started)+'ms',JSON.stringify({audit:{objects:audit.objects,hits:audit.hits.length},dynamicAudit:{samples:dynamicAudit.samples,objects:dynamicAudit.objects,hits:dynamicAudit.hits.length},firstHits:[...audit.hits,...dynamicAudit.hits].slice(0,4)}));
 }

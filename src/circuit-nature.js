@@ -2,6 +2,7 @@
 // species-specific colors and distance/camera aware instancing. No per-tree
 // material clones, no new downloaded assets, no collision changes.
 import * as T from 'three';
+import {installVertexWind,windShadow} from './nature-motion.js';
 import {leafCards,leafMaterial} from './foliage.js';
 import {tuftSource,bloomSource} from './track-dressing.js';
 export {planVegetationCorridor,createRoadsideVegetation} from './roadside-corridor.js';
@@ -16,20 +17,6 @@ const colors={
  autumn:{0:0x78a43c,2:0xf77820,3:0xffc224,4:0xd74a1b,5:0x4c8a44},
  island:{0:0x71c73b,1:0x8ac944,6:0x54b837}
 };
-function createWindMaterial(m,time,key,amplitude=.028){
- const compile=m.onBeforeCompile,oldKey=m.customProgramCacheKey();
- m.onBeforeCompile=function(s,r){compile.call(this,s,r);s.uniforms.dmCircuitCanopyTime=time;
-  s.vertexShader='uniform float dmCircuitCanopyTime;\n'+s.vertexShader;
-  s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-  #ifdef USE_INSTANCING
-  float phase=dot(instanceMatrix[3].xz,vec2(.21,.17));
-  float flexible=pow(max(0.,position.y),1.7);
-  transformed.x+=sin(dmCircuitCanopyTime*1.73+phase+position.y*3.)*flexible*${amplitude.toFixed(4)};
-  transformed.z+=sin(dmCircuitCanopyTime*1.37+phase*.61+position.x*3.)*flexible*${(.7*amplitude).toFixed(4)};
-  #endif
-  `);};
- m.customProgramCacheKey=()=>oldKey+'|dm-tree-breeze-'+key;m.needsUpdate=true;return m;
-}
 function atlasPalette(m,leafTex,biome,k,time){
  leafMaterial(m,leafTex);
  m.color.setHex(colors[biome]?.[k]??0x7ab04b);
@@ -49,7 +36,7 @@ function atlasPalette(m,leafTex,biome,k,time){
   `);
  };
  m.customProgramCacheKey=()=>key+'|dm-tree-palette-'+biome+'-'+k;
- return createWindMaterial(m,time,'leaf-'+biome+'-'+k);
+ return installVertexWind(m,{gain:.038});
 }
 function meshChildren(root,key){
  const node=root?.getObjectByName(key);const a=[];node?.traverse(o=>{if(o.isMesh&&o.geometry)a.push(o);});return a;
@@ -70,13 +57,13 @@ export function buildBotanicalWorld(group,spec,poses,{treesHigh,treesFar,treesDi
   for(let l=0;l<3;l++){
    const nodes=meshChildren(levels[l],'Botanical-'+k+(l>0?'-far':''));
    const bark=nodes.find(o=>!o.material?.name?.includes('Leaf shade'))||high[0];
-   const mB=bark.material.clone();mB.side=T.FrontSide;mB.roughness=.96;
+   const mB=bark.material.clone();mB.side=T.FrontSide;mB.roughness=.96;installVertexWind(mB,{gain:.038});
    // Authored branch mesh retains bark ridge geometry. Its color is the real
    // material; no misleading repetitive billboard trunk.
    if(barkTex&&bark.geometry.attributes.uv){mB.map=barkTex;mB.color.multiplyScalar(1.28);}
    const gL=leafCards(leaf,cells[l],1541+k*17),base=high.find(o=>o.material?.name?.includes('Leaf shade')),mL=atlasPalette(base.material.clone(),leafTex,spec.biome,k,time);
    for(const [geo,m,part] of [[bark.geometry,mB,'bark'],[gL,mL,'leaf']]){
-    const o=new T.InstancedMesh(geo,m,g.poses.length);o.name='Circuit botanical '+k+' detail-'+l+' '+part;o.frustumCulled=false;o.receiveShadow=true;o.castShadow=l===0&&!mobile;o.instanceMatrix.setUsage(T.DynamicDrawUsage);o.count=0;group.add(o);g.batches[l].push(o);
+    const o=new T.InstancedMesh(geo,m,g.poses.length);o.name='Circuit botanical '+k+' detail-'+l+' '+part;o.frustumCulled=false;o.receiveShadow=true;o.castShadow=l===0&&!mobile;o.instanceMatrix.setUsage(T.DynamicDrawUsage);o.count=0;windShadow(o,{gain:.038});group.add(o);g.batches[l].push(o);
    }
   }
  }

@@ -9,7 +9,7 @@ os.environ.setdefault('EGL_PLATFORM','surfaceless')
 os.environ.setdefault('LP_NUM_THREADS','3')
 os.environ.setdefault('MESA_SHADER_CACHE_DISABLE','true')
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-W,H=234,506
+W,H=(506,284) if os.environ.get('DM_COVERAGE_PROFILE')=='desktop' else (234,506)
 I,U,F,P,B=C.c_int,C.c_uint,C.c_float,C.c_void_p,C.c_ubyte
 E,G=C.CDLL('libEGL.so.1'),C.CDLL('libGLESv2.so.2')
 def bind(lib,n,r,args):

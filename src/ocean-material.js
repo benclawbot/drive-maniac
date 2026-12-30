@@ -150,3 +150,184 @@ export function createOceanMaterial(time){
  m.userData.setWeather('sun');
  return m;
 }
+
+// Generated courses share the existing spectral wave atlas, but every route
+// has its own terrain-derived bathymetry and signed shoreline distance. This
+// is a small one-time CPU bake (no per-frame field update).
+export function bakeCircuitBathymetry(heightAt,waterY,bounds,{size=192}={}){
+ const {cx,cz,rx,rz}=bounds,min=new T.Vector2(cx-rx-45,cz-rz-45),extent=new T.Vector2(rx*2+90,rz*2+90);
+ const dx=extent.x/(size-1),dz=extent.y/(size-1),diagonal=Math.hypot(dx,dz),n=size*size;
+ const depth=new Float32Array(n),distance=new Float32Array(n);distance.fill(16);
+ for(let z=0;z<size;z++)for(let x=0;x<size;x++){const i=z*size+x;depth[i]=waterY-heightAt(min.x+x*dx,min.y+z*dz);}
+ function seed(i,j,step){if(depth[i]*depth[j]<=0&&depth[i]!==depth[j])distance[i]=Math.min(distance[i],step*Math.abs(depth[i])/Math.abs(depth[i]-depth[j]));}
+ for(let z=0;z<size;z++)for(let x=0;x<size;x++){const i=z*size+x;if(x>0)seed(i,i-1,dx);if(x<size-1)seed(i,i+1,dx);if(z>0)seed(i,i-size,dz);if(z<size-1)seed(i,i+size,dz);}
+ const relax=(i,j,d)=>{distance[i]=Math.min(distance[i],distance[j]+d);};
+ for(let z=0;z<size;z++)for(let x=0;x<size;x++){const i=z*size+x;if(x>0)relax(i,i-1,dx);if(z>0){relax(i,i-size,dz);if(x>0)relax(i,i-size-1,diagonal);if(x<size-1)relax(i,i-size+1,diagonal);}}
+ for(let z=size-1;z>=0;z--)for(let x=size-1;x>=0;x--){const i=z*size+x;if(x<size-1)relax(i,i+1,dx);if(z<size-1){relax(i,i+size,dz);if(x>0)relax(i,i+size-1,diagonal);if(x<size-1)relax(i,i+size+1,diagonal);}}
+ for(let i=0;i<n;i++)distance[i]*=depth[i]>=0?1:-1;
+ const packed=new Uint8Array(n*4),unit=v=>T.MathUtils.clamp(v,0,1);
+ for(let z=0;z<size;z++)for(let x=0;x<size;x++){
+  const i=z*size+x,gx=(distance[z*size+Math.min(size-1,x+1)]-distance[z*size+Math.max(0,x-1)])/dx,gz=(distance[Math.min(size-1,z+1)*size+x]-distance[Math.max(0,z-1)*size+x])/dz,l=Math.hypot(gx,gz)||1;
+  packed[4*i]=Math.round(unit(depth[i]/8)*255);packed[4*i+1]=Math.round(unit(distance[i]/32+.5)*255);
+  packed[4*i+2]=Math.round(unit(gx/l*.5+.5)*255);packed[4*i+3]=Math.round(unit(gz/l*.5+.5)*255);
+ }
+ const texture=new T.DataTexture(packed,size,size,T.RGBAFormat,T.UnsignedByteType);texture.minFilter=texture.magFilter=T.LinearFilter;texture.generateMipmaps=false;texture.colorSpace=T.NoColorSpace;texture.needsUpdate=true;
+ return {texture,min,extent,size,depth,distance};
+}
+const CIRCUIT_WATER=Object.freeze({
+ island:{ocean:1,amplitude:.44,shallows:0x39c8ba,deep:0x085078},
+ docks:{ocean:1,amplitude:.30,shallows:0x459fa7,deep:0x103c59},
+ rainforest:{ocean:0,amplitude:.075,shallows:0x48ad94,deep:0x154f56},
+ zen:{ocean:0,amplitude:.043,shallows:0x6cbfb4,deep:0x205b67},
+ autumn:{ocean:0,amplitude:.055,shallows:0x58ad9b,deep:0x265762}
+});
+const CIRCUIT_BED_GLSL=`
+ uniform sampler2D dmCircuitBed;
+ uniform vec2 dmCircuitBedMin,dmCircuitBedSize,dmWaterCenter,dmWaterHalf;
+ uniform float dmCircuitBedResolution,dmWaterMarine,dmWaterAmplitude;
+ vec4 dmCircuitWaterBed(vec2 p){
+  vec2 uv=(p-dmCircuitBedMin)/dmCircuitBedSize;
+  float inside=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
+  vec2 aligned=clamp(uv,0.,1.)*(1.-1./dmCircuitBedResolution)+.5/dmCircuitBedResolution;
+  return mix(vec4(1.,1.,.5,.5),texture2D(dmCircuitBed,aligned),inside);
+ }
+`;
+export const CIRCUIT_WATER_VERTEX_GLSL=`
+ vec3 dmOrigin=(modelMatrix*vec4(position,1.)).xyz;
+ vec4 dmBedVertex=dmCircuitWaterBed(dmOrigin.xz);
+ float dmSeaDepth=dmBedVertex.r*8.;
+ vec2 dmEdge=abs(dmOrigin.xz-dmWaterCenter)/dmWaterHalf;
+ // Both source mesh and distant annulus have identical edges: geometry
+ // displacement is exactly zero before the apron or a dry shore begins.
+ float dmDense=(1.-smoothstep(.72,.96,max(dmEdge.x,dmEdge.y)));
+ float dmWaveSafe=dmDense*smoothstep(.20,1.18,dmSeaDepth)*color.r;
+ if(dmWaveSafe>.001){
+  vec4 dmCoarseVertex=oceanFrame(dmOrigin.xz,37.,0.);
+  transformed.y+=clamp(dmCoarseVertex.b*dmWaterAmplitude*oceanWaveStrength,-dmSeaDepth*.4,dmSeaDepth*.4)*dmWaveSafe;
+ }
+ coastWorld=(modelMatrix*vec4(transformed,1.)).xyz;
+`;
+export const CIRCUIT_WATER_COLOR_GLSL=`
+ vec4 dmBed=dmCircuitWaterBed(coastWorld.xz);
+ float seaDepth=dmBed.r*8.,shoreDistance=(dmBed.g-.5)*32.;
+ vec2 dmShoreNormal=normalize(dmBed.ba*2.-1.+vec2(.0001));
+ float wavePixel=length(fwidth(coastWorld.xz));
+ float coarseFade=1.-smoothstep(1.7,5.,wavePixel),fineFade=1.-smoothstep(.22,.85,wavePixel);
+ vec4 coarseWave=vec4(0.),ripples=vec4(0.);
+ if(coarseFade>.001)coarseWave=oceanFrame(coastWorld.xz,37.,0.);
+ if(fineFade>.001)ripples=oceanFrame(coastWorld.xz,7.9,1.);
+ float dmWavePower=mix(.26,.76,dmWaterMarine)*oceanWaveStrength;
+ vec2 seaSlope=(coarseWave.xy*coarseFade*.76+ripples.xy*fineFade*.88)*dmWavePower*oceanShoreWave(seaDepth);
+ vec3 eye=normalize(cameraPosition-coastWorld);
+ float grazing=max(.30,eye.y);
+ vec3 transmission=exp(-seaDepth*vec3(.94,.68,.50)/grazing);
+ vec3 sea=mix(oceanDeep,oceanShallow,transmission);
+ float waveFace=clamp(1.+dot(seaSlope,vec2(.74,.67))*.56,.72,1.28);
+ float crest=smoothstep(.15,.90,coarseWave.b);
+ sea*=waveFace*(.94+.06*smoothstep(-.85,.55,coarseWave.b));
+ // Approximate refracted shallow-bed caustic highlights using the same
+ // animated wave phase. No reflection render or projected-light pass.
+ vec2 dmCausticUV=coastWorld.xz*.92+ripples.xy*.72;
+ float dmCa=abs(sin(dmCausticUV.x*2.1+dmCausticUV.y*1.46+natureTime*.68)+sin(dmCausticUV.y*2.8-dmCausticUV.x*.80-natureTime*.49));
+ float dmCb=abs(sin(dmCausticUV.x*3.2-dmCausticUV.y*1.1-natureTime*.58)+sin(dmCausticUV.y*2.35+dmCausticUV.x*.86+natureTime*.75));
+ float dmCaustic=(1.-smoothstep(.06,.40,min(dmCa,dmCb)))*fineFade*(1.-smoothstep(.65,2.7,seaDepth))*smoothstep(.04,.20,seaDepth)*oceanStrength;
+ sea+=oceanShallow*dmCaustic*.21;
+ float dmShoreWet=smoothstep(-.12,.18,shoreDistance);
+ float dmWash=dmShoreWet*(1.-smoothstep(.22,1.04,shoreDistance));
+ float dmWarp=oceanNoise(coastWorld.xz*.46)*2.65+coarseWave.b*.46;
+ float dmSurge=sin(shoreDistance*1.76+natureTime*mix(.68,1.74,dmWaterMarine)+dmWarp);
+ float dmBreaker=(1.-smoothstep(3.8,6.8,shoreDistance))*(1.-smoothstep(.65,2.25,seaDepth))*dmShoreWet*smoothstep(.43,.93,dmSurge);
+ dmBreaker*=.80+.20*dot(dmShoreNormal,vec2(-.74,-.67));
+ float dmLace=clamp(.18+.68*oceanNoise(coastWorld.xz*2.55+vec2(natureTime*.13,-natureTime*.09))+.28*oceanNoise(coastWorld.xz*6.1),0.,1.);
+ dmLace=mix(dmLace,.67,smoothstep(.28,1.15,wavePixel));
+ float dmCap=dmWaterMarine*smoothstep(.12,.68,coarseWave.a)*coarseFade*smoothstep(.3,1.3,seaDepth)*mix(.22,1.,crest);
+ float seaFoam=clamp(max(dmCap*.80,max(dmBreaker*mix(.17,.85,dmWaterMarine),dmWash*mix(.30,.77,dmWaterMarine)))*dmLace,0.,.95);
+ diffuseColor.rgb=mix(sea,oceanFoam,seaFoam);
+ diffuseColor.a=max(mix(.38,.99,smoothstep(.015,2.45,seaDepth)),seaFoam*.96);
+`;
+export function createCircuitWaterMaterial(time,bathy,{biome,center,halfExtent}){
+ const data=bakedTextures();void preloadOceanData();const p=CIRCUIT_WATER[biome]||CIRCUIT_WATER.island;
+ const uniforms={natureTime:time,oceanFFT:{value:data.fft},oceanReady:data.ready,
+  dmCircuitBed:{value:bathy.texture},dmCircuitBedMin:{value:bathy.min},dmCircuitBedSize:{value:bathy.extent},dmCircuitBedResolution:{value:bathy.size},
+  dmWaterCenter:{value:center},dmWaterHalf:{value:halfExtent},dmWaterMarine:{value:p.ocean},dmWaterAmplitude:{value:p.amplitude},
+  oceanShallow:{value:new T.Color()},oceanDeep:{value:new T.Color()},oceanFoam:{value:new T.Color()},oceanGlitter:{value:new T.Color()},
+  oceanStrength:{value:1},oceanWaveStrength:{value:1},oceanSun:{value:new T.Vector3(-80,46,39).normalize()}};
+ const m=new T.MeshPhysicalMaterial({name:'Circuit spectral water / dynamic shoreline',color:0xffffff,vertexColors:true,roughness:.19,metalness:0,ior:1.333,clearcoat:0,envMapIntensity:1.10,specularIntensity:1,transparent:true,depthWrite:false,side:T.FrontSide});
+ m.onBeforeCompile=s=>{Object.assign(s.uniforms,uniforms);
+  s.vertexShader='varying vec3 coastWorld;\n'+OCEAN_COMMON_GLSL+CIRCUIT_BED_GLSL+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+CIRCUIT_WATER_VERTEX_GLSL);
+  s.fragmentShader='varying vec3 coastWorld;\n'+OCEAN_COMMON_GLSL+CIRCUIT_BED_GLSL+OCEAN_FRAGMENT_HELPERS+s.fragmentShader
+   .replace('#include <color_fragment>',CIRCUIT_WATER_COLOR_GLSL)
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.62,seaFoam);')
+   .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+OCEAN_NORMAL_GLSL);
+ };
+ m.customProgramCacheKey=()=>'dm-circuit-spectral-water-v37';
+ m.userData.setWeather=w=>{const look=OCEAN_LOOKS[w]||OCEAN_LOOKS.sun;
+  uniforms.oceanShallow.value.setHex(p.shallows);uniforms.oceanDeep.value.setHex(p.deep);
+  if(w!=='sun'){const amount=w==='night'?.88:w==='rain'?.54:.48;uniforms.oceanShallow.value.lerp(new T.Color(look.shallows),amount);uniforms.oceanDeep.value.lerp(new T.Color(look.deep),amount);}
+  uniforms.oceanFoam.value.setHex(look.foam);uniforms.oceanGlitter.value.setHex(look.glitter);uniforms.oceanStrength.value=look.strength*(w==='night'?.52:1);uniforms.oceanWaveStrength.value=look.waves;m.roughness=look.roughness+(p.ocean?0:.025);
+ };
+ m.userData.setWeather('sun');return m;
+}
+
+// Release-baked local water atlas and safe mesh displacement coefficients.
+// One selected built-in circuit asset is fetched, never all five in the bundle.
+const builtInWet=new Set(['rainforest','docks','zen','autumn','island']);
+const WATER_BAKE_MAGIC=0x574d4442; // BDMW little-endian
+const WATER_BAKE_VERSION=1;
+export function circuitWaterBakePath(spec){
+ return builtInWet.has(spec?.id)&&spec.id===spec.biome?'./assets/runtime/circuit-water-v37/'+spec.id+'.bin':null;
+}
+// Two independent 32-bit accumulators across exact binary representations. The
+// key includes actual generated terrain positions, not merely the circuit ID;
+// a modified built-in route or terrain algorithm cannot reuse a stale field.
+function waterFingerprintParts(parts){
+ let a=2166136261,b=0x9e3779b9;
+ for(const bytes of parts)for(const x of bytes){a=Math.imul(a^x,16777619);b=Math.imul(b^x,2246822519);}
+ return (a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');
+}
+export function circuitWaterIdentity(track,terrain,bounds,waterY){
+ const values=[track.width,track.n,track.length,bounds.cx,bounds.cz,bounds.rx,bounds.rz,waterY];
+ for(const p of track.samples)values.push(p.x,p.y,p.z,p.bank,p.nx,p.nz);
+ const bytes=new Uint8Array(values.length*8),dv=new DataView(bytes.buffer);values.forEach((x,i)=>dv.setFloat64(i*8,x,true));
+ const a=terrain.geometry.attributes.position.array;
+ return waterFingerprintParts([bytes,new Uint8Array(a.buffer,a.byteOffset,a.byteLength)]);
+}
+export function serializeCircuitWaterBake(meta,atlas,masks){
+ const m=masks.m,d=masks.d,atlasLength=192*192*4;
+ if(atlas.length!==atlasLength||m.values.length!==(m.segments+1)**2||d.values.length!==(d.segments+1)**2)throw Error('Invalid water bake dimensions');
+ const payload=new Uint8Array(atlasLength+4*(m.values.length+d.values.length)),view=new DataView(payload.buffer);
+ payload.set(atlas);let at=atlasLength;for(const mask of [m,d])for(const value of mask.values){view.setFloat32(at,value,true);at+=4;}
+ const header={version:WATER_BAKE_VERSION,id:meta.id,biome:meta.biome,identity:meta.identity,waterY:meta.waterY,bounds:[...meta.bounds],
+  size:192,width:meta.width,depth:meta.depth,segments:{m:m.segments,d:d.segments},checksum:waterFingerprintParts([payload])};
+ const json=new TextEncoder().encode(JSON.stringify(header)),out=new Uint8Array(8+json.length+payload.length),prefix=new DataView(out.buffer);
+ prefix.setUint32(0,WATER_BAKE_MAGIC,true);prefix.setUint32(4,json.length,true);out.set(json,8);out.set(payload,8+json.length);return out;
+}
+export function decodeCircuitWaterBake(bytes,spec){
+ try{
+  const raw=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes),prefix=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);
+  if(raw.length<8||raw.length>400000||prefix.getUint32(0,true)!==WATER_BAKE_MAGIC)return null;
+  const headerLen=prefix.getUint32(4,true);if(headerLen<72||headerLen>2048||8+headerLen>=raw.length)return null;
+  const h=JSON.parse(new TextDecoder().decode(raw.subarray(8,8+headerLen))),m=h.segments?.m,d=h.segments?.d;
+  const expected=spec?.biome==='island'||spec?.biome==='docks'?[88,112]:[48,64];
+  if(h.version!==WATER_BAKE_VERSION||h.id!==spec?.id||h.biome!==spec?.biome||h.size!==192||m!==expected[0]||d!==expected[1]||!Array.isArray(h.bounds)||h.bounds.length!==4||!h.bounds.every(Number.isFinite)||h.bounds[2]<=0||h.bounds[3]<=0||!Number.isFinite(h.width)||!Number.isFinite(h.depth)||h.width<=0||h.depth<=0||!Number.isFinite(h.waterY)||typeof h.identity!=='string'||!/^[a-f0-9]{16}$/.test(h.identity))return null;
+  const payload=raw.subarray(8+headerLen),len=192*192*4,mCount=(m+1)**2,dCount=(d+1)**2;
+  if(payload.length!==len+4*(mCount+dCount)||h.checksum!==waterFingerprintParts([payload]))return null;
+  const atlas=new Uint8Array(payload.subarray(0,len)),view=new DataView(payload.buffer,payload.byteOffset,payload.byteLength);
+  let at=len;const masks={};for(const [k,n] of [['m',mCount],['d',dCount]]){const v=new Float32Array(n);for(let i=0;i<n;i++){v[i]=view.getFloat32(at,true);at+=4;if(!Number.isFinite(v[i])||v[i]<0||v[i]>1)return null;}masks[k]=v;}
+  return {header:h,atlas,masks};
+ }catch{return null;}
+}
+export async function preloadCircuitWater(spec,{fetcher=globalThis.fetch,timeoutMs=3000}={}){
+ const path=circuitWaterBakePath(spec);if(!path||typeof fetcher!=='function')return null;
+ const controller=new AbortController();let timer;
+ try{
+  const timeout=new Promise(resolve=>{timer=setTimeout(()=>{controller.abort();resolve(null);},timeoutMs);});
+  return await Promise.race([(async()=>{const r=await fetcher(assetURL(path),{signal:controller.signal});if(!r.ok)return null;return decodeCircuitWaterBake(await r.arrayBuffer(),spec);})(),timeout]);
+ }catch{return null;}finally{clearTimeout(timer);}
+}
+export function selectCircuitWaterBake(data,track,terrain,bounds,waterY,mobile,width,depth,segments){
+ if(!data)return null;const h=data.header,profile=mobile?'m':'d';
+ if(!Array.isArray(h?.bounds)||h.bounds.length!==4||data.atlas?.length!==192*192*4||h.id!==track.id||h.waterY!==waterY||h.width!==width||h.depth!==depth||h.segments?.[profile]!==segments||data.masks?.[profile]?.length!==(segments+1)**2||h.bounds.some((v,i)=>v!==[bounds.cx,bounds.cz,bounds.rx,bounds.rz][i])||h.identity!==circuitWaterIdentity(track,terrain,bounds,waterY))return null;
+ const atlas=data.atlas,texture=new T.DataTexture(atlas,192,192,T.RGBAFormat,T.UnsignedByteType);texture.minFilter=texture.magFilter=T.LinearFilter;texture.generateMipmaps=false;texture.colorSpace=T.NoColorSpace;texture.needsUpdate=true;
+ return {bathy:{texture,min:new T.Vector2(bounds.cx-bounds.rx-45,bounds.cz-bounds.rz-45),extent:new T.Vector2(bounds.rx*2+90,bounds.rz*2+90),size:192},mask:data.masks[profile]};
+}

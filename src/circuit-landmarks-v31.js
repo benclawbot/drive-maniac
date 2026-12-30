@@ -1,6 +1,7 @@
 // Crafted roadside micro-scenes, shared material/geometry batches. Placements
 // are conservative horizontal reservations against ALL road levels.
 import * as T from 'three';
+import {RELIEF_HELPERS_GLSL,reliefForTexture,installSceneryRelief} from './scenery-relief-v37.js';
 import { addMiniatureLandmarkDetail } from './circuit-landmark-details-v32.js';
 const TAU=Math.PI*2;
 const rngFor=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -59,21 +60,25 @@ function makeBatches(group,tex){
  function mat(key){if(mats[key])return mats[key];const data=opts[key]||opts.paint,map=data.map?.isTexture?data.map:null;
   const textureKey=key==='paver'?'pavers':key==='foliage'?'grass':key;
   const normalMap=map&&tex?.[textureKey+'Normal']?.isTexture?tex[textureKey+'Normal']:null,roughnessMap=map&&tex?.[textureKey+'Arm']?.isTexture?tex[textureKey+'Arm']:null;
+  const packed=reliefForTexture(map,tex),macroPack=packed||tex.rockRelief;
   const m=new T.MeshStandardMaterial({...data,map,normalMap,roughnessMap,normalScale:new T.Vector2(.56,.56)});if(map){
    // Preserve saturated miniature pigments while using scanned luminance and
    // world-scale mapping. Texture repeats never stretch over a tall wall.
-   m.onBeforeCompile=s=>{s.vertexShader='varying vec3 dmLandWorld;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   m.onBeforeCompile=s=>{if(macroPack)s.uniforms.dmLandBakedPack={value:macroPack};s.vertexShader='varying vec3 dmLandWorld;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    vec4 dmLandP=vec4(position,1.);
    #ifdef USE_INSTANCING
    dmLandP=instanceMatrix*dmLandP;
    #endif
    dmLandWorld=(modelMatrix*dmLandP).xyz;`);
-   s.fragmentShader='varying vec3 dmLandWorld;\n'+s.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP
+   s.fragmentShader='varying vec3 dmLandWorld;\n'+(macroPack?'uniform sampler2D dmLandBakedPack;\n'+RELIEF_HELPERS_GLSL:'')+s.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP
    vec3 dmLN=normalize(cross(dFdx(dmLandWorld),dFdy(dmLandWorld)));vec3 dmLW=pow(abs(dmLN),vec3(4.));dmLW/=max(.001,dmLW.x+dmLW.y+dmLW.z);
    vec3 dmScan=texture2D(map,dmLandWorld.zy*.55).rgb*dmLW.x+texture2D(map,dmLandWorld.xz*.55).rgb*dmLW.y+texture2D(map,dmLandWorld.xy*.55).rgb*dmLW.z;
    vec2 dmTextureUv=(dmLW.x>dmLW.y&&dmLW.x>dmLW.z?dmLandWorld.zy:dmLW.y>dmLW.z?dmLandWorld.xz:dmLandWorld.xy)*.55;
    float dmTextureRelief=dot(dmScan,vec3(.21,.72,.07));
    diffuseColor.rgb*=clamp(.53+dmTextureRelief*1.25,.48,1.35);
+   ${macroPack?`vec3 dmLandAxis=dmReliefAxis(dmLW);
+   vec4 dmLandBaked=texture2D(dmLandBakedPack,dmTextureUv*${packed&&!normalMap?'1.':'0.27'});
+   diffuseColor.rgb*=.90+.20*dmLandBaked.b;`:''}
    #endif`).replace('#include <roughnessmap_fragment>',`float roughnessFactor=roughness;
 #ifdef USE_ROUGHNESSMAP
  vec3 dmArm=texture2D(roughnessMap,dmTextureUv).rgb;
@@ -81,6 +86,7 @@ function makeBatches(group,tex){
  diffuseColor.rgb*=mix(1.,dmArm.r,.18);
 #else
  roughnessFactor*=clamp(1.07-(dmTextureRelief-.35)*.20,.83,1.17);
+ ${packed?'roughnessFactor=mix(roughnessFactor,dmLandBaked.a,.58);':''}
 #endif`).replace('#include <metalnessmap_fragment>',`float metalnessFactor=metalness;
 #ifdef USE_ROUGHNESSMAP
  metalnessFactor*=dmArm.b;
@@ -90,8 +96,10 @@ function makeBatches(group,tex){
  dmNormal.xy*=normalScale;
  mat3 dmTBN=getTangentFrame(-vViewPosition,normal,dmTextureUv);
  normal=normalize(dmTBN*dmNormal);
-#endif`);};m.customProgramCacheKey=()=> 'dm32Landmark-'+key;
-  }mats[key]=m;return m;
+${packed&&!normalMap?`#else
+ normal=dmReliefApply(normal,dmReliefWorld(dmLandBaked.rg,dmLandAxis),.58);`:''}
+#endif`);};m.customProgramCacheKey=()=> 'dm32Landmark-'+key+'-baked-v37-'+Boolean(macroPack)+'-'+Boolean(packed);
+  }else if(key==='paint'&&tex.plasterRelief){installSceneryRelief(m,tex,{pack:tex.plasterRelief,scale:.80,strength:.16});}mats[key]=m;return m;
  }
  function add(shape,key,x,y,z,sx,sy,sz,c,a=0){if(sx<=0||sy<=0||sz<=0)return;const id=shape+'|'+key;if(!batches.has(id))batches.set(id,{shape,key,poses:[]});o.position.set(x,y,z);o.scale.set(sx,sy,sz);if(a?.isQuaternion)o.quaternion.copy(a);else o.rotation.set(0,a,0);o.updateMatrix();batches.get(id).poses.push({m:o.matrix.clone(),c:new T.Color(c)});}
  function beam(key,a,b,w,c){v.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);const len=v.length();if(len<.01)return;const q=new T.Quaternion().setFromUnitVectors(up,v.normalize());add('cylinder',key,(a[0]+b[0])*.5,(a[1]+b[1])*.5,(a[2]+b[2])*.5,w,len,w,c,q);}
