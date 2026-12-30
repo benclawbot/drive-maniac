@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V43**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V44**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,12 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V44 — controller menu navigation
+
+- Navigate the actual menu layout with the left analogue stick or D-pad; hold a direction to repeat. Focus is clearly visible, with A to accept and B to return.
+- A opens a controller-friendly option list for dropdowns, or enters slider adjustment. Left/right adjusts a slider; A keeps the change, B restores the previous value. Checkboxes and buttons activate normally. This applies to the main/pause menu, settings, camera studio, championship chooser, track editor controls and replay menu. Results retain their focused Main Menu action.
+- Start pauses/resumes an active race. Connected controllers are detected even when the browser assigns a nonzero gamepad index. Inputs must return to neutral on new screens to avoid unintended actions.
 
 ## V43 — compact menu and continuous championships
 

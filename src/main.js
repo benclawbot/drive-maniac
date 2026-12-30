@@ -1,3 +1,4 @@
+import {firstGamepad,createMenuNavigation} from './menu-navigation.js';
 import * as T from 'three';
 import {assetURL} from './asset-revisions.js';
 import {preloadCircuitLighting,circuitLightFieldPath} from './circuit-baked-light.js';
@@ -567,7 +568,7 @@ function gamepadCamera(dt,g){
  if(ay||(!camMode&&ax))rememberCamera();
 }
 const wrapCameraYaw=a=>Math.atan2(Math.sin(a),Math.cos(a));
-function input(g=navigator.getGamepads?.()[0]){
+function input(g=firstGamepad(navigator.getGamepads?.())){
  let stick=g?.axes?.[0]||0;
  const keySteer=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0),keyGas=keys.ArrowUp||keys.KeyW?1:0,keyBrake=keys.ArrowDown||keys.KeyS?1:0;
  const gas=Math.max(g?.buttons[7]?.value||0,keyGas),brake=Math.max(g?.buttons[6]?.value||0,keyBrake),hb=Math.max(handbrakeInput(g),keys.Space?1:0);
@@ -581,6 +582,19 @@ function input(g=navigator.getGamepads?.()[0]){
  return{steer,steeringSensitivity,handlingBalance,throttle:Math.max(gas,$('autoThrottle').checked&&playing&&brake<.05&&hb<.05?1:0),brake,handbrake:hb};
 }
 const resultNavigation=createResultActionNavigation(document);
+const menuNavigation=createMenuNavigation(document,{onGesture:()=>audio.unlock()});
+function menuControllerScope(){
+ const show=id=>{const e=$(id);return e&&!e.hidden&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0?e:null;};
+ if(show('loading')||finishShow||show('result'))return null;
+ if(replay.active&&show('replayHud'))return {root:$('replayHud'),defaultSelector:'#replayPlay',onBack:closeRaceReplay};
+ if(show('editorContainer'))return {root:$('editorContainer'),defaultSelector:'[data-e="close"]',onBack:()=>$('editorContainer').querySelector('[data-e="close"]')?.click()};
+ if(show('championshipContainer'))return {root:$('championshipContainer'),defaultSelector:'.cup-head button',onBack:()=>$('championshipContainer').querySelector('.cup-head button')?.click()};
+ if(!show('menu'))return null;
+ if(show('tiltPanel'))return {root:$('tiltPanel'),defaultSelector:'#tiltClose',onBack:()=>$('tiltClose').click()};
+ const advanced=show('advancedSettings');
+ if(advanced?.dataset.open==='true'&&getComputedStyle(advanced).position==='fixed')return {root:advanced,defaultSelector:'#advancedClose',onBack:()=>$('advancedClose').click()};
+ return {root:$('menu'),defaultSelector:race?.time>0?'#start':'#raceMode button[aria-pressed="true"]',onBack:()=>{if(race?.time>0&&!race.done)start();}};
+}
 let cupAdvance=null;
 function updateCupAdvance(dt=0){
  const banner=$('cupAutoStatus');if(!cupAdvance?.pending){banner.hidden=true;return;}
@@ -630,7 +644,7 @@ function advanceCelebration(dt,g){
 const formatTime=s=>{s=Number(s)||0;return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 let adaptiveFast=0,adaptiveSlow=0,adaptiveWarm=0,bloomRetry=true;
 let qaFrames=0;const qaLimit=Number(new URLSearchParams(location.search).get('frames'))||0;
-function frame(t){if(warmInProgress||startPending){last=t;requestAnimationFrame(frame);return;}if(!qaLimit||++qaFrames<qaLimit)requestAnimationFrame(frame);else {};if(render3d)flushGameRendererSize();let raw=Math.max(.001,(t-last)/1000),dt=Math.min(.10,raw);last=t;frameMs=lerp(frameMs,raw*1000,.06);const gamepad=navigator.getGamepads?.()[0];resultNavigation.poll(gamepad);powers.pad(gamepad);advanceCelebration(dt,gamepad);updateCupAdvance(Math.min(raw,.25));if(!finishShow&&$('result').hidden&&!replay.active&&$('editorContainer').hidden&&$('championshipContainer').hidden)gamepadCamera(dt,gamepad);let inp=input(gamepad);
+function frame(t){if(warmInProgress||startPending){last=t;requestAnimationFrame(frame);return;}if(!qaLimit||++qaFrames<qaLimit)requestAnimationFrame(frame);else {};if(render3d)flushGameRendererSize();let raw=Math.max(.001,(t-last)/1000),dt=Math.min(.10,raw);last=t;frameMs=lerp(frameMs,raw*1000,.06);const gamepad=firstGamepad(navigator.getGamepads?.());resultNavigation.poll(gamepad);const menuScope=menuControllerScope(),menuPad=menuNavigation.poll(gamepad,raw,menuScope);if(menuPad.startEdge){if(playing)pause();else if(menuScope?.root===$('menu')&&race?.time>0&&!race.done&&!menuNavigation.editing)start();}powers.pad(gamepad);advanceCelebration(dt,gamepad);updateCupAdvance(Math.min(raw,.25));if(!finishShow&&$('result').hidden&&!replay.active&&$('editorContainer').hidden&&$('championshipContainer').hidden)gamepadCamera(dt,gamepad);let inp=input(gamepad);
  if(playing){
   if(countdown>0){countdown-=dt;$('countdown').textContent=countdown>0?Math.ceil(countdown):'GO!';const beep=countdown>0?Math.ceil(countdown):-1;if(beep!==lastBeep){lastBeep=beep;audio.countdown(Math.max(0,beep));}if(countdown<=0)setTimeout(()=>$('countdown').hidden=true,550);}
   else {acc+=dt;while(acc>=DT){presentation.capture(race.cars);powers.take(inp);stepRace(race,inp,DT);replayRecording.record(race,{weather,throttle:inp.throttle});for(const e of race.events){audio.event(e,race.playerIndex,race.lapGoal,{cars:race.cars,right:camera?{x:camera.matrixWorld.elements[0],z:camera.matrixWorld.elements[2]}:null,weather,gravel:track.gravel,biome:track.biome,track,surface:(()=>{const c=race.cars[e.id??e.a??race.playerIndex],h=hazardCue(track,c,0);return h?.active?h.kind:undefined})()});actionFx?.event(e,race,weather);raceHud?.event(e,race);powers.event(e,race);}acc-=DT;if(race.cars[race.playerIndex].finished){acc=0;break;}}if(race.cars[race.playerIndex].finished)onFinish();}
@@ -788,6 +802,7 @@ $('resetCamera').onclick=()=>{clearTimeout(cameraSaveTimer);cameraSaveTimer=0;sa
   if(['Escape','Enter','Space'].includes(e.code)){e.preventDefault();if(!e.repeat)showResults();}
   return;
  }if(resultNavigation.key(e))return;if(!$('menu').hidden&&advanced.dataset.open==='true'&&e.code==='Escape'&&!tiltPreviewOpen()){e.preventDefault();openAdvanced(false);return;}
+ if(!$('menu').hidden){if(e.code==='Escape'){e.preventDefault();if(tiltPreviewOpen())openTilt(false);else if(race?.time>0&&!race.done)start();}return;}
  if(playing)powers.key(e);
  keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.code==='Escape'){if(playing)pause();else{refreshCircuitList();start();}}});addEventListener('keyup',e=>keys[e.code]=false);
  bindCameraCanvas(canvas);

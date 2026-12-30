@@ -372,6 +372,22 @@ body[data-handheld=true] #powerHud kbd{display:none}
  #menu .primary{min-height:35px;font-size:14px}
 }
 
+
+/* V44: clearly visible controller focus and a native-looking option list. */
+[data-pad-focus=true]{outline:3px solid #e4ff49!important;outline-offset:2px!important;box-shadow:0 0 0 3px #07131c!important}
+[data-pad-edit=true]{outline:3px solid #ffce42!important;outline-offset:2px!important}
+label:has(>[data-pad-edit=true]){background:#caa44222;border-radius:5px}
+.pad-picker-backdrop{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;background:#061321a9;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));touch-action:pan-y}
+.pad-picker{width:min(440px,100%);max-height:calc(100dvh - 24px);min-height:0;display:flex;flex-direction:column;gap:10px;padding:15px;background:#0e2735;border:1px solid #7fa3b680;border-radius:13px;box-shadow:0 18px 65px #0009}
+.pad-picker h2{margin:0;font-size:18px;color:#f5f9f9;letter-spacing:0}
+.pad-picker-options{flex:1 1 auto;min-height:0;overflow:auto;padding:5px;display:grid;gap:5px;touch-action:pan-y;overscroll-behavior:contain}
+.pad-picker-options button{width:100%;text-align:left;min-height:42px;font-size:14px;background:#183846;color:#eef8fa;border:1px solid #6c929b55;touch-action:manipulation}
+.pad-picker-options button[aria-selected=true]{background:#255b50;color:#fff;border-color:#62d6bd}
+.pad-picker-hint{font-size:12px;color:#bfd2d9;text-align:center}
+body[data-controller=true] #menu .menu-top::after{content:"L stick · A select · B back";font:700 11px system-ui;color:#c3dce2;text-align:right;white-space:nowrap}
+body[data-controller=true]:has([data-pad-edit=true]) #menu .menu-top::after{content:"L/R adjust · A keep · B cancel"}
+@media(max-width:530px){body[data-controller=true] #menu .menu-top::after{display:none}}
+
 </style><script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script><script>if('serviceWorker'in navigator){navigator.serviceWorker.register('./asset-cache.js',{type:'module'}).catch(()=>{});}</script></head><body>
 <canvas id="game" aria-label="Drive Maniac gameplay"></canvas>
 <section id="editorContainer" hidden aria-label="Track editor"></section><section id="championshipContainer" hidden aria-label="Championship"></section><div id="hazardNotice" role="status" hidden></div><audio id="gameSoundtrack" preload="none" loop hidden aria-hidden="true"></audio>
@@ -449,4 +465,4 @@ body[data-handheld=true] #powerHud kbd{display:none}
   <footer class="result-actions"><button type="button" class="primary" id="again">Main Menu</button></footer>
  </section>
 </div>
-<script type="module" src="./game-ea245f6b5010183e.js"></script></body></html>
+<script type="module" src="./game-978a599627b208ff.js"></script></body></html>
