@@ -1,3 +1,4 @@
+import {exposedCircuitEdge,roadCoversPoint} from './circuit-edge.js';
 import * as T from 'three';
 import {installVertexWind} from './nature-motion.js';
 import {routePose,START_LINE,inJumpGap,rampElevation} from './race-engine.js';
@@ -187,6 +188,7 @@ export function createTrackDressing(scene,track){
  for(const side of [-1,1])for(let row=0;row<6;row++)startStacks.push([idx+row*2,side,3]);
  for(const [head,side,cols] of [[274,-1,11],[351,1,10],[705,-1,8]])for(let n=0;n<cols;n++)cornerStacks.push([head+n*1.83,side,n%9===8?1:2]);
  const addTires=(name,data)=>{
+   data=data.filter(([i,side])=>{const p=routePose(track,i,side*(track.width*.5+.34));return exposedCircuitEdge(track,i,side)&&!roadCoversPoint(track,p.x,p.y,p.z,i);});
    const tires=new T.InstancedMesh(tyreGeo,rubber,data.reduce((sum,item)=>sum+item[2],0));tires.name=name;tires.receiveShadow=true;tires.castShadow=false;
    let k=0;for(const [index,side,levels] of data){const p=routePose(track,index,side*(track.width*.5+.34));
     for(let l=0;l<levels;l++){const ss=.94+rnd()*.07;o.position.set(p.x+Math.sin(index+l)*.017,p.y+.216+l*.233,p.z+Math.cos(index+l)*.016);o.rotation.set(.025*(rnd()-.5),rnd()*Math.PI*2,.032*(rnd()-.5));o.scale.set(ss,ss,ss);o.updateMatrix();tires.setMatrixAt(k,o.matrix);tires.setColorAt(k++,new T.Color().setScalar(.67+.3*rnd()));}}

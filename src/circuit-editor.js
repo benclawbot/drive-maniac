@@ -3,6 +3,7 @@
 import {CIRCUITS,makeCircuitRoute} from './circuit-catalog.js';
 const KEY='drive-maniac-custom-circuits-v1';
 const MAX_POINTS=32, WORLD=135;
+export const CUSTOM_ROAD_LEVELS=Object.freeze([.8,8,16]);
 const WEATHER=Object.freeze({sun:'Sunny',rain:'Rain & puddles',snow:'Snowfall',night:'Night race'});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const finite=(v,f=0)=>Number.isFinite(Number(v))?Number(v):f;
@@ -14,7 +15,7 @@ function sanitize(record){
  if(record.points.some(p=>!Array.isArray(p)||p.length<2||!p.slice(0,2).every(Number.isFinite)||Math.abs(p[0])>WORLD||Math.abs(p[1])>WORLD))return null;
  const base=themeFor(record.theme);
  const name=String(record.name||'Custom circuit').trim().slice(0,48)||'Custom circuit';
- return {id:record.id,name,theme:base.id,biome:base.biome==='cascade'?'island':base.biome,weather:Object.hasOwn(WEATHER,record.weather)?record.weather:base.weather,width:clamp(finite(record.width,10),8.5,12),surface:record.gravel||record.surface==='gravel'?'gravel':record.surface==='mixed'?'mixed':'asphalt',gravel:!!record.gravel||record.surface==='gravel',stuntCount:clamp(Math.round(finite(record.stuntCount??2,2)),0,2),seed:Math.max(1,Math.floor(finite(record.seed,base.seed||325)))%1000000,points:record.points.map(([x,z,y])=>[x,z,clamp(finite(y,.8),0,32)]),description:'Custom · '+base.name+' environment'};
+ return {id:record.id,name,theme:base.id,biome:base.biome==='cascade'?'island':base.biome,weather:Object.hasOwn(WEATHER,record.weather)?record.weather:base.weather,width:clamp(finite(record.width,10),8.5,12),surface:record.gravel||record.surface==='gravel'?'gravel':record.surface==='mixed'?'mixed':'asphalt',gravel:!!record.gravel||record.surface==='gravel',stuntCount:clamp(Math.round(finite(record.stuntCount??2,2)),0,5),stuntLevel:clamp(Math.round(finite(record.stuntLevel??2,2)),1,3),seed:Math.max(1,Math.floor(finite(record.seed,base.seed||325)))%1000000,points:record.points.map(([x,z,y])=>[x,z,clamp(finite(y,.8),0,32)]),description:'Custom · '+base.name+' environment'};
 }
 function storeRecords(storage){
  try{const records=JSON.parse(storage?.getItem(KEY)||'[]');return Array.isArray(records)?records:[];}catch{return [];}
@@ -76,7 +77,7 @@ export function starterCircuit(theme='island',layout='theme'){
  const t=themeFor(theme),base=t.editorPoints||t.points?t:themeFor('island');
  const oval=[[-88,-25,.8],[-63,-60,.8],[15,-65,.8],[74,-49,.8],[89,1,.8],[61,54,.8],[-8,63,.8],[-69,46,.8]];
  const figure=[[-92,-34,.8],[-45,-59,.8],[12,-59,.8],[65,-44,.8],[91,-7,.8],[68,38,.8],[30,53,.8],[-2,25,.8],[-40,48,.8],[-83,19,.8]];
- return {id:newId(),name:'My '+t.name,theme:t.id,biome:t.biome==='cascade'?'island':t.biome,weather:t.weather,width:t.width||10,surface:t.gravel?'gravel':t.surface==='mixed'?'mixed':'asphalt',gravel:!!t.gravel,stuntCount:2,seed:t.seed||325,points:copy(layout==='oval'?oval:layout==='technical'?figure:(base.editorPoints||base.points))};
+ return {id:newId(),name:'My '+t.name,theme:t.id,biome:t.biome==='cascade'?'island':t.biome,weather:t.weather,width:t.width||10,surface:t.gravel?'gravel':t.surface==='mixed'?'mixed':'asphalt',gravel:!!t.gravel,stuntCount:2,stuntLevel:2,seed:t.seed||325,points:copy(layout==='oval'?oval:layout==='technical'?figure:(base.editorPoints||base.points))};
 }
 
 const EDITOR_CSS=`
@@ -117,9 +118,11 @@ export function mountCircuitEditor({container,onPlay,onClose=()=>{},storage=glob
  <label class="dme-wide">Environment tiles<select data-e="theme"></select><small data-e="themeInfo" class="dme-hint"></small></label>
  <label>Road surface<select data-e="surface"><option value="asphalt">Asphalt</option><option value="mixed">Mixed asphalt / dirt</option><option value="gravel">Gravel</option></select></label>
  <label>Weather / time<select data-e="weather"></select></label>
- <label class="dme-wide">Auto stunt ramps<select data-e="ramps"><option value="0">None · no jump ramps</option><option value="1">Up to 1 ramp</option><option value="2">Up to 2 ramps</option></select><small class="dme-hint" data-e="rampInfo">Ramp locations are selected automatically on safe sections of the road.</small></label>
+ <label class="dme-wide">Auto stunt ramps<select data-e="ramps"><option value="0">None · no jump ramps</option><option value="1">Up to 1 ramp</option><option value="2">Up to 2 ramps</option><option value="3">Up to 3 ramps</option><option value="4">Up to 4 ramps</option><option value="5">Up to 5 ramps</option></select><small class="dme-hint" data-e="rampInfo">Ramp locations are selected automatically on safe sections of the road.</small></label>
+ <label class="dme-wide">Ramp height<select data-e="stuntLevel"><option value="1">Level 1 · gentle hop (~0.7 m)</option><option value="2">Level 2 · race jump (~1.1 m)</option><option value="3">Level 3 · high jump (~1.7 m)</option></select></label>
  <label class="dme-wide">Road width <output data-e="widthValue">10 m</output><input data-e="width" type="range" min="8.5" max="12" step=".5"></label>
- <label class="dme-wide">Selected point elevation <output data-e="heightValue">0 m</output><input data-e="height" type="range" min="0" max="32" step=".5"></label>
+ <label class="dme-wide">Selected point road level<select data-e="roadLevel"><option value="">Custom height</option><option value="1">Level 1 · ground (0.8 m)</option><option value="2">Level 2 · elevated (8 m)</option><option value="3">Level 3 · high deck (16 m)</option></select><small class="dme-hint">Select a map point, then assign its deck height. Nearby points make smooth approaches; crossing heights adjust automatically for clearance.</small></label>
+ <label class="dme-wide">Selected point elevation <output data-e="heightValue">0 m</output><input data-e="height" type="range" min="0" max="32" step=".1"></label>
  </div>
  <div class="dme-section">Starter layouts</div>
  <div class="dme-row"><select data-e="template" aria-label="Starter layout"><option value="theme">Environment route</option><option value="oval">Sweeping oval</option><option value="technical">Technical loop</option></select><button type="button" data-e="apply">Apply</button></div>
@@ -142,9 +145,9 @@ export function mountCircuitEditor({container,onPlay,onClose=()=>{},storage=glob
  function checkpoint(){history.push(stateCopy());if(history.length>40)history.shift();}
  function setMode(value){mode=value;$('move').setAttribute('aria-pressed',String(value==='move'));$('add').setAttribute('aria-pressed',String(value==='add'||value==='draw'));$('draw').setAttribute('aria-pressed',String(value==='draw'));}
  function syncFields(){
-  $('name').value=draft.name;$('theme').value=draft.theme;$('surface').value=draft.gravel?'gravel':draft.surface==='mixed'?'mixed':'asphalt';$('weather').value=draft.weather;$('ramps').value=String(draft.stuntCount??2);$('width').value=draft.width;
-  $('widthValue').value=draft.width.toFixed(1).replace('.0','')+' m';$('height').disabled=selected<0;$('remove').disabled=selected<0;
-  const y=selected>=0?(draft.points[selected]?.[2]??.8):0;$('height').value=y;$('heightValue').value=y.toFixed(1)+' m'+(selected>=0?' · point '+(selected+1):' · select a point');
+  $('name').value=draft.name;$('theme').value=draft.theme;$('surface').value=draft.gravel?'gravel':draft.surface==='mixed'?'mixed':'asphalt';$('weather').value=draft.weather;$('ramps').value=String(draft.stuntCount??2);$('stuntLevel').value=String(draft.stuntLevel??2);$('stuntLevel').disabled=Number(draft.stuntCount??2)===0;$('width').value=draft.width;
+  $('widthValue').value=draft.width.toFixed(1).replace('.0','')+' m';$('height').disabled=selected<0;$('roadLevel').disabled=selected<0;$('remove').disabled=selected<0;
+  const y=selected>=0?(draft.points[selected]?.[2]??.8):0;$('height').value=y;$('roadLevel').value=selected>=0?(CUSTOM_ROAD_LEVELS.findIndex(h=>Math.abs(h-y)<.01)+1||''):'';$('heightValue').value=y.toFixed(1)+' m'+(selected>=0?' · point '+(selected+1):' · select a point');
   $('themeInfo').textContent=themeFor(draft.theme).description;
   $('undo').disabled=!history.length;$('deleteSaved').disabled=!listCustomCircuits(storage).some(s=>s.id===draft.id);setMode(mode);
  }
@@ -174,11 +177,11 @@ export function mountCircuitEditor({container,onPlay,onClose=()=>{},storage=glob
     const lip=route.samples[stunt.lip%route.n],end=route.samples[(stunt.lip+1)%route.n],point=px(lip.x,lip.z);ctx.save();ctx.translate(...point);ctx.rotate(Math.atan2(end.z-lip.z,end.x-lip.x));ctx.fillStyle='#43e3ff';ctx.beginPath();ctx.moveTo(10,0);ctx.lineTo(1,-7);ctx.lineTo(1,7);ctx.closePath();ctx.fill();ctx.restore();
    }
    const s=route.samples[130],p=px(s.x,s.z);ctx.save();ctx.translate(...p);ctx.rotate(Math.atan2(s.nz,s.nx));const sq=2.2,w=draft.width*scale;for(let i=0;i<Math.ceil(w/sq);i++)for(let k=0;k<2;k++){ctx.fillStyle=(i+k)%2?'#fff':'#09171d';ctx.fillRect(-w/2+i*sq,k*sq-sq,sq,sq);}ctx.restore();}
-  draft.points.forEach(([x,z,y],i)=>{const [a,b]=px(x,z),chosen=i===selected;ctx.beginPath();ctx.arc(a,b,chosen?11:9,0,2*Math.PI);ctx.fillStyle=chosen?'#ffe354':'#152a38';ctx.fill();ctx.strokeStyle=chosen?'#fff':'#9ce0d8';ctx.lineWidth=chosen?2:1.5;ctx.stroke();ctx.fillStyle=chosen?'#102a34':'#fff';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),a,b+.5);});
+  draft.points.forEach(([x,z,y],i)=>{const [a,b]=px(x,z),chosen=i===selected;ctx.beginPath();ctx.arc(a,b,chosen?11:9,0,2*Math.PI);ctx.fillStyle=chosen?'#ffe354':y>=12?'#6055bf':y>=4?'#27658e':'#152a38';ctx.fill();ctx.strokeStyle=chosen?'#fff':y>=12?'#d3caff':y>=4?'#82d3ff':'#9ce0d8';ctx.lineWidth=chosen?2:1.5;ctx.stroke();ctx.fillStyle=chosen?'#102a34':'#fff';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),a,b+.5);});
   ctx.fillStyle='#e5f5f5';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.font='12px system-ui';ctx.fillText('LAYOUT PLAN · '+(draft.gravel?'GRAVEL':'ASPHALT'),14,22);
   const bar=20*scale;ctx.fillRect(16,height-28,bar,3);ctx.fillText('20 m',16,height-10);
  }
- function validate(){validation=validateCustomCircuit(draft);drawMap();$('status').textContent=validation.ok?'Ready to race · '+(validation.warnings?.join(' · ')||'closed loop'):validation.error;$('status').dataset.valid=String(validation.ok);$('stats').textContent=(validation.route?Math.round(validation.route.length)+' m · '+(validation.route.stunts?.length??0)+' ramps · ':'')+draft.points.length+' points';const placed=validation.route?.stunts?.length??0;const requested=draft.stuntCount??2;$('rampInfo').textContent=placed<requested&&validation.ok?'Only '+placed+' of '+requested+' requested ramps fit safe road sections.':'Actual ramps appear in cyan. Automatic placement avoids sharp bends.';$('save').disabled=false;$('play').disabled=!validation.ok;syncFields();}
+ function validate(){validation=validateCustomCircuit(draft);drawMap();$('status').textContent=validation.ok?'Ready to race · '+(validation.warnings?.join(' · ')||'closed loop'):validation.error;$('status').dataset.valid=String(validation.ok);$('stats').textContent=(validation.route?Math.round(validation.route.length)+' m · '+(validation.route.stunts?.length??0)+' ramps · ':'')+draft.points.length+' points';const placed=validation.route?.stunts?.length??0;const requested=draft.stuntCount??2;$('rampInfo').textContent=placed<requested&&validation.ok?'Only '+placed+' of '+requested+' requested ramps fit this height on safe road sections. Lower ramp height or extend straight sections for more.':'Actual ramps appear in cyan. Automatic placement avoids sharp bends and flyovers.';$('save').disabled=false;$('play').disabled=!validation.ok;syncFields();}
  function previewMap(){if(framePending)return;framePending=true;const raf=doc.defaultView?.requestAnimationFrame?.bind(doc.defaultView)||((cb)=>setTimeout(cb,16));raf(()=>{framePending=false;if(drag)drawMap(true)});}
  function loadDraft(s){draft=copy(s);history=[];selected=-1;setMode('move');deleteArmed=false;$('notice').textContent='';refreshSaved();validate();}
  function commitSave(play){const result=saveCustomCircuit(draft,storage);$('notice').textContent=result.ok?result.notice:result.error;if(result.ok){draft=result.spec;refreshSaved();syncFields();if(play&&result.playable)onPlay?.(draft.id);}}
@@ -203,6 +206,8 @@ export function mountCircuitEditor({container,onPlay,onClose=()=>{},storage=glob
  $('theme').onchange=e=>{checkpoint();const t=themeFor(e.target.value);draft.theme=t.id;draft.biome=t.biome;draft.seed=t.seed||325;validate();};
  $('weather').onchange=e=>{checkpoint();draft.weather=e.target.value;validate();};
  $('ramps').onchange=e=>{checkpoint();draft.stuntCount=Number(e.target.value);validate();};
+ $('stuntLevel').onchange=e=>{checkpoint();draft.stuntLevel=Number(e.target.value);validate();};
+ $('roadLevel').onchange=e=>{if(selected<0||!e.target.value)return;checkpoint();draft.points[selected][2]=CUSTOM_ROAD_LEVELS[Number(e.target.value)-1];validate();};
  $('surface').onchange=e=>{checkpoint();draft.surface=e.target.value;draft.gravel=e.target.value==='gravel';validate();};
  $('width').onchange=e=>{checkpoint();draft.width=Number(e.target.value);validate();};
  $('width').oninput=e=>{$('widthValue').value=Number(e.target.value).toFixed(1)+' m';};
@@ -240,6 +245,7 @@ export function mountCustomTrackLibrary({container,onEdit,onPlay,onClose=()=>{},
   const stroke=(pts,w,color,loop=false)=>{ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(...pos(p)):ctx.moveTo(...pos(p)));if(loop)ctx.closePath();ctx.lineWidth=w;ctx.strokeStyle=color;ctx.lineJoin=ctx.lineCap='round';ctx.stroke();};
   stroke(points,8,'#050f1a',points.length>2);stroke(points,5,route?'#bce9df':'#e6ac62',points.length>2);
   for(const span of route?.bridgeSpans||[]){const pts=[];for(let i=span.start;i<=span.end;i++)pts.push(route.samples[i%route.n]);stroke(pts,8,'#050f1a');stroke(pts,5,'#d8f4ff');}
+  for(const stunt of route?.stunts||[]){stroke(route.samples.slice(stunt.start,stunt.end+1),2,'#43e3ff');}
   if(route){const xy=pos(route.samples[130]);ctx.fillStyle='#ff5449';ctx.beginPath();ctx.arc(...xy,3.5,0,Math.PI*2);ctx.fill();}
   return canvas;
  };
@@ -251,7 +257,7 @@ export function mountCustomTrackLibrary({container,onEdit,onPlay,onClose=()=>{},
   if(!records.length){const empty=node('section',null,'ctl-empty');empty.append(node('h3','Your tracks will appear here'),node('p','Create a circuit, save it at any stage, then edit or race it.'));empty.append(button('Create a track',()=>{hide();onEdit?.(null);},'ctl-primary'));list.append(empty);}
   for(const spec of records){
    const v=validateCustomCircuit(spec),card=node('article',null,'ctl-card');card.dataset.trackId=spec.id;card.append(preview(spec,v.route));
-   const info=node('div',null,'ctl-info');info.append(node('h3',spec.name),node('span',v.ok?'RACE READY':'DRAFT',v.ok?'ctl-ready':'ctl-draft'),node('p',themeFor(spec.theme).name+' · '+WEATHER[spec.weather]+' · '+spec.points.length+' points'+(v.route?' · '+Math.round(v.route.length)+' m':'')));
+   const info=node('div',null,'ctl-info');info.append(node('h3',spec.name),node('span',v.ok?'RACE READY':'DRAFT',v.ok?'ctl-ready':'ctl-draft'),node('p',themeFor(spec.theme).name+' · '+WEATHER[spec.weather]+' · '+spec.points.length+' points'+(v.route?' · '+Math.round(v.route.length)+' m · '+(v.route.stunts?.length??0)+' ramps':'')));
    if(!v.ok)info.append(node('p',v.error.replace(/^Draft · /,''),'ctl-note'));
    const actions=node('div',null,'ctl-card-actions'),play=button('Race',()=>{hide();onPlay?.(spec.id);},'ctl-primary');play.disabled=!v.ok;
    const edit=button('Edit',()=>{hide();onEdit?.(spec.id);});edit.dataset.editId=spec.id;

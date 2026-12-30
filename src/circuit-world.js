@@ -1,3 +1,4 @@
+import {customEdgeTrack,roadCoversPoint,exposedCircuitEdge} from './circuit-edge.js';
 import {installCircuitBakedLighting} from './circuit-baked-light.js';
 // Generated themed scenery for the nine new circuits. All geometry and pigments
 // are original; the shared existing scan textures retain their recorded licenses.
@@ -287,6 +288,17 @@ function roadGeometry(track,lateral,offset=0,include=()=>true){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
  // Lateral normal chosen to face the left of travel; guarantee the mesh upward.
  if(idx.length&&g.attributes.normal.getY(idx[0])<0){for(let i=0;i<idx.length;i+=3)[idx[i+1],idx[i+2]]=[idx[i+2],idx[i+1]];g.setIndex(idx);g.computeVertexNormals();}
+ // In a custom near-U-turn the inner offset may reverse locally. Preserve
+ // every road triangle as a top-facing surface instead of losing it to
+ // back-face culling. The outer outline is trimmed separately.
+ if(customEdgeTrack(track)){
+  for(let i=0;i<idx.length;i+=3){
+   const a=idx[i]*3,b=idx[i+1]*3,c=idx[i+2]*3;
+   const ny=(p[b+2]-p[a+2])*(p[c]-p[a])-(p[b]-p[a])*(p[c+2]-p[a+2]);
+   if(ny<0)[idx[i+1],idx[i+2]]=[idx[i+2],idx[i+1]];
+  }
+  g.setIndex(idx);g.computeVertexNormals();
+ }
  // Split only indices after normals are derived from the full contiguous
  // road. Both branch meshes retain identical positions, UVs and normals.
  const filtered=[],trianglesPerSegment=(row-1)*6;
@@ -294,8 +306,40 @@ function roadGeometry(track,lateral,offset=0,include=()=>true){
  g.setIndex(filtered);
  g.computeBoundingSphere();return g;
 }
+// Broad-phase over *every* station, including near-by hairpins and approaches.
+// A 25m station exclusion is invalid for folded custom tracks, whose two
+// branches can be separated by just a few metres of route length.
+function roadCorridor(track){
+ const cell=12,h=track.width*.5,pad=h+5,grid=new Map(),samples=track.samples,n=track.n;
+ for(let j=0;j<n;j++){
+  const a=samples[j],b=samples[(j+1)%n];
+  for(let x=Math.floor((Math.min(a.x,b.x)-pad)/cell);x<=Math.floor((Math.max(a.x,b.x)+pad)/cell);x++)for(let z=Math.floor((Math.min(a.z,b.z)-pad)/cell);z<=Math.floor((Math.max(a.z,b.z)+pad)/cell);z++){
+   const k=x+','+z;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(j);
+  }
+ }
+ return (x,z,radius=0,visit)=>{
+  for(const j of grid.get(Math.floor(x/cell)+','+Math.floor(z/cell))||[]){
+   const a=samples[j],b=samples[(j+1)%n],dx=b.x-a.x,dz=b.z-a.z,u=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1),rx=x-a.x-dx*u,rz=z-a.z-dz*u;
+   if(Math.hypot(rx,rz)>h+radius)continue;
+   const bank=mix(a.bank,b.bank,u),lat=clamp(rx*mix(a.nx,b.nx,u)+rz*mix(a.nz,b.nz,u),-h,h);
+   if(visit(mix(a.y,b.y,u)+lat*bank,j+u,Math.abs(bank)))return true;
+  }
+  return false;
+ };
+}
+// Detect visual structural geometry at car height over a neighbouring custom
+// road. Probe the interior (not exact shared vertices) of each triangle.
+// Using the actual ribbon polygons avoids sacrificing the rest of the bridge.
+function foreignRoadIntrusion(track,vertices,progress,{aboveOnly=false}={}){
+ if(!customEdgeTrack(track))return false;
+ const [a,b,c]=vertices;
+ return [[1/3,1/3,1/3],[.80,.10,.10],[.10,.80,.10],[.10,.10,.80],[.48,.48,.04],[.48,.04,.48],[.04,.48,.48]].some(w=>{
+  const x=a[0]*w[0]+b[0]*w[1]+c[0]*w[2],y=a[1]*w[0]+b[1]*w[1]+c[1]*w[2],z=a[2]*w[0]+b[2]*w[1]+c[2]*w[2];
+  return roadCoversPoint(track,x,y-(aboveOnly?1.35:0),z,progress,{heightTolerance:aboveOnly?1.30:2.7});
+ });
+}
 function createRoad(group,track,spec,scan,probe,landTextures,hf,groundNear){
- const h=track.width/2,spans=track.bridgeSpans||track.crossings||[];
+ const h=track.width/2,spans=track.bridgeSpans||track.crossings||[],corridor=roadCorridor(track);
  const layer=(span=null)=>{
  const m=material(0xffffff,{name:'Scanned asphalt '+spec.name,...scan});
  const include=span?i=>i>=span.start&&i<=span.end:i=>!inElevatedSpan(track,i);
@@ -329,59 +373,99 @@ function createRoad(group,track,spec,scan,probe,landTextures,hf,groundNear){
  // The bridge deck has real slab thickness, side caps and longitudinal
  // steel girders. Pillars may stand only clear of every ground-bearing
  // driving corridor; no geometry fills or occludes the lower branch.
- if(spans.length)createBridgeStructure(group,track,spans,hf,groundNear,landTextures);
+ if(spans.length)createBridgeStructure(group,track,spans,hf,groundNear,landTextures,corridor);
 
  // Smooth verge ribbon, tucked under the roadway so no rectangular floating slab.
  for(const side of [-1,1]){
   const lateral=side<0?[-h-1.75,-h-.95,-h-.12,-h]:[h,h+.12,h+.95,h+1.75];
   const mm=material(colors[spec.biome]?.roadside||0x94835e,{map:landTextures?.rock||null,roughness:.93,side:T.DoubleSide});
-  const vg=roadGeometry(track,lateral,-.065),a=vg.attributes.position;
-  for(let i=0;i<track.n;i++)for(let j=0;j<lateral.length;j++){
+  const vg=roadGeometry(track,lateral,-.065),a=vg.attributes.position,n=track.n;
+  // A bridge approach can flank/cross a lower road beyond its centreline
+  // intersection. Never drape the verge down into that lower carriageway.
+  // Test the complete shoulder strip at endpoints + midpoint, inflated by
+  // half a sample length to cover every triangle, not just sampled points.
+  const raisedSegments=Uint8Array.from({length:n},(_,i)=>inElevatedSpan(track,i+.5)?1:0),raisedVertices=new Uint8Array(n),skirtClear=new Uint8Array(n);
+  const localGap=(i,j)=>{const d=Math.abs(i-j)%n;return Math.min(d,n-d)*track.length/n;};
+  for(let i=0;i<n;i++){
+   const k=(i+1)%n,p=track.samples[i],q=track.samples[k],step=Math.hypot(q.x-p.x,q.z-p.z);
+   let overlapsLower=false,overlapsForeign=false;
+   for(let j=0;j<4;j++)for(const t of [0,.5,1]){
+    const x=mix(a.getX(i*4+j),a.getX(k*4+j),t),z=mix(a.getZ(i*4+j),a.getZ(k*4+j),t),y=mix(a.getY(i*4+j),a.getY(k*4+j),t);
+    const r=.65+step*.26;
+    corridor(x,z,r,(roadY,station,bank)=>{
+     // A local segment of the same road cannot be its own underpass.
+     if(localGap(i+t,station)<4)return false;
+     if(roadY+1.15<y){overlapsLower=true;overlapsForeign=true;}
+     else if(j===(side<0?0:3)&&roadY<=y+.55&&localGap(i+t,station)>track.width+2)overlapsForeign=true;
+     return false;
+    });
+   }
+   if(overlapsLower)raisedSegments[i]=1;
+   if(raisedSegments[i])raisedVertices[i]=raisedVertices[k]=1;
+   skirtClear[i]=!raisedSegments[i]&&!overlapsForeign&&exposedCircuitEdge(track,i+.5,side);
+  }
+  for(let i=0;i<n;i++)for(let j=0;j<lateral.length;j++){
    const f=smooth(h,h+1.75,Math.abs(lateral[j])),x=a.getX(i*4+j),z=a.getZ(i*4+j);
-   const raised=inElevatedSpan(track,i);
-   a.setY(i*4+j,raised?a.getY(i*4+j)-.04*f:mix(a.getY(i*4+j),hf(x,z)-.15,f));
+   a.setY(i*4+j,raisedVertices[i]?a.getY(i*4+j)-.04*f:mix(a.getY(i*4+j),hf(x,z)-.15,f));
   }
   a.needsUpdate=true;vg.computeVertexNormals();vg.computeBoundingSphere();
   const verge=new T.Mesh(vg,mm);verge.receiveShadow=true;verge.name='Continuous graded road shoulder';group.add(verge);
-  if(spans.length){
+  {
    // Elevated shoulder is part of the cutaway-tagged deck, not ground.
-   const baseIdx=vg.index.array.slice();const bi=[],gi=[];for(let i=0;i<track.n;i++){const dst=inElevatedSpan(track,i+.5)?bi:gi;for(let k=i*18;k<(i+1)*18;k++)dst.push(baseIdx[k]);}
-   vg.setIndex(gi);const eg=vg.clone();eg.setIndex(bi);
-   const em=mm.clone();em.name='Cast grey slab upper shoulder';const elevated=new T.Mesh(eg,em);elevated.name='Elevated crossing shoulder';elevated.receiveShadow=true;elevated.castShadow=true;elevated.userData.elevatedRoadDeck=true;group.add(elevated);
+   // At a tight same-level corner retain only the exposed triangle outline.
+   const baseIdx=vg.index.array.slice(),bi=[],gi=[];
+   for(let i=0;i<n;i++){
+    const dst=raisedSegments[i]?bi:gi;
+    for(let k=i*18;k<(i+1)*18;k+=3){
+     const verts=[baseIdx[k],baseIdx[k+1],baseIdx[k+2]];
+     if(foreignRoadIntrusion(track,verts.map(v=>[a.getX(v),a.getY(v),a.getZ(v)]),i+.5))continue;
+     dst.push(...verts);
+    }
+   }
+   vg.setIndex(gi);
+   if(bi.length){
+    const eg=vg.clone();eg.setIndex(bi);
+    const em=mm.clone();em.name='Cast grey slab upper shoulder';const elevated=new T.Mesh(eg,em);elevated.name='Elevated crossing shoulder';elevated.receiveShadow=true;elevated.castShadow=true;elevated.userData.elevatedRoadDeck=true;group.add(elevated);
+   }
   }
   // Closed dirt retaining surface to cover interpolation error in the terrain grid.
   const vp=[],vi=[],vu=[];
   for(let i=0;i<track.n;i++){
    const s=track.samples[i],l=side*(h+1.65),x=s.x+l*s.nx,z=s.z+l*s.nz,y=hf(x,z);
    vp.push(x,y+.06,z,x,y-1.65,z);vu.push(i*.12,0,i*.12,1);
-   const a=i*2,b=((i+1)%track.n)*2;if(!inElevatedSpan(track,i+.5))vi.push(a,b,a+1,a+1,b,b+1);
+   const a=i*2,b=((i+1)%track.n)*2;if(skirtClear[i]&&!raisedVertices[i]&&!raisedVertices[(i+1)%track.n])vi.push(a,b,a+1,a+1,b,b+1);
   }
   const sk=new T.BufferGeometry();sk.setAttribute('position',new T.Float32BufferAttribute(vp,3));sk.setAttribute('uv',new T.Float32BufferAttribute(vu,2));sk.setIndex(vi);sk.computeVertexNormals();
   const skirt=new T.Mesh(sk,mm);skirt.name='Roadside embankment closure';skirt.receiveShadow=true;group.add(skirt);
  }
  return road;
 }
-function createBridgeStructure(group,track,spans,hf,groundNear,landTextures){
+function createBridgeStructure(group,track,spans,hf,groundNear,landTextures,corridor){
  const h=track.width*.5,deckMat=material(0x6e7981,{name:'Cast grey slab engineered concrete bridge',map:landTextures?.rock||null,roughness:.87,side:T.DoubleSide}),girderMat=material(0x46525a,{name:'Cast grey slab steel deck girders',metalness:.29,roughness:.62,side:T.DoubleSide});
  const deckRoot=new T.Group();deckRoot.name='Engineered elevated crossing decks';group.add(deckRoot);
  const piers=[],caps=[];
- function clearLower(x,z,upperStation,top,radius){
-  const n=track.n,delta=n*25/track.length;
-  for(let j=0;j<n;j++){const dj=Math.abs(j-upperStation);if(Math.min(dj,n-dj)<delta)continue;const a=track.samples[j],b=track.samples[(j+1)%n],dx=b.x-a.x,dz=b.z-a.z,u=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1),y=mix(a.y,b.y,u);
-   if(y>top-1.0)continue;const d=Math.hypot(x-a.x-dx*u,z-a.z-dz*u);if(d<h+radius+.65)return false;
-  }return true;
+ function clearLower(x,z,top,radius){
+  // Include the entire square cap (1.42m diagonal), kerbs and a
+  // shoulder safety margin. Only ignore a lane when the *whole* cap
+  // safely fits below it; arc distance is never a clearance exemption.
+  return !corridor(x,z,radius+.65,(roadY,i,bank)=>roadY-bank*radius<=top+.15);
  }
  for(const span of spans){
   const from=Math.max(0,Math.ceil(span.start-.5)),to=Math.min(track.n-1,Math.floor(span.end-.5))+1,positions=[],uv=[],idx=[];
   const point=(i,l,dy)=>{const p=track.samples[i%track.n];return [p.x+p.nx*l,p.y+p.bank*l+dy,p.z+p.nz*l];};
-  function quad(a,b,c,d){const k=positions.length/3;positions.push(...a,...b,...c,...d);for(const p of [a,b,c,d])uv.push(p[0]*.31,p[2]*.31+p[1]*.2);idx.push(k,k+1,k+2,k,k+2,k+3);}
-  for(let i=from;i<to;i++){
-   // One contiguous 48cm closed slab. The 5.4m center separation remains
-   // comfortably above cars after banking, structure and curb thickness.
-   quad(point(i,-h-1.68,-.51),point(i+1,-h-1.68,-.51),point(i+1,h+1.68,-.51),point(i,h+1.68,-.51));
-   for(const side of [-1,1])quad(point(i,side*(h+1.68),-.08),point(i+1,side*(h+1.68),-.08),point(i+1,side*(h+1.68),-.51),point(i,side*(h+1.68),-.51));
+  function quad(a,b,c,d,i){
+   const k=positions.length/3;positions.push(...a,...b,...c,...d);for(const p of [a,b,c,d])uv.push(p[0]*.31,p[2]*.31+p[1]*.2);
+   if(!foreignRoadIntrusion(track,[a,b,c],i+.5,{aboveOnly:true}))idx.push(k,k+1,k+2);
+   if(!foreignRoadIntrusion(track,[a,c,d],i+.5,{aboveOnly:true}))idx.push(k,k+2,k+3);
   }
-  for(const i of [from,to%track.n])quad(point(i,-h-1.68,-.08),point(i,h+1.68,-.08),point(i,h+1.68,-.51),point(i,-h-1.68,-.51));
+  const strips=customEdgeTrack(track)?Math.ceil(2*(h+1.68)):1;
+  for(let i=from;i<to;i++){
+   // One contiguous 48cm slab. Custom folded approaches receive fine
+   // transverse sections; remove only the local obstructing fascia/slab.
+   for(let k=0;k<strips;k++){const l=mix(-h-1.68,h+1.68,k/strips),r=mix(-h-1.68,h+1.68,(k+1)/strips);quad(point(i,l,-.51),point(i+1,l,-.51),point(i+1,r,-.51),point(i,r,-.51),i);}
+   for(const side of [-1,1])quad(point(i,side*(h+1.68),-.08),point(i+1,side*(h+1.68),-.08),point(i+1,side*(h+1.68),-.51),point(i,side*(h+1.68),-.51),i);
+  }
+  for(const i of [from,to%track.n])for(let k=0;k<strips;k++){const l=mix(-h-1.68,h+1.68,k/strips),r=mix(-h-1.68,h+1.68,(k+1)/strips);quad(point(i,l,-.08),point(i,r,-.08),point(i,r,-.51),point(i,l,-.51),i);}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
   const deck=new T.Mesh(geo,deckMat);deck.name='Elevated bridge slab underside and fascias';deck.castShadow=true;deck.receiveShadow=true;deck.userData.dmBridgeSpan=span;deck.userData.elevatedRoadDeck=true;deckRoot.add(deck);
   // Two longitudinal girders run just below the concrete. They are continuous
@@ -389,7 +473,11 @@ function createBridgeStructure(group,track,spans,hf,groundNear,landTextures){
   for(const side of [-1,1]){
    const pg=[],ig=[],u=[];
    for(let i=from;i<=to;i++){for(const [l,d] of [[side*h*.64-.18,-.51],[side*h*.64+.18,-.51],[side*h*.64+.18,-.89],[side*h*.64-.18,-.89]]){const v=point(i,l,d);pg.push(...v);u.push(v[0]*.4,v[2]*.4);}}
-   for(let i=0;i<to-from;i++)for(let j=0;j<4;j++){const a=i*4+j,b=i*4+(j+1)%4,c=(i+1)*4+(j+1)%4,d=(i+1)*4+j;ig.push(a,b,c,a,c,d);}
+   for(let i=0;i<to-from;i++)for(let j=0;j<4;j++){
+    const a=i*4+j,b=i*4+(j+1)%4,c=(i+1)*4+(j+1)%4,d=(i+1)*4+j,v=k=>pg.slice(k*3,k*3+3);
+    if(!foreignRoadIntrusion(track,[v(a),v(b),v(c)],from+i+.5,{aboveOnly:true}))ig.push(a,b,c);
+    if(!foreignRoadIntrusion(track,[v(a),v(c),v(d)],from+i+.5,{aboveOnly:true}))ig.push(a,c,d);
+   }
    const gg=new T.BufferGeometry();gg.setAttribute('position',new T.Float32BufferAttribute(pg,3));gg.setAttribute('uv',new T.Float32BufferAttribute(u,2));gg.setIndex(ig);gg.computeVertexNormals();
    const joist=new T.Mesh(gg,girderMat);joist.name='Steel longitudinal bridge girder';joist.receiveShadow=true;joist.castShadow=true;joist.userData.dmBridgeSpan=span;joist.userData.elevatedRoadDeck=true;deckRoot.add(joist);
   }
@@ -397,7 +485,7 @@ function createBridgeStructure(group,track,spans,hf,groundNear,landTextures){
   const supports=[from+1,Math.max(from+1,to-1)];for(let i=from+3;i<to-2;i+=steps)supports.push(i);
   for(const i of [...new Set(supports)]){const p=track.samples[i%track.n];
    for(const side of [-1,1]){const l=side*(h*.82),x=p.x+p.nx*l,z=p.z+p.nz*l,ground=hf(x,z),top=p.y+p.bank*l-.88;
-    if(!clearLower(x,z,i,top,.90)||top-ground<.12)continue;
+    if(!clearLower(x,z,top,Math.SQRT2*.71)||top-ground<.12)continue;
     // Piers are narrow, rounded sectional columns with foundation plinths.
     piers.push({x,y:(ground+top)*.5,z,H:top-ground,yaw:Math.atan2(p.nx,p.nz)});caps.push({x,y:top-.08,z,H:.26,yaw:Math.atan2(p.nx,p.nz)});
    }

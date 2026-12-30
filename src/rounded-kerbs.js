@@ -3,6 +3,7 @@
 // collision, handling, road geometry, ramp profile or track layout changes.
 import * as T from 'three';
 import {routePose,rampElevation,RAMP,JUMP_LANDING} from './race-engine.js';
+import {exposedEdgeIntervals} from './circuit-edge.js';
 
 // Inner toe -> continuous half-ellipse dome -> outer toe -> underside. The
 // 9 angularly spaced arc samples retain the old crown height, but the narrower
@@ -31,13 +32,15 @@ export function kerbBlocks(track){
   while(start<run.end-1e-6){
    const color=Math.floor((start-run.origin)/run.step)%2;
    const end=Math.min(run.end,run.origin+(Math.floor((start-run.origin)/run.step)+1)*run.step);
-   // 18 mm physical expansion joint; tiny compared to the 0.47–0.90 m kerb.
-   const gap=Math.min(.009/m,(end-start)*.025);
-   const a=start+gap,b=end-gap,bevel=Math.min(.08/m,(b-a)*.19);
-   const rings=[a,a+bevel];
-   for(let i=Math.ceil(a+bevel+.0001);i<b-bevel-.0001;i++)rings.push(i);
-   rings.push(b-bevel,b);
-   blocks.push({...run,side,start,end,color,rings});
+   for(const [visibleStart,visibleEnd] of exposedEdgeIntervals(track,start,end,side)){
+    // 18 mm joints and fully closed end caps, including trimmed hairpins.
+    const gap=Math.min(.009/m,(visibleEnd-visibleStart)*.025);
+    const a=visibleStart+gap,b=visibleEnd-gap,bevel=Math.min(.08/m,(b-a)*.19);
+    const rings=[a,a+bevel];
+    for(let i=Math.ceil(a+bevel+.0001);i<b-bevel-.0001;i++)rings.push(i);
+    rings.push(b-bevel,b);
+    blocks.push({...run,side,start:visibleStart,end:visibleEnd,color,rings});
+   }
    start=end;
   }
  }

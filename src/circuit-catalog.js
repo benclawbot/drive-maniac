@@ -52,8 +52,11 @@ export function makeCircuitRoute(spec){
  for(let i=0;i<n;i++){const p=samples[i],a=samples[(i+n-1)%n],b=samples[(i+1)%n],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz);p.nx=dz/l;p.nz=-dx/l;const aa=samples[(i+n-12)%n],bb=samples[(i+12)%n];const cross=(p.x-aa.x)*(bb.z-p.z)-(p.z-aa.z)*(bb.x-p.x);p.bank=Math.max(-.055,Math.min(.055,cross*.003));}
  const customBridges=custom?raiseCustomCrossings(samples,length,roadWidth):null;
  const crossings=authored&&spec.bridges?raiseCrossings(samples,length,roadWidth):customBridges?.crossings||[];
- const count=Math.max(0,Math.min(authored?4:2,Math.round(Number.isFinite(spec.stuntCount)?spec.stuntCount:2)));
- const stunts=addStuntCrests(samples,length,count,crossings);
+ const count=Math.max(0,Math.min(custom?5:authored?4:2,Math.round(Number.isFinite(spec.stuntCount)?spec.stuntCount:2)));
+ const level=Math.max(1,Math.min(3,Math.round(Number.isFinite(spec.stuntLevel)?spec.stuntLevel:2)));
+ // Preserve legacy two-ramp courses exactly; opt in to the denser, physically
+ // spaced placement for larger counts or a different ramp height.
+ const stunts=custom&&(count>2||level!==2)?addCustomStuntCrests(samples,length,count,crossings,level):addStuntCrests(samples,length,count,crossings);
  return {samples,length,width:spec.width||10,n,stuntGap:false,id:spec.id,gravel:!!spec.gravel,weather:spec.weather,biome:spec.biome,surface:spec.surface,stunts,crossings,bridgeSpans:custom?mergeBridgeSpans(crossings):crossings,...(custom?{bridgeComplete:customBridges.complete,expectedCrossings:customBridges.expected}:{} )};
 }
 
@@ -233,4 +236,61 @@ function addStuntCrests(samples,length,count=2,crossings=[]){
  for(const c of choices){if(picked.length===count)break;if(picked.some(p=>Math.abs(p.lip-c.lip)<Math.max(up+down+16,155)))continue;picked.push(c);}
  for(const c of picked)for(let j=c.start;j<=c.end;j++)samples[j].y+=c.profile(j);
  return picked.sort((a,b)=>a.lip-b.lip).map(({start,lip,end,rise,launchGrade})=>({start,lip,end,rise,launchGrade}));
+}
+
+// Height tiers specify the crest's rise relative to the existing road, not
+// absolute altitude. A longer approach/catch keeps the higher ramps within
+// the same tyre-contact grade envelope as the established race engine.
+export const CUSTOM_STUNT_LEVELS=Object.freeze([
+ Object.freeze({level:1,rise:.70,minRise:.54,approach:9,catch:11}),
+ Object.freeze({level:2,rise:1.12,minRise:.84,approach:12,catch:15}),
+ Object.freeze({level:3,rise:1.70,minRise:1.35,approach:18,catch:21})
+]);
+function addCustomStuntCrests(samples,length,count,crossings,level){
+ if(!count)return [];
+ const n=samples.length,step=length/n,tier=CUSTOM_STUNT_LEVELS[level-1];
+ const up=Math.max(8,Math.ceil(tier.approach/step)),down=Math.max(10,Math.ceil(tier.catch/step)),base=samples.map(p=>p.y),choices=[];
+ // The starting grid and crossing lanes must remain clear. The continuous
+ // catch road never creates a physical hole, even for a slow driver.
+ const guard=Math.ceil(5/step),gridStart=Math.max(0,130-Math.ceil(30/step)),gridEnd=Math.min(n-1,130+Math.ceil(12/step));
+ for(let lip=up+2;lip<n-down-3;lip+=2){
+  const start=lip-up,end=lip+down;
+  if(start<=gridEnd&&end>=gridStart)continue;
+  if(crossings.some(c=>start<c.end+guard&&end>c.start-guard||start<c.lowerEnd+guard&&end>c.lowerStart-guard))continue;
+  let bend=0,grade=0;
+  const a=samples[start],b=samples[end],yaw=Math.atan2(b.x-a.x,b.z-a.z);
+  for(let j=start;j<end;j++){
+   const p=samples[j],q=samples[j+1],ang=Math.atan2(q.x-p.x,q.z-p.z);
+   bend=Math.max(bend,Math.abs(Math.atan2(Math.sin(ang-yaw),Math.cos(ang-yaw))));
+   grade=Math.max(grade,Math.abs(base[j+1]-base[j])/step);
+  }
+  if(bend>.47||grade>.17)continue;
+  for(let rise=tier.rise;rise>=tier.minRise-1e-6;rise-=.04){
+   const profile=j=>j<=lip?rise*((j-start)/up)**2:rise*((end-j)/down)**2;
+   let maxGrade=0;
+   for(let j=start;j<end;j++)maxGrade=Math.max(maxGrade,Math.abs(base[j+1]-base[j]+profile(j+1)-profile(j))/step);
+   const launchGrade=(base[lip]-base[lip-1]+rise-profile(lip-1))/step;
+   if(maxGrade<.226&&launchGrade>.088){
+    choices.push({start,lip,end,rise,launchGrade,profile,score:rise/tier.rise-bend*.7-grade*.4});break;
+   }
+  }
+ }
+ // Exact cardinality-first interval scheduling: place the requested number
+ // if the geometry fits, rather than allowing a greedy favourite to exclude
+ // two otherwise valid ramps. Among equally populated sets maximize quality.
+ const m=choices.length,gap=Math.max(3,Math.ceil(5/step));
+ const dp=Array.from({length:m+1},()=>Array(count+1).fill(null));dp[0][0]={score:0,picked:[]};
+ for(let i=1;i<=m;i++){
+  const c=choices[i-1];let prev=i-1;
+  while(prev>0&&choices[prev-1].end+gap>c.start)prev--;
+  for(let k=0;k<=count;k++){
+   let best=dp[i-1][k];const prior=k?dp[prev][k-1]:null;
+   if(prior&&(!best||prior.score+c.score>best.score+1e-9))best={score:prior.score+c.score,picked:[...prior.picked,c]};
+   dp[i][k]=best;
+  }
+ }
+ let k=count;while(k>0&&!dp[m][k])k--;
+ const picked=dp[m][k]?.picked||[];
+ for(const c of picked)for(let j=c.start;j<=c.end;j++)samples[j].y+=c.profile(j);
+ return picked.map(({start,lip,end,rise,launchGrade})=>({start,lip,end,rise,launchGrade,level}));
 }

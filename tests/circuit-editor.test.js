@@ -49,7 +49,7 @@ test('automatic crest count is editable, stored, restored, and previewed from ex
   assert.deepEqual(result.route.stunts,makeCircuitRoute(restored).stunts);
   for(const s of result.route.stunts){assert.ok(s.start<s.lip&&s.lip<s.end);assert.ok(s.rise>0&&s.launchGrade>0);}
  }
- c.stuntCount=99;assert.equal(validateCustomCircuit(c).spec.stuntCount,2);
+ c.stuntCount=99;assert.equal(validateCustomCircuit(c).spec.stuntCount,5);
 });
 test('environment starter preserves safe editor geometry instead of copying built-in flyovers; legacy saves remain loadable',()=>{
  const storage=new Storage();

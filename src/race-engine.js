@@ -1,3 +1,4 @@
+import {exposedCircuitEdge,roadCoversPoint} from './circuit-edge.js';
 import {DT,clamp,wrap,MAX_DRIVE_SPEED,carState,stepCar,suspensionLanding,resetSuspension,normalizeSteeringSensitivity} from './physics.js';
 import {powerState,powerInput,makeBattle,beginBattleStep,endBattleStep,limitHitSpeed,nextBox} from './battle.js';
 import {projectHeroRoute} from './hero-route.js';
@@ -80,6 +81,10 @@ export function raceAI(r,c,grip=1,others=[],difficulty='normal'){
 export function resolveCurbContact(track,c,q,dt){
  const limit=track.width*.5-.93,sign=Math.sign(q.lateral),excess=Math.abs(q.lateral)-limit;
  if(excess<=0)return false;
+ // A hidden internal offset at a tight bend is not a physical curb. Only
+ // allow this small local same-level cut, never another bridge or a remote
+ // branch; progress/checkpoint continuity still controls lap distance.
+ if(!exposedCircuitEdge(track,q.progress,sign)&&roadCoversPoint(track,c.x,q.height,c.z,q.progress,{maxArc:24})){c.curbContact=false;return false;}
  const pose=routePose(track,q.progress,sign*(limit-Math.min(.12,.035+excess*.22)));
  c.x=pose.x;c.z=pose.z;
  const nx=pose.nx*sign,nz=pose.nz*sign,tx=Math.sin(pose.yaw),tz=Math.cos(pose.yaw);

@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V45**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V46**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,12 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V46 — clean flyovers and multi-level custom tracks
+
+- Bridge pillars and caps are checked against every nearby road corridor, not merely distant stations. Elevated shoulders stay attached to the upper deck instead of dropping into the lower roadway; embankment skirts are trimmed clear of overlapping road sections.
+- Tight custom hairpins keep their drivable ribbon. Edge paint and tyre stacks wholly inside the same-level road footprint are removed, while the exterior keeps the original rounded glossy kerbs. Elevated crossings remain separate.
+- Custom Tracks offers 0–5 auto ramps and three ramp-height presets, plus three road-deck elevation presets (0.8, 8 and 16 m) and fine adjustment for each selected handle. All settings survive save/reopen. Ramps are placed only where there is room for a safe approach and landing; compact tracks can fit fewer. Five clean jumps per lap verified on the starter oval at all three ramp heights.
 
 ## V45 — custom track workshop
 
