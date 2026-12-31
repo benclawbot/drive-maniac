@@ -39,3 +39,13 @@ https://sketchfab.com/3d-models/2025-audi-a3-sportback-pegasus-3-rally-car-c011c
 CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)
 
 Converted from supplied GLBs and a Blender model. Adjusted coordinates, materials, wheel joints and mesh detail. Baked lighting and rendered previews. Adapted models and previews retain each source licence. Audi assets are noncommercial and share-alike.
+
+Toyota Supra "DEKZTRAX" [34] — TRINIKZ
+https://sketchfab.com/3d-models/toyota-supra-dekztrax-34-d86f2a93aaac4a79ac06c7f790255de6
+CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/)
+Artist's original native Blender and GLB model downloaded from the artist's
+Sketchfab listing. Gameplay version reduces mesh density, removes the studio
+ground, uniformly normalizes dimensions, rebases wheel pivots and combines
+same-material mesh primitives by group. All seven original texture maps and
+38 source PBR material definitions retained; author livery and #34 protected.
+Only for noncommercial use. No endorsement by the artist or manufacturer.

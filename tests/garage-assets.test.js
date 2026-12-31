@@ -10,9 +10,9 @@ const root='assets/runtime/garage/';
 const manifest=JSON.parse(readFileSync(root+'manifest.json','utf8'));
 test('all six exact Rally World cars, embedded source textures, original wheels, protected paint and licenses',()=>{
  const ids=['subaru','audi','toyota','hyundai','bmw','ferrari'];
- assert.deepEqual(manifest.vehicles.map(v=>v.id),ids);
+ assert.deepEqual(manifest.vehicles.map(v=>v.id),[...ids,'supra']);
  let sum=0,triangles=0;
- for(const car of manifest.vehicles){
+ for(const car of manifest.vehicles.filter(v=>ids.includes(v.id))){
   const data=readFileSync(root+car.file);sum+=data.length;
   assert.equal(data.length,car.bytes);
   assert.equal(createHash('sha256').update(data).digest('hex'),car.sha256);
@@ -62,4 +62,25 @@ test('menu discloses advanced controls and offers all ten patterns and real car 
  assert.equal(LIVERY_PRESETS.length,10);assert.match(main,/show\('garagePanel'\)/);
  assert.match(main,/garageConfig\.model/);
  assert.match(main,/alternateParts&&c\.id===physicalRace\.playerIndex/);
+});
+test('authentic Supra #34 is selectable, retains all seven source textures and five articulated groups',()=>{
+ const v=manifest.vehicles.find(x=>x.id==='supra'),bytes=readFileSync(root+v.file),json=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)));
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),v.sha256);
+ assert.equal(bytes.length,v.bytes);assert.ok(bytes.length<15.5e6);
+ assert.equal(v.author,'TRINIKZ');assert.equal(v.license,'CC BY-NC 4.0');assert.equal(v.lockedLivery,true);
+ assert.deepEqual(json.scenes[0].nodes.map(i=>json.nodes[i].name),['body','front-left','front-right','rear-left','rear-right']);
+ assert.equal(json.images.length,7);assert.ok(json.images.every(x=>Number.isInteger(x.bufferView)));
+ assert.equal(json.materials.length,38);assert.ok(json.materials.find(m=>m.name==='PAINTMAIN').pbrMetallicRoughness.baseColorTexture);
+ assert.ok(json.materials.find(m=>m.name==='REDLIGHT').extensions.KHR_materials_emissive_strength.emissiveStrength>0);
+ const triangles=json.meshes.flatMap(m=>m.primitives).reduce((n,p)=>n+json.accessors[p.indices].count/3,0);
+ assert.equal(triangles,298720);assert.equal(v.triangles,triangles);assert.equal(v.draws,63);
+ assert.ok(Math.abs(v.dimensions[2]-4.4)<1e-8);assert.ok(Math.abs(v.bounds[0][1])<1e-9);
+ for(const node of json.nodes.slice(1,5)){
+  const key=node.name;assert.deepEqual(node.translation,v.wheelPivots[key]);assert.ok(node.children.length>=6);
+  const axis=v.wheelAxes[key],r=v.wheelRadii[key];assert.ok(Math.abs(Math.hypot(...axis)-1)<1e-8);assert.ok(axis[0]>.97);
+  assert.ok(r>.29&&r<.39);assert.equal(Math.sign(node.translation[2]),key.startsWith('front')?1:-1);
+ }
+ const c=normalizeGarageConfig({model:'supra',preset:'shards',base:'#FF0000',raceNumber:7});
+ assert.equal(c.model,'supra');assert.equal(c.preset,'original');assert.equal(c.raceNumber,34);assert.equal(c.base,'#55524D');
+ assert.equal(readFileSync(root+'supra-thumb.jpg').readUInt16BE(0),0xffd8);
 });

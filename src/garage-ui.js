@@ -18,10 +18,13 @@ export function mountGarage({document:doc,models,getConfig,onApply,onPreview,can
   cards.append(el);
  }
  function refresh(){
+  const locked=models.find(m=>m.id===draft.model)?.lockedLivery===true;
   $('garageModel').value=draft.model;
   for(const k of ['base','accent','secondary'])$('garage'+k[0].toUpperCase()+k.slice(1)).value=draft[k];
   $('garageNumber').value=draft.raceNumber??'';
-  for(const el of cards.children)el.setAttribute('aria-pressed',String(draft.preset===el.dataset.preset));
+  for(const k of ['garageBase','garageAccent','garageSecondary','garageNumber'])$(k).disabled=locked;
+  for(const el of cards.children){el.disabled=locked&&el.dataset.preset!=='original';el.setAttribute('aria-pressed',String(draft.preset===el.dataset.preset));if(el.dataset.preset==='original'){drawLiverySwatch(el.querySelector('canvas'),garagePresetConfig('original',{model:draft.model}));}}
+  $('garageAuthoredNotice').hidden=!locked;
   $('garageAngle').value=String(angle);
   $('garageApply').disabled=pending||!canEdit();
  }
@@ -37,7 +40,7 @@ export function mountGarage({document:doc,models,getConfig,onApply,onPreview,can
  function close(){generation++;panel.hidden=true;modalInert(false);button.setAttribute('aria-expanded','false');button.focus({preventScroll:true});}
  function open(){if(!canEdit())return;draft=getConfig();angle=35;panel.hidden=false;modalInert(true);button.setAttribute('aria-expanded','true');refresh();$('garageClose').focus({preventScroll:true});void preview();}
  button.onclick=open;$('garageClose').onclick=close;
- $('garageModel').onchange=e=>{draft=normalizeGarageConfig({...draft,model:e.target.value});refresh();void preview();};
+ $('garageModel').onchange=e=>{const prev=models.find(m=>m.id===draft.model);const next=e.target.value;draft=prev?.lockedLivery&&next!=='supra'?garagePresetConfig('original',{model:next,raceNumber:7}):normalizeGarageConfig({...draft,model:next});refresh();void preview();};
  for(const k of ['base','accent','secondary']){
   const el=$('garage'+k[0].toUpperCase()+k.slice(1));
   el.oninput=()=>{draft=normalizeGarageConfig({...draft,[k]:el.value,preset:draft.preset==='original'?'retro':draft.preset});refresh();void preview();};
@@ -49,6 +52,6 @@ export function mountGarage({document:doc,models,getConfig,onApply,onPreview,can
   $('garageApply').disabled=true;$('garageStatus').textContent='Applying your car…';
   try{await onApply(draft);close();}catch(e){$('garageStatus').textContent='Unable to apply car. Try again.';$('garageApply').disabled=false;}
  };
- $('garageReset').onclick=()=>{draft=normalizeGarageConfig({...garagePresetConfig('original',draft),model:'gt3'});refresh();void preview();};
+ $('garageReset').onclick=()=>{draft=garagePresetConfig('original',{model:'gt3',raceNumber:7});refresh();void preview();};
  return {open,close,get visible(){return !panel.hidden},refreshLabel(){const chosen=models.find(m=>m.id===getConfig().model)||models[0];$('garageSelection').textContent=chosen.name;$('garageThumb').src='./assets/runtime/garage/'+chosen.id+'-thumb.jpg';$('garageLiveryBadge').textContent=designs.find(p=>p.id===getConfig().preset)?.name||'Original paint';button.disabled=!canEdit();}};
 }

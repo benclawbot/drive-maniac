@@ -6,6 +6,7 @@ from scipy.spatial import cKDTree
 D=Path(__file__).parent;A=Path(sys.argv[1])/'dist/assets';m=json.loads((D/'manifest.json').read_text())
 counts=0;bytes_total=0
 for car in m['vehicles']:
+ if car['id']=='supra':continue # separately licensed original artist model
  p=D/car['file'];b=p.read_bytes();assert hashlib.sha256(b).hexdigest()==car['sha256']
  jl=struct.unpack_from('<I',b,12)[0];g=json.loads(b[20:20+jl]);bin=b[28+jl:];assert g['buffers'][0]['byteLength']==len(bin)
  raw=gzip.decompress((A/car['source'].split('/dist/assets/',1)[1]).read_bytes());n,ni,s,stride=struct.unpack_from('<4I',raw,8)

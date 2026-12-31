@@ -173,7 +173,7 @@ async function getGarageRoot(model){
  try{return await promise;}finally{if(garageRootPromise?.promise===promise)garageRootPromise=null;}
 }
 function describePlayerColor(){
- const color=garageConfig.preset==='original'?0xe91d20:parseInt(garageConfig.base.slice(1),16);
+ const color=activeGarageModel.lockedLivery?0x55524d:garageConfig.preset==='original'?0xe91d20:parseInt(garageConfig.base.slice(1),16);
  colors[0]=Number.isFinite(color)?color:0xe91d20;
  palette[0].setHex(colors[0]);
  if(garageConfig.preset==='original'){garageFallbackPaint=null;return;}
@@ -206,7 +206,7 @@ async function previewGarage(config,angle,serial){
  const artwork=await loadGarageArtwork(config);
  if(artwork&&renderer)artwork.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
  try{if(serial!==garagePreviewSerial||$('garagePanel').hidden)return {label:'Superseded'};
- const editable=model.id==='gt3'||model.paintMaterials?.length||model.paintUVBounds||model.paintMask;const label=model.paintMask?' · protected base coat':editable?'':' · original atlas protected';if(!render3d||!renderer||!garageGT3Root){await drawGarageFallback(canvas,editable?config:{...config,preset:'original'},model,()=>serial===garagePreviewSerial&&!$('garagePanel').hidden,artwork);return {label:'Livery sample · 3D unavailable on this device'+label};}
+ const editable=model.id==='gt3'||model.paintMaterials?.length||model.paintUVBounds||model.paintMask;const label=model.lockedLivery?' · original TRINIKZ livery':model.paintMask?' · protected base coat':editable?'':' · original atlas protected';if(!render3d||!renderer||!garageGT3Root){await drawGarageFallback(canvas,editable?config:{...config,preset:'original'},model,()=>serial===garagePreviewSerial&&!$('garagePanel').hidden,artwork);return {label:'Livery sample · 3D unavailable on this device'+label};}
  const root=await getGarageRoot(model);
  if(serial!==garagePreviewSerial||$('garagePanel').hidden){return {label:'Superseded'};}
  if(!root)throw Error('No car model');
@@ -285,7 +285,7 @@ function makeCarMesh(root,lod){
  }
  return parts;
 }
-const palette=colors.map(c=>new T.Color(c)),factoryRed=new T.Color(0xe91d20);const partNames=['body','front-left','front-right','rear-left','rear-right'];const cachedVec=new T.Vector3();
+const palette=colors.map(c=>new T.Color(c)),factoryRed=new T.Color(0xe91d20);const partNames=['body','front-left','front-right','rear-left','rear-right'];const cachedVec=new T.Vector3(),customWheelAxis=new T.Vector3();
 function syncCars(dt,cars=race.cars,physicalRace=race){
  if(!carBatches)return;const high=[],far=[],medium=[],distant=[];stats.visibleCars=0;
  for(const c of cars){const custom=c.id===physicalRace.playerIndex&&alternateParts?activeGarageModel:null;c.headlightMount=custom?.headlights?.map(p=>p.map(n=>n*.84))||null;const radius=custom?.wheelRadii?.['front-left']*.84||.30;c.spin=(c.spin||0)+(c.vx*Math.sin(c.yaw)+c.vz*Math.cos(c.yaw))*dt/radius;if(!respawnVisible(physicalRace.cars[c.id],physicalRace.time))continue;const dx=c.x-camera.position.x,dy=c.y-camera.position.y,dz=c.z-camera.position.z;c._dist=Math.hypot(dx,dy,dz);if(!visibleSphere(c.x,c.y+.8,c.z,2.75))continue;stats.visibleCars++;let px=projectedVehiclePixels(renderer.domElement.height,tiltPreviewOpen()?540:viewBox.height,c._dist,3.8,camera.fov,mobile,c.id===physicalRace.playerIndex);const prev=c._lod,lod=vehicleLod(px,prev,c.id===physicalRace.playerIndex);c._lod=lod;if(!(alternateParts&&c.id===physicalRace.playerIndex))({high,far,medium,distant})[lod].push(c);if(!c._base)c._base=new T.Matrix4();if(!c._bodyBase)c._bodyBase=new T.Matrix4();if(!c._parts)c._parts=Object.fromEntries(partNames.map(k=>[k,new T.Matrix4()]));composeVehicleFrames(c,c._base,c._bodyBase,scale);}
@@ -305,7 +305,14 @@ function syncCars(dt,cars=race.cars,physicalRace=race){
   const c=cars[physicalRace.playerIndex],visible=!!(c&&c._base&&respawnVisible(physicalRace.cars[c.id],physicalRace.time)&&visibleSphere(c.x,c.y+.8,c.z,2.75));
   for(const p of alternateParts){p.batch.count=visible?1:0;if(!visible)continue;
    matrix.copy(p.name==='body'?c._bodyBase:c._base).multiply(mt.makeTranslation(p.pivot.x,p.pivot.y,p.pivot.z));
-   if(p.name!=='body'){if(p.name.startsWith('front'))matrix.multiply(mrot.makeRotationY(c.steer));matrix.multiply(mrot.makeRotationX(c.spin));}
+   if(p.name!=='body'){
+    const axis=activeGarageModel.wheelAxes?.[p.name];
+    // Preserve the source's static camber and rotate about its own axle.
+    // The original wheels are displayed in a posed steer angle in the garage;
+    // neutralize that angle only for gameplay, then apply real steering.
+    if(p.name.startsWith('front'))matrix.multiply(mrot.makeRotationY(c.steer+(axis?Math.atan2(axis[2],axis[0]):0)));
+    matrix.multiply(axis?mrot.makeRotationAxis(customWheelAxis.fromArray(axis),c.spin):mrot.makeRotationX(c.spin));
+   }
    matrix.multiply(p.local);p.batch.setMatrixAt(0,matrix);p.batch.instanceMatrix.needsUpdate=true;
   }
  }

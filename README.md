@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V52**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V58**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,14 @@ A miniature drift racer for desktop and mobile with ten built-in courses and a c
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V58 — authentic DEKZTRAX #34 Toyota Supra
+
+Select the Toyota Supra DEKZTRAX #34 from the Garage's vehicle options. The exact artist-authored widebody silhouette, wheel/tire detail, sponsor decals, roll cage, lights and materials are retained in a gameplay-optimized model. It uses the same fair arcade drivetrain as the other models, independent cambered wheel axes, persistent selection and measured lens positions. The original #34 color scheme cannot be accidentally repainted.
+
+![Toyota Supra from its original source model](assets/runtime/garage/supra-thumb.jpg)
+
+Source: [Toyota Supra DEKZTRAX #34 by TRINIKZ](https://sketchfab.com/3d-models/toyota-supra-dekztrax-34-d86f2a93aaac4a79ac06c7f790255de6) ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)). Optimized topology, uniform scale/axis conversion, studio-ground removal and material-group batching; 298,720 triangles, 63 draw primitives, seven original embedded textures. Source-specific materials remain unchanged. This asset is noncommercial and must be attributed.
 
 ## V51 — scenery and architecture across all ten tracks
 

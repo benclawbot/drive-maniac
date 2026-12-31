@@ -34,12 +34,14 @@ export async function loadGarageArtwork(config,{loader=new T.ImageLoader()}={}){
 }
 export const GARAGE_CONFIG_KEY='drive-maniac-garage-v53';
 const LEGACY_GARAGE_KEY='drive-maniac-garage-v51';
-export const GARAGE_MODELS=Object.freeze(['gt3','subaru','audi','toyota','hyundai','bmw','ferrari']);
+export const GARAGE_MODELS=Object.freeze(['gt3','subaru','audi','toyota','hyundai','bmw','ferrari','supra']);
 export const DEFAULT_GARAGE_CONFIG=Object.freeze({model:'gt3',preset:'original',base:'#E91D20',accent:'#F2F2E0',secondary:'#171A22',raceNumber:7});
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),fract=x=>x-Math.floor(x),mix=(a,b,t)=>a+(b-a)*t;
 const validHex=(h,f)=>typeof h==='string'&&/^#[0-9a-f]{6}$/i.test(h)?h.toUpperCase():f;
 const presetOf=id=>LIVERY_PRESETS.find(p=>p.id===id);
 export function normalizeGarageConfig(value={}){
+ // Preserve the licensed car's authored paint, number and decals exactly.
+ if(value?.model==='supra')return {model:'supra',preset:'original',base:'#55524D',accent:'#B2F51E',secondary:'#151515',raceNumber:34};
  const p=presetOf(value?.preset),fallback=p||DEFAULT_GARAGE_CONFIG;
  let raceNumber=value?.raceNumber===null||value?.raceNumber===''?null:Number(value?.raceNumber);
  if(raceNumber!==null)raceNumber=Number.isFinite(raceNumber)?clamp(Math.round(raceNumber),0,99):DEFAULT_GARAGE_CONFIG.raceNumber;
