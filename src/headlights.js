@@ -18,7 +18,8 @@ const roadQ=new T.Quaternion(),q=new T.Quaternion(),mount=new T.Vector3(),aim=ne
 export function headlightPose(car,position=new T.Vector3(),target=new T.Vector3(),cfg=HEADLIGHT_CONFIG,side=0){
  // Exact GT3 sprung body orientation, not camera or velocity direction.
  roadQuaternion(car,roadQ);sprungQuaternion(car,roadQ,q);
- mount.set(side*cfg.mountX,cfg.mountY,cfg.mountZ).applyQuaternion(q);
+ const pair=car.headlightMount;const found=pair?.length===2?(side===0?pair[0].map((v,i)=>(v+pair[1][i])*.5):pair.find(p=>Math.sign(p[0])===Math.sign(side))):null;
+ if(found)mount.set(found[0],found[1],found[2]+.015);else mount.set(side*cfg.mountX,cfg.mountY,cfg.mountZ);mount.applyQuaternion(q);
  sprungOrigin(car,roadQ,q,position);position.add(mount);
  aim.set(side*cfg.aimSpread,-cfg.aimDrop,1).normalize().applyQuaternion(q);
  target.copy(position).addScaledVector(aim,cfg.aimDistance);
@@ -28,7 +29,7 @@ function smooth(a,b,v){const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3
 export function headlightFanFrame(car,out={}) {
  out.origin??=new T.Vector3();out.forward??=new T.Vector3();out.right??=new T.Vector3();
  roadQuaternion(car,roadQ);sprungQuaternion(car,roadQ,q);
- mount.set(0,HEADLIGHT_CONFIG.mountY,HEADLIGHT_CONFIG.mountZ).applyQuaternion(q);
+ const pair=car.headlightMount;if(pair?.length===2)mount.set((pair[0][0]+pair[1][0])*.5,(pair[0][1]+pair[1][1])*.5,(pair[0][2]+pair[1][2])*.5+.015);else mount.set(0,HEADLIGHT_CONFIG.mountY,HEADLIGHT_CONFIG.mountZ);mount.applyQuaternion(q);
  sprungOrigin(car,roadQ,q,out.origin);out.origin.add(mount);
  out.forward.set(0,0,1).applyQuaternion(q);
  out.right.set(1,0,0).applyQuaternion(q);

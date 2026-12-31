@@ -1,0 +1,571 @@
+{
+  "version": 1,
+  "sourceCommit": "500b38bf3037837af3601dde7ff9c30192e429c8",
+  "coordinateSystem": "+Z front, +Y up, X axis follows rigid source transform; exact rigid rotation -X,+Z,+Y from FIRCAR",
+  "vehicles": [
+    {
+      "id": "subaru",
+      "name": "Subaru Impreza 22B STi",
+      "file": "subaru.glb",
+      "dimensions": [
+        2.004838466644287,
+        1.5230921506881714,
+        4.400000095367432
+      ],
+      "bounds": [
+        [
+          -1.0024192333221436,
+          0.0,
+          -2.22733998298645
+        ],
+        [
+          1.0024192333221436,
+          1.5230921506881714,
+          2.1726601123809814
+        ]
+      ],
+      "wheelPivots": {
+        "front-left": [
+          -0.7779098749160767,
+          0.33593815565109253,
+          1.263484239578247
+        ],
+        "front-right": [
+          0.7779098749160767,
+          0.33593815565109253,
+          1.263484239578247
+        ],
+        "rear-left": [
+          -0.7779098749160767,
+          0.33593815565109253,
+          -1.263484239578247
+        ],
+        "rear-right": [
+          0.7779098749160767,
+          0.33593815565109253,
+          -1.263484239578247
+        ]
+      },
+      "wheelRadii": {
+        "front-left": 0.33593815565109253,
+        "front-right": 0.33593815565109253,
+        "rear-left": 0.33593815565109253,
+        "rear-right": 0.33593815565109253
+      },
+      "headlights": [
+        [
+          0.585622251033783,
+          0.6567906141281128,
+          1.9171184301376343
+        ],
+        [
+          -0.585622251033783,
+          0.6567906141281128,
+          1.9171184301376343
+        ]
+      ],
+      "taillights": [
+        [
+          0.5986568927764893,
+          0.7828236818313599,
+          -1.9800705909729004
+        ],
+        [
+          -0.5986568927764893,
+          0.7828236818313599,
+          -1.9800705909729004
+        ]
+      ],
+      "paintMaterials": [],
+      "atlasPaintMaterials": [
+        "subaru / source livery atlas"
+      ],
+      "paintMode": "atlas",
+      "triangles": 74546,
+      "vertices": 65520,
+      "bytes": 4520028,
+      "sha256": "c95d98fc3615afffc69dcb02b8ce4c337da51e3095a16fefc0ce45e35a397c9b",
+      "source": "https://github.com/benclawbot/rally-world/blob/500b38bf3037837af3601dde7ff9c30192e429c8/dist/assets/works-wheel-roles-11621cdce8bed3bb.bin.gz",
+      "sourcePackSha256": "11621cdce8bed3bb5522f788369986ee0fd2618645ae9d2a89a3c8892a8aebc2",
+      "sourceTexture": "subaru22b-v52-paint-3ed993d370b199e3.webp",
+      "author": "Ddiaz Design",
+      "sourceURL": "https://sketchfab.com/3d-models/1998-subaru-impreza-22b-sti-69fcc7e96cc74acc90daa03b0c133ea4",
+      "license": "CC BY-NC-SA 4.0",
+      "scale": 0.990967990256424,
+      "paintUVBounds": [
+        0.00390625,
+        0.00390625,
+        0.25390625,
+        0.25390625
+      ],
+      "paintMask": "subaru-paint-mask.png",
+      "paintMaskCoverage": 0.04834616184234619,
+      "paintMaskMethod": "Chart-specific base coat color segmentation; only dominant connected regions; excludes fine isolated white/blue logos and antialiased border. Approximate conservative customization; original decals remain in texture."
+    },
+    {
+      "id": "audi",
+      "name": "Audi A3 Pegasus 3 Rally",
+      "file": "audi.glb",
+      "dimensions": [
+        1.9989429712295532,
+        1.4592992067337036,
+        4.399999618530273
+      ],
+      "bounds": [
+        [
+          -0.9994714856147766,
+          0.0,
+          -2.1946725845336914
+        ],
+        [
+          0.9994714856147766,
+          1.4592992067337036,
+          2.205327033996582
+        ]
+      ],
+      "wheelPivots": {
+        "front-left": [
+          -0.8453168272972107,
+          0.31916823983192444,
+          1.3203091621398926
+        ],
+        "front-right": [
+          0.8453168272972107,
+          0.31916823983192444,
+          1.3203091621398926
+        ],
+        "rear-left": [
+          -0.8453168272972107,
+          0.31916823983192444,
+          -1.3203091621398926
+        ],
+        "rear-right": [
+          0.8453168272972107,
+          0.31916823983192444,
+          -1.3203091621398926
+        ]
+      },
+      "wheelRadii": {
+        "front-left": 0.3178401291370392,
+        "front-right": 0.3178401291370392,
+        "rear-left": 0.3178400993347168,
+        "rear-right": 0.3178401291370392
+      },
+      "headlights": [
+        [
+          0.5940964818000793,
+          0.5975450873374939,
+          1.8217464685440063
+        ],
+        [
+          -0.5940964818000793,
+          0.5975450873374939,
+          1.8217464685440063
+        ]
+      ],
+      "taillights": [
+        [
+          0.5433194041252136,
+          0.6956148147583008,
+          -1.836112380027771
+        ],
+        [
+          -0.5433194041252136,
+          0.6956148147583008,
+          -1.836112380027771
+        ]
+      ],
+      "paintMaterials": [],
+      "atlasPaintMaterials": [
+        "audi / source livery atlas"
+      ],
+      "paintMode": "atlas",
+      "triangles": 225142,
+      "vertices": 173225,
+      "bytes": 6861252,
+      "sha256": "82266755942cc02f8dc2c1010a81ddbbc8589442a3c4ff65c6ab96f1becd45ab",
+      "source": "https://github.com/benclawbot/rally-world/blob/500b38bf3037837af3601dde7ff9c30192e429c8/dist/assets/a3-wheel-roles-264d62db8917824e.bin.gz",
+      "sourcePackSha256": "264d62db8917824e33ee4fe088727ad5fff81e14bd8aedea465276b896f10124",
+      "sourceTexture": "a3-paint.webp",
+      "author": "Ddiaz Design",
+      "sourceURL": "https://sketchfab.com/3d-models/2025-audi-a3-sportback-pegasus-3-rally-car-c011c3de96d0439eafc27351db386dbb",
+      "license": "CC BY-NC-SA 4.0",
+      "scale": 0.9968359116658339,
+      "paintMask": "audi-paint-mask.png",
+      "paintMaskCoverage": 0.8171234130859375,
+      "paintMaskMethod": "Chart-specific base coat color segmentation; only dominant connected regions; excludes fine isolated white/blue logos and antialiased border. Approximate conservative customization; original decals remain in texture."
+    },
+    {
+      "id": "toyota",
+      "name": "Toyota GR Yaris Rally WRC",
+      "file": "toyota.glb",
+      "dimensions": [
+        2.109633684158325,
+        1.6661770343780518,
+        4.400000095367432
+      ],
+      "bounds": [
+        [
+          -1.0537763833999634,
+          0.0,
+          -2.0684144496917725
+        ],
+        [
+          1.0558573007583618,
+          1.6661770343780518,
+          2.331585645675659
+        ]
+      ],
+      "wheelPivots": {
+        "front-left": [
+          -0.8324852585792542,
+          0.3604389429092407,
+          1.3324999809265137
+        ],
+        "front-right": [
+          0.8324852585792542,
+          0.3604389429092407,
+          1.3324999809265137
+        ],
+        "rear-left": [
+          -0.8324852585792542,
+          0.3604389429092407,
+          -1.3324999809265137
+        ],
+        "rear-right": [
+          0.8324852585792542,
+          0.3604389429092407,
+          -1.3324999809265137
+        ]
+      },
+      "wheelRadii": {
+        "front-left": 0.3608224093914032,
+        "front-right": 0.3608224093914032,
+        "rear-left": 0.3608224093914032,
+        "rear-right": 0.3608224093914032
+      },
+      "headlights": [
+        [
+          0.6019306182861328,
+          0.663578987121582,
+          1.631242036819458
+        ],
+        [
+          -0.6075024008750916,
+          0.6693984866142273,
+          1.6288979053497314
+        ]
+      ],
+      "taillights": [
+        [
+          0.6556894183158875,
+          1.0375349521636963,
+          -1.5893688201904297
+        ],
+        [
+          -0.6567549705505371,
+          1.0462758541107178,
+          -1.5893685817718506
+        ]
+      ],
+      "paintMaterials": [],
+      "atlasPaintMaterials": [
+        "toyota / source livery atlas"
+      ],
+      "paintMode": "atlas",
+      "triangles": 146734,
+      "vertices": 124543,
+      "bytes": 5590400,
+      "sha256": "27b83bcdeba535dc2c1f8509e6f34c3dee01b5cb41365151716afda6e0160446",
+      "source": "https://github.com/benclawbot/rally-world/blob/500b38bf3037837af3601dde7ff9c30192e429c8/dist/assets/gr-wheel-roles-95b898407b889955.bin.gz",
+      "sourcePackSha256": "95b898407b889955b0164552a1ed29c61dac9f0f4ac52e9b44f5ff20f9d7aad0",
+      "sourceTexture": "gr-paint.webp",
+      "author": "vecarz",
+      "sourceURL": "https://sketchfab.com/3d-models/toyota-gr-yaris-rally-wrc-wwwvecarzcom-1c2ce5ff548f4ab49d72183d1e0f2afe",
+      "license": "CC BY 4.0",
+      "scale": 1.0471512792878508,
+      "paintMask": "toyota-paint-mask.png",
+      "paintMaskCoverage": 0.14821195602416992,
+      "paintMaskMethod": "Chart-specific base coat color segmentation; only dominant connected regions; excludes fine isolated white/blue logos and antialiased border. Approximate conservative customization; original decals remain in texture."
+    },
+    {
+      "id": "hyundai",
+      "name": "Hyundai i20 WRC",
+      "file": "hyundai.glb",
+      "dimensions": [
+        2.211894989013672,
+        1.5894817113876343,
+        4.399999618530273
+      ],
+      "bounds": [
+        [
+          -1.1055620908737183,
+          0.0,
+          -2.158698320388794
+        ],
+        [
+          1.1063330173492432,
+          1.5894817113876343,
+          2.2413015365600586
+        ]
+      ],
+      "wheelPivots": {
+        "front-left": [
+          -0.8348435759544373,
+          0.3604552745819092,
+          1.379474401473999
+        ],
+        "front-right": [
+          0.8348435759544373,
+          0.3604552745819092,
+          1.379474401473999
+        ],
+        "rear-left": [
+          -0.8348435759544373,
+          0.3604552745819092,
+          -1.379474401473999
+        ],
+        "rear-right": [
+          0.8348435759544373,
+          0.3604552745819092,
+          -1.379474401473999
+        ]
+      },
+      "wheelRadii": {
+        "front-left": 0.36048996448516846,
+        "front-right": 0.36048996448516846,
+        "rear-left": 0.3596484959125519,
+        "rear-right": 0.3596484959125519
+      },
+      "headlights": [
+        [
+          0.6287760138511658,
+          0.7397143244743347,
+          1.808075189590454
+        ],
+        [
+          -0.6287760138511658,
+          0.7397143244743347,
+          1.808075189590454
+        ]
+      ],
+      "taillights": [
+        [
+          0.7288360595703125,
+          0.9085003137588501,
+          -1.861051321029663
+        ],
+        [
+          -0.7532866597175598,
+          0.9246354699134827,
+          -1.8381427526474
+        ]
+      ],
+      "paintMaterials": [],
+      "atlasPaintMaterials": [
+        "hyundai / source livery atlas"
+      ],
+      "paintMode": "atlas",
+      "triangles": 37647,
+      "vertices": 36672,
+      "bytes": 1461908,
+      "sha256": "67b3f994b18328a461a1e1eeb00ec02e997e66d9ee20e3d4a378f140b252db80",
+      "source": "https://github.com/benclawbot/rally-world/blob/500b38bf3037837af3601dde7ff9c30192e429c8/dist/assets/i20-wheel-roles-a7b51481986b500d.bin.gz",
+      "sourcePackSha256": "a7b51481986b500dcd632f30f5d8ec47df94cdced8a3db94be75d495ceefd45d",
+      "sourceTexture": "i20-paint.webp",
+      "author": "amogusstrikesback2",
+      "sourceURL": "https://sketchfab.com/3d-models/2013-hyundai-i20-wrc-ebed05a17ac14cbdbd8f921864e68f2b",
+      "license": "CC BY 4.0",
+      "scale": 1.1013767524512057,
+      "paintMask": "hyundai-paint-mask.png",
+      "paintMaskCoverage": 0.3213510513305664,
+      "paintMaskMethod": "Chart-specific base coat color segmentation; only dominant connected regions; excludes fine isolated white/blue logos and antialiased border. Approximate conservative customization; original decals remain in texture."
+    },
+    {
+      "id": "bmw",
+      "name": "BMW M4 F82",
+      "file": "bmw.glb",
+      "dimensions": [
+        1.727550745010376,
+        1.241775631904602,
+        4.399999618530273
+      ],
+      "bounds": [
+        [
+          -0.863775372505188,
+          0.0,
+          -2.2817203998565674
+        ],
+        [
+          0.8637754321098328,
+          1.241775631904602,
+          2.118279457092285
+        ]
+      ],
+      "wheelPivots": {
+        "front-left": [
+          -0.6818854212760925,
+          0.2836320102214813,
+          1.35036301612854
+        ],
+        "front-right": [
+          0.6818854212760925,
+          0.2836320102214813,
+          1.35036301612854
+        ],
+        "rear-left": [
+          -0.6818854212760925,
+          0.2836320102214813,
+          -1.35036301612854
+        ],
+        "rear-right": [
+          0.6818854212760925,
+          0.2836320102214813,
+          -1.35036301612854
+        ]
+      },
+      "wheelRadii": {
+        "front-left": 0.2837376296520233,
+        "front-right": 0.2837376296520233,
+        "rear-left": 0.2837376296520233,
+        "rear-right": 0.2837376296520233
+      },
+      "headlights": [
+        [
+          0.5385881662368774,
+          0.5405252575874329,
+          1.8154962062835693
+        ],
+        [
+          -0.5385881662368774,
+          0.5405252575874329,
+          1.8154962062835693
+        ]
+      ],
+      "taillights": [
+        [
+          0.4692554473876953,
+          0.7210178375244141,
+          -1.94877290725708
+        ],
+        [
+          -0.4692554473876953,
+          0.7210178375244141,
+          -1.94877290725708
+        ]
+      ],
+      "paintMaterials": [
+        "bmw / source body paint",
+        "bmw / source body coating"
+      ],
+      "atlasPaintMaterials": [
+        "bmw / source livery atlas"
+      ],
+      "paintMode": "atlas",
+      "triangles": 334322,
+      "vertices": 281643,
+      "bytes": 10331184,
+      "sha256": "2f84f082f3f2c8761f56010a1426e27943cbf497030a4bdf893c77bd345ff2c2",
+      "source": "https://github.com/benclawbot/rally-world/blob/500b38bf3037837af3601dde7ff9c30192e429c8/dist/assets/world-traffic/bmw-author-player-487b9c0fb95a.bin.gz",
+      "sourcePackSha256": "487b9c0fb95ac2529e755ee4892e41d3f2f263d07855c77b621fe7386ae3be94",
+      "sourceTexture": "world-traffic/bmw-source-livery-a08dead1f4a2.png",
+      "author": "CuRvEmAsTeR",
+      "sourceURL": "https://blendswap.com/blend/16463",
+      "license": "CC BY 3.0 + explicit noncommercial fan art restriction",
+      "scale": 0.9433489609631629,
+      "paintMask": "bmw-paint-mask.png",
+      "paintMaskCoverage": 0.7159390449523926,
+      "paintMaskMethod": "Chart-specific base coat color segmentation; only dominant connected regions; excludes fine isolated white/blue logos and antialiased border. Approximate conservative customization; original decals remain in texture."
+    },
+    {
+      "id": "ferrari",
+      "name": "LaFerrari 2013 Concept",
+      "file": "ferrari.glb",
+      "dimensions": [
+        2.226698875427246,
+        1.1508455276489258,
+        4.40000057220459
+      ],
+      "bounds": [
+        [
+          -1.1135025024414062,
+          0.0,
+          -1.944460391998291
+        ],
+        [
+          1.1131963729858398,
+          1.1508455276489258,
+          2.4555399417877197
+        ]
+      ],
+      "wheelPivots": {
+        "front-left": [
+          -0.8747484683990479,
+          0.3389050364494324,
+          1.2203037738800049
+        ],
+        "front-right": [
+          0.8747484683990479,
+          0.3389050364494324,
+          1.2203037738800049
+        ],
+        "rear-left": [
+          -0.8747484683990479,
+          0.3389050364494324,
+          -1.2203037738800049
+        ],
+        "rear-right": [
+          0.8747484683990479,
+          0.3389050364494324,
+          -1.2203037738800049
+        ]
+      },
+      "wheelRadii": {
+        "front-left": 0.33904218673706055,
+        "front-right": 0.33904218673706055,
+        "rear-left": 0.33904218673706055,
+        "rear-right": 0.33904218673706055
+      },
+      "headlights": [
+        [
+          0.8687890768051147,
+          0.6222220659255981,
+          1.6635079383850098
+        ],
+        [
+          -0.8648182153701782,
+          0.6222219467163086,
+          1.6635079383850098
+        ]
+      ],
+      "taillights": [
+        [
+          0.5994707345962524,
+          0.6109166145324707,
+          -1.7852511405944824
+        ],
+        [
+          -0.6006030440330505,
+          0.6109165549278259,
+          -1.7852511405944824
+        ]
+      ],
+      "paintMaterials": [
+        "ferrari / source body paint"
+      ],
+      "atlasPaintMaterials": [],
+      "paintMode": "solid",
+      "triangles": 181740,
+      "vertices": 147280,
+      "bytes": 5228152,
+      "sha256": "e1788584b4581c46d85a73ea17d68fb2512361a87106315c8a1235ae49dcff4b",
+      "source": "https://github.com/benclawbot/rally-world/blob/500b38bf3037837af3601dde7ff9c30192e429c8/dist/assets/world-traffic/ferrari-ao-v66-72a1c2bc0a5a28b0.bin.gz",
+      "sourcePackSha256": "72a1c2bc0a5a28b02a085fbad4c00c533f29dc107403800221281a8eb381cad8",
+      "sourceTexture": null,
+      "author": "zenox3d",
+      "sourceURL": "https://www.blendswap.com/blends/view/74782",
+      "license": "CC BY-SA 3.0",
+      "scale": 0.9361702507575117
+    }
+  ]
+}

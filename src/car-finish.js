@@ -24,10 +24,11 @@ export function setVehicleWeather(weather){
   mat.clearcoatRoughness=weather==='rain'?.055:.08;
  }
 }
-export function tuneCarFinish(material){
- const name=material.name.toLowerCase(),isPaint=name.includes('clearcoated race livery');
+export function releaseCarFinish(material){lampMaterials.delete(material);paintMaterials.delete(material);}
+export function tuneCarFinish(material,{paint=false,preserveOriginal=false}={}){
+ const name=material.name.toLowerCase(),isPaint=paint||name.includes('clearcoated race livery');
  if(isPaint){
-  material.color.set(0xffffff);material.metalness=.12;material.roughness=.25;
+  if(!preserveOriginal)material.color.set(0xffffff);material.metalness=.12;material.roughness=.25;
   material.clearcoat=.94;material.clearcoatRoughness=.08;material.envMapIntensity=1.20;
   paintMaterials.add(material);
   material.onBeforeCompile=s=>{
@@ -38,7 +39,7 @@ export function tuneCarFinish(material){
    s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       float a=abs(dmCarLocal.x);float stripes=smoothstep(.065,.075,a)*(1.0-smoothstep(.18,.19,a));
       float light=dot(diffuseColor.rgb,vec3(.299,.587,.114));vec3 stripeColor=light>.34?vec3(.014,.017,.025):vec3(.95,.95,.88);
-      diffuseColor.rgb=mix(diffuseColor.rgb,stripeColor,stripes);
+      diffuseColor.rgb=mix(diffuseColor.rgb,stripeColor,stripes*${preserveOriginal?'0.0':'1.0'});
       // Small, irregular spray clusters behind the wheels, concentrated low.
       // Attenuate fine variation with projected footprint to prevent shimmer.
       float wb=(abs(dmCarLocal.z)-1.45)*2.3;float wheelBand=exp(-wb*wb);
@@ -63,7 +64,7 @@ export function tuneCarFinish(material){
     material.clearcoatRoughness=clamp(material.clearcoatRoughness+(dmLacquer.b-.5)*.08,.04,1.);
     #endif`);
   };
-  material.customProgramCacheKey=()=> 'dm-diecast-livery-bloodshot-v1';
+  material.customProgramCacheKey=()=> 'dm-diecast-livery-bloodshot-v1-'+Number(preserveOriginal);
  }else if(name.includes('dark window glass')){
   material.roughness=.12;material.clearcoat=.48;material.clearcoatRoughness=.07;material.envMapIntensity=1.25;
  }else if(name.includes('restored clear light lens')||name.includes('headlamp reflective silver')||name.includes('restored red taillight lens')){

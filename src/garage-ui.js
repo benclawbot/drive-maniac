@@ -1,0 +1,54 @@
+import {LIVERY_PRESETS,garagePresetConfig,normalizeGarageConfig,drawLiverySwatch} from './garage-livery.js';
+
+// A compact studio; changes persist only after applying. Preview edits are
+// not applied to an already running race, replay, or championship round.
+export function mountGarage({document:doc,models,getConfig,onApply,onPreview,canEdit=()=>true}){
+ const $=id=>doc.getElementById(id),panel=$('garagePanel'),button=$('garageOpen');
+ let draft=getConfig(),generation=0,pending=false,angle=35;
+ const cards=$('garagePresets');
+ const options=models.map(m=>new Option(m.name,m.id));$('garageModel').replaceChildren(...options);
+ const original={id:'original',name:'Original',description:'Factory paint'};
+ const designs=[original,...LIVERY_PRESETS.filter(p=>p.id!=='original')];
+ for(const p of designs){
+  const el=doc.createElement('button');el.type='button';el.className='garage-card';el.dataset.preset=p.id;
+  el.title=p.description||p.name;const c=doc.createElement('canvas');c.width=180;c.height=84;c.setAttribute('aria-hidden','true');
+  drawLiverySwatch(c,garagePresetConfig(p.id,{...getConfig()}));
+  const label=doc.createElement('strong');label.textContent=p.name;el.append(c,label);
+  el.onclick=()=>{draft=normalizeGarageConfig({...garagePresetConfig(p.id,draft),model:draft.model});refresh();void preview();};
+  cards.append(el);
+ }
+ function refresh(){
+  $('garageModel').value=draft.model;
+  for(const k of ['base','accent','secondary'])$('garage'+k[0].toUpperCase()+k.slice(1)).value=draft[k];
+  $('garageNumber').value=draft.raceNumber??'';
+  for(const el of cards.children)el.setAttribute('aria-pressed',String(draft.preset===el.dataset.preset));
+  $('garageAngle').value=String(angle);
+  $('garageApply').disabled=pending||!canEdit();
+ }
+ async function preview(){
+  const g=++generation; pending=true;refresh();
+  const stat=$('garageStatus');stat.textContent='Preparing car preview…';
+  try{const result=await onPreview(draft,angle,g);if(g!==generation)return;
+   stat.textContent=result?.label||'Live model preview';$('garageApply').disabled=!canEdit()||result?.available===false;
+  }catch(e){if(g!==generation)return;stat.textContent='Could not load this model. Try another car.';$('garageApply').disabled=true;}
+  finally{if(g===generation)pending=false;}
+ }
+ function modalInert(open){for(const sibling of panel.parentElement.children){if(sibling!==panel)sibling.inert=open;}}
+ function close(){generation++;panel.hidden=true;modalInert(false);button.setAttribute('aria-expanded','false');button.focus({preventScroll:true});}
+ function open(){if(!canEdit())return;draft=getConfig();angle=35;panel.hidden=false;modalInert(true);button.setAttribute('aria-expanded','true');refresh();$('garageClose').focus({preventScroll:true});void preview();}
+ button.onclick=open;$('garageClose').onclick=close;
+ $('garageModel').onchange=e=>{draft=normalizeGarageConfig({...draft,model:e.target.value});refresh();void preview();};
+ for(const k of ['base','accent','secondary']){
+  const el=$('garage'+k[0].toUpperCase()+k.slice(1));
+  el.oninput=()=>{draft=normalizeGarageConfig({...draft,[k]:el.value,preset:draft.preset==='original'?'retro':draft.preset});refresh();void preview();};
+ }
+ $('garageNumber').onchange=e=>{draft=normalizeGarageConfig({...draft,raceNumber:e.target.value===''?null:Number(e.target.value)});refresh();void preview();};
+ $('garageAngle').oninput=e=>{angle=Number(e.target.value);void preview();};
+ $('garageApply').onclick=async()=>{
+  if(pending||!canEdit())return;
+  $('garageApply').disabled=true;$('garageStatus').textContent='Applying your car…';
+  try{await onApply(draft);close();}catch(e){$('garageStatus').textContent='Unable to apply car. Try again.';$('garageApply').disabled=false;}
+ };
+ $('garageReset').onclick=()=>{draft=normalizeGarageConfig({...garagePresetConfig('original',draft),model:'gt3'});refresh();void preview();};
+ return {open,close,get visible(){return !panel.hidden},refreshLabel(){const chosen=models.find(m=>m.id===getConfig().model)||models[0];$('garageSelection').textContent=chosen.name;$('garageThumb').src='./assets/runtime/garage/'+chosen.id+'-thumb.jpg';$('garageLiveryBadge').textContent=designs.find(p=>p.id===getConfig().preset)?.name||'Original paint';button.disabled=!canEdit();}};
+}

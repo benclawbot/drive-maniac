@@ -1,0 +1,7 @@
+subaru 74546 exact faces; max transformed source vertex error 1.49e-08m; 4,520,028 bytes
+audi 225142 exact faces; max transformed source vertex error 1.49e-08m; 6,861,252 bytes
+toyota 146734 exact faces; max transformed source vertex error 1.49e-08m; 5,590,400 bytes
+hyundai 37647 exact faces; max transformed source vertex error 1.49e-08m; 1,461,908 bytes
+bmw 334322 exact faces; max transformed source vertex error 1.49e-08m; 10,331,184 bytes
+ferrari 181740 exact faces; max transformed source vertex error 1.49e-08m; 5,228,152 bytes
+PASS 1000131 source triangles; 33992924 GLB bytes

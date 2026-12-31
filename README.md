@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V51**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V52**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -361,3 +361,10 @@ Nine rebuilt 1.1–1.3 km technical circuits, 27 physical ramp crests, five true
 ### V31 — Living miniature worlds
 
 Continuous close and middle-distance landscaping, ten verified CC0 terrain/architecture textures, crafted colorful roadside districts, animated service life and genuine distant terrain/sky. Scenery cutaway specifically prevents towers and their glass from hiding the racing view while keeping the roadway intact. See [V31 living-world notes](docs/drive-maniac-living-world-v31.md).
+
+### V52 — Garage, livery studio and simplified race setup
+
+- Choose the original Porsche GT3 or six Rally World cars: Subaru Impreza 22B STi, Audi A3 Pegasus 3 Rally, Toyota GR Yaris Rally WRC, Hyundai i20 WRC, BMW M4 F82, LaFerrari. Imported GLBs preserve 1,000,131 source triangles with uniform scale, source atlas textures, independently rotating wheels, measured headlamp mounts and original source author/license credits (see [garage asset manifest](assets/runtime/garage/manifest.json)). Only the chosen player car is loaded on demand; AI vehicles retain their existing performant GT3 LODs and the approved race physics/difficulty remain unchanged.
+- Ten selectable procedural graphic designs (Sunset Racer, Bubble Pop, Prism Attack, Heat Wave, Mixtape 90, Turbo Check, Voltage, Tropical Swell, Candy Rally and Cosmic Disco), plus original liveries. Customize three paint colors and optional number; apply/cancel without interrupting a race, persistent browser-local selection. Conservative base coat masks protect original atlas decals, glass, lights and tyres; those masked models retain parts of their original design. Actual 3D preview rotates, and 2D mode shows an explicitly labeled source-model reference and paint sample.
+- Race setup now spotlights the course, car and core race settings. Graphics, handling, vibration, camera controls and audio move into a compact Settings dialog. Menu navigation remains gamepad-friendly; fullscreen still available.
+- Source renders are model references, not gameplay screenshots. All imported geometry and original atlas checks are recorded in [garage/verification.txt](assets/runtime/garage/verification.txt); original sources and license conditions in [garage credits](assets/runtime/garage/RALLY-CAR-CREDITS.txt) and [street credits](assets/runtime/garage/RALLY-STREET-CREDITS.md).
