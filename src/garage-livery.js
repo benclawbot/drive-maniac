@@ -4,19 +4,36 @@
 // consistently aligned across all LODs and differently sized car models.
 import * as T from 'three';
 
+// Stable preset IDs retain saved user choices. Artwork is supplied by the owner,
+// not synthesized; the original image remains unchanged at the default palette.
 export const LIVERY_PRESETS=Object.freeze([
- {id:'retro',name:'Sunset Racer',description:'Twin cream racing stripes and sunset chevrons',base:'#F65824',accent:'#FFF0C1',secondary:'#FCAB20'},
- {id:'pop-art',name:'Bubble Pop',description:'Candy-pink polka dots with electric-blue bubbles',base:'#10C8EC',accent:'#FF3EAF',secondary:'#FFEE50'},
- {id:'shards',name:'Prism Attack',description:'Angular geometric colour blocking',base:'#6739F3',accent:'#00F2CD',secondary:'#FFC430'},
- {id:'sunset',name:'Heat Wave',description:'Flowing magenta and gold sunset ribbons',base:'#FA3B74',accent:'#FFBB36',secondary:'#8735DD'},
- {id:'memphis',name:'Mixtape 90',description:'Playful Memphis shapes and candy confetti',base:'#FFF1CA',accent:'#FD4F82',secondary:'#22B7AB'},
- {id:'checker',name:'Turbo Check',description:'Offset racing chequerboard and contrast stripe',base:'#1C39D7',accent:'#FFF1C8',secondary:'#FA4A25'},
- {id:'lightning',name:'Voltage',description:'Jagged lightning bolt on lime-green paint',base:'#9DDF12',accent:'#181B47',secondary:'#00BDE5'},
- {id:'ocean',name:'Tropical Swell',description:'Turquoise surf curves and pink foam',base:'#087EB6',accent:'#39E8C8',secondary:'#FF76A8'},
- {id:'rally',name:'Candy Rally',description:'Retro diagonal rally blocks and two-tone hood',base:'#F64345',accent:'#30B5EF',secondary:'#FBE454'},
- {id:'space',name:'Cosmic Disco',description:'Planet orbits with luminous stars',base:'#291B70',accent:'#F952DC',secondary:'#67DFFD'}
+ {id:'retro',name:'Neon Shards',description:'Electric pink and cyan fractured metallic shards',base:'#12121F',accent:'#F412AA',secondary:'#12CDE0',file:'01-pattern-neon-pink-cyan-shards.webp'},
+ {id:'pop-art',name:'Acid Hazard',description:'Acid yellow, black and purple racing hazard stripes',base:'#18141C',accent:'#F4F80B',secondary:'#7034CB',file:'02-pattern-acid-yellow-hazard-purple.webp'},
+ {id:'shards',name:'Retro Sunset',description:'Turquoise and orange retro sunset ribbons',base:'#118C94',accent:'#F26D29',secondary:'#F3C998',file:'03-pattern-turquoise-orange-retro-sunset.webp'},
+ {id:'sunset',name:'Rainbow Splash',description:'Multicolour paint splash over white',base:'#F5F3F0',accent:'#E62786',secondary:'#16A1D3',file:'04-pattern-white-rainbow-splash.webp'},
+ {id:'memphis',name:'Jungle Gold',description:'Green and gold camouflage with magenta accents',base:'#164325',accent:'#DCAF41',secondary:'#CD188B',file:'05-pattern-green-gold-camo-magenta.webp'},
+ {id:'checker',name:'Liquid Chrome',description:'Purple-blue chrome and acid green streaks',base:'#392C9C',accent:'#8492EC',secondary:'#95D922',file:'06-pattern-chrome-purple-blue-neon-green.webp'},
+ {id:'lightning',name:'Grand Prix',description:'Red, white and blue diagonal racing livery',base:'#D61924',accent:'#F6F4EF',secondary:'#152D60',file:'07-pattern-red-white-blue-diagonal.webp'},
+ {id:'ocean',name:'Circuit Breaker',description:'Orange circuitry on dark graphite',base:'#231A14',accent:'#C95824',secondary:'#6C3925',file:'08-pattern-matte-black-orange-circuit.webp'},
+ {id:'rally',name:'Vaporwave',description:'Pastel pink and mint iridescent curves',base:'#F6BFD3',accent:'#BCE1DF',secondary:'#F8E4E3',file:'09-pattern-pastel-pink-mint-vaporwave.webp'},
+ {id:'space',name:'Art Deco Gold',description:'Fine gold geometric lines on black',base:'#171310',accent:'#A98A50',secondary:'#594329',file:'10-pattern-gold-black-art-deco.webp'}
 ].map((p,i)=>Object.freeze({...p,index:i+1})));
-export const GARAGE_CONFIG_KEY='drive-maniac-garage-v51';
+const artworkPath='./assets/runtime/garage/patterns/';
+export function liveryArtworkURL(id,thumb=false){const p=LIVERY_PRESETS.find(p=>p.id===id);return p?artworkPath+(thumb?p.file.replace('.webp','-thumb.webp'):p.file):null;}
+const artworkImages=new Map();
+export async function loadGarageArtwork(config,{loader=new T.ImageLoader()}={}){
+ const url=liveryArtworkURL(config?.preset);if(!url)return null;
+ let pending=artworkImages.get(url);
+ if(!pending){pending=loader.loadAsync(url);artworkImages.set(url,pending);pending.catch(()=>{if(artworkImages.get(url)===pending)artworkImages.delete(url);});}
+ else{artworkImages.delete(url);artworkImages.set(url,pending);}
+ while(artworkImages.size>2)artworkImages.delete(artworkImages.keys().next().value);
+ const image=await pending,texture=new T.Texture(image);
+ texture.name='Owner livery '+config.preset;texture.colorSpace=T.SRGBColorSpace;
+ texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;texture.generateMipmaps=true;texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;texture.needsUpdate=true;
+ return texture;
+}
+export const GARAGE_CONFIG_KEY='drive-maniac-garage-v53';
+const LEGACY_GARAGE_KEY='drive-maniac-garage-v51';
 export const GARAGE_MODELS=Object.freeze(['gt3','subaru','audi','toyota','hyundai','bmw','ferrari']);
 export const DEFAULT_GARAGE_CONFIG=Object.freeze({model:'gt3',preset:'original',base:'#E91D20',accent:'#F2F2E0',secondary:'#171A22',raceNumber:7});
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),fract=x=>x-Math.floor(x),mix=(a,b,t)=>a+(b-a)*t;
@@ -34,7 +51,7 @@ export function garagePresetConfig(id,previous={}){
 }
 function storageDefault(){try{return globalThis.localStorage;}catch{return null;}}
 export function loadGarageConfig(storage=storageDefault()){
- try{return normalizeGarageConfig(JSON.parse(storage?.getItem(GARAGE_CONFIG_KEY)||'{}'));}catch{return {...DEFAULT_GARAGE_CONFIG};}
+ try{const current=storage?.getItem(GARAGE_CONFIG_KEY);if(current)return normalizeGarageConfig(JSON.parse(current));const previous=JSON.parse(storage?.getItem(LEGACY_GARAGE_KEY)||'{}');return previous.preset?garagePresetConfig(previous.preset,previous):normalizeGarageConfig(previous);}catch{return {...DEFAULT_GARAGE_CONFIG};}
 }
 export function saveGarageConfig(storage,value){
  const c=normalizeGarageConfig(value);
@@ -79,11 +96,24 @@ export function liveryColorAt(config,point,aa=.006){
 }
 // Compact SVG-like raster swatches using the exact procedural paint pattern.
 // The swatch deliberately isolates livery rather than changing camera assets.
-export function drawLiverySwatch(canvasOrContext,config){
+export function paintArtworkCanvas(ctx,config,image,topView=false){
+ const c=normalizeGarageConfig(config),p=presetOf(c.preset),w=ctx.canvas.width,h=ctx.canvas.height;
+ ctx.save();if(topView){ctx.translate(w,0);ctx.rotate(Math.PI/2);ctx.drawImage(image,0,0,h,w);}else ctx.drawImage(image,0,0,w,h);ctx.restore();
+ if(!p||['base','accent','secondary'].every(k=>c[k]===p[k]))return;
+ const from=['base','accent','secondary'].map(k=>new T.Color(p[k]).toArray()),to=['base','accent','secondary'].map(k=>new T.Color(c[k]).toArray());
+ const linear=v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4),srgb=v=>v<=.0031308?v*12.92:1.055*Math.pow(v,1/2.4)-.055;
+ const img=ctx.getImageData(0,0,w,h),data=img.data;
+ for(let i=0;i<data.length;i+=4){const rgb=[linear(data[i]/255),linear(data[i+1]/255),linear(data[i+2]/255)],weights=from.map(f=>Math.exp(-12*f.reduce((a,v,k)=>a+(v-rgb[k])**2,0))),sum=Math.max(1,weights.reduce((a,v)=>a+v,0));
+  for(let k=0;k<3;k++)data[i+k]=Math.round(255*srgb(clamp(rgb[k]+weights.reduce((a,v,j)=>a+v*(to[j][k]-from[j][k]),0)/sum)));}
+ ctx.putImageData(img,0,0);
+}
+export function drawLiverySwatch(canvasOrContext,config,artwork=null){
  const ctx=canvasOrContext?.getContext?canvasOrContext.getContext('2d'):canvasOrContext;
  if(!ctx)return;
  const canvas=ctx.canvas,w=canvas.width||180,h=canvas.height||100;if(!w||!h)return;
- const c=normalizeGarageConfig(config),img=ctx.createImageData(w,h);
+ const c=normalizeGarageConfig(config);
+ if(artwork){paintArtworkCanvas(ctx,c,artwork);return;}
+ const img=ctx.createImageData(w,h);
  const base=numericColors(c.base),accent=numericColors(c.accent),secondary=numericColors(c.secondary);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const u=(x+.5)/w,v=(y+.5)/h;
@@ -105,6 +135,21 @@ varying vec3 dmGaragePoint;
 varying float dmGarageActive;
 uniform float dmGaragePreset,dmGarageNumber;
 uniform vec3 dmGarageBase,dmGarageAccent,dmGarageSecondary;
+uniform vec3 dmGarageSourceBase,dmGarageSourceAccent,dmGarageSourceSecondary;
+uniform sampler2D dmGarageArtwork;
+uniform float dmGarageArtworkEnabled,dmGarageTintEnabled;
+vec2 dmGArtworkUV(vec3 point){
+ float side=smoothstep(.35,.49,abs(point.x-.5))*(1.-smoothstep(.62,.92,point.y));
+ float across=mix(point.x,point.x<.5?clamp(point.y,0.,1.)*.31:1.-clamp(point.y,0.,1.)*.31,side*.85);
+ return vec2(point.z,1.-across);
+}
+vec3 dmGArtPaint(vec3 p){
+ vec3 col=texture2D(dmGarageArtwork,dmGArtworkUV(p)).rgb;
+ if(dmGarageTintEnabled<.5)return col;
+ vec3 a=col-dmGarageSourceBase,b=col-dmGarageSourceAccent,c=col-dmGarageSourceSecondary;
+ vec3 w=exp(-12.*vec3(dot(a,a),dot(b,b),dot(c,c)));
+ return clamp(col+(w.x*(dmGarageBase-dmGarageSourceBase)+w.y*(dmGarageAccent-dmGarageSourceAccent)+w.z*(dmGarageSecondary-dmGarageSourceSecondary))/max(1.,w.x+w.y+w.z),0.,1.);
+}
 float dmGs(float lo,float hi,float v){return smoothstep(lo,hi,v);}
 float dmGStrip(float x,float c,float w,float aa){return 1.-dmGs(max(0.,w-aa),w+aa,abs(x-c));}
 float dmGInside(float d,float aa){return 1.-dmGs(-aa,aa,d);}
@@ -171,8 +216,9 @@ dmGarageActive=dmGaragePlayer;
 const FRAG_BODY=`
 if(dmGarageActive>.5&&dmGaragePreset>.5){
  float dmGarageAA=clamp(max(length(dFdx(dmGaragePoint)),length(dFdy(dmGaragePoint)))*.70,.0018,.055);
- vec2 dmGarageMask=dmGPattern(dmGaragePoint,dmGaragePreset,dmGarageAA);
- vec3 dmGaragePaint=mix(mix(dmGarageBase,dmGarageAccent,dmGarageMask.x),dmGarageSecondary,dmGarageMask.y);
+ vec3 dmGaragePaint;
+ if(dmGarageArtworkEnabled>.5)dmGaragePaint=dmGArtPaint(dmGaragePoint);
+ else {vec2 dmGarageMask=dmGPattern(dmGaragePoint,dmGaragePreset,dmGarageAA);dmGaragePaint=mix(mix(dmGarageBase,dmGarageAccent,dmGarageMask.x),dmGarageSecondary,dmGarageMask.y);}
  diffuseColor.rgb=dmGNumber(dmGaragePaint,dmGaragePoint,dmGarageNumber,dmGarageAA);
 }
 `;
@@ -211,9 +257,12 @@ export async function loadGaragePaintMask(url,{maxSize=2048,loader=new T.Texture
 export function createGarageLiveryController(initial=DEFAULT_GARAGE_CONFIG){
  let config=normalizeGarageConfig(initial);
  const uniforms={dmGaragePreset:{value:presetOf(config.preset)?.index||0},dmGarageNumber:{value:config.raceNumber??-1},dmGarageBase:{value:color(config.base)},dmGarageAccent:{value:color(config.accent)},dmGarageSecondary:{value:color(config.secondary)}};
+ Object.assign(uniforms,{dmGarageArtwork:{value:null},dmGarageArtworkEnabled:{value:0},dmGarageTintEnabled:{value:presetOf(config.preset)&&['base','accent','secondary'].some(k=>config[k]!==presetOf(config.preset)[k])?1:0},dmGarageSourceBase:{value:color((presetOf(config.preset)||DEFAULT_GARAGE_CONFIG).base)},dmGarageSourceAccent:{value:color((presetOf(config.preset)||DEFAULT_GARAGE_CONFIG).accent)},dmGarageSourceSecondary:{value:color((presetOf(config.preset)||DEFAULT_GARAGE_CONFIG).secondary)}});
+ function setArtwork(texture){uniforms.dmGarageArtwork.value=texture;uniforms.dmGarageArtworkEnabled.value=texture?1:0;}
  const bound=new WeakMap();
  function setConfig(value){
   config=normalizeGarageConfig(value);uniforms.dmGaragePreset.value=presetOf(config.preset)?.index||0;uniforms.dmGarageNumber.value=config.raceNumber??-1;
+  const p=presetOf(config.preset)||DEFAULT_GARAGE_CONFIG;uniforms.dmGarageTintEnabled.value=['base','accent','secondary'].some(k=>config[k]!==p[k])?1:0;uniforms.dmGarageSourceBase.value.set(p.base);uniforms.dmGarageSourceAccent.value.set(p.accent);uniforms.dmGarageSourceSecondary.value.set(p.secondary);
   uniforms.dmGarageBase.value.set(config.base);uniforms.dmGarageAccent.value.set(config.accent);uniforms.dmGarageSecondary.value.set(config.secondary);
   return {...config};
  }
@@ -259,7 +308,7 @@ float dmGAtlasPaint(vec2 uv,vec3 tint){
 `:'';
    shader.fragmentShader=SHADER_DECLARATIONS+maskFrag+fragment;
   };
-  material.customProgramCacheKey=()=>String(priorKey?.call(material)||'')+'-garage-patterns-v51'+(mask?'-protected-blue-atlas':'')+(maskTexture?'-mask-texture':'');
+  material.customProgramCacheKey=()=>String(priorKey?.call(material)||'')+'-garage-patterns-v51-artwork-v53'+(mask?'-protected-blue-atlas':'')+(maskTexture?'-mask-texture':'');
   material.needsUpdate=true;
   let previous=-2;
   function setPlayerIndex(index){
@@ -270,5 +319,5 @@ float dmGAtlasPaint(vec2 uv,vec3 tint){
   }
   const binding={setPlayerIndex,attribute:attr,configUniforms:uniforms};bound.set(material,binding);return binding;
  }
- return {setConfig,bindMaterial,get config(){return {...config};},uniforms};
+ return {setConfig,setArtwork,bindMaterial,get config(){return {...config};},uniforms};
 }

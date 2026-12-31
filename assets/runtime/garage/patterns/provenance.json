@@ -1,0 +1,20 @@
+{
+  "source": "Owner-supplied Car livery patterns.zip, 2026-12-31",
+  "archiveSha256": "9d615cd740e12ab0a6b8bdf8649e84767c33ed49fd637688c639a7728e7d127a",
+  "originalDimensions": [
+    1600,
+    1600
+  ],
+  "originals": {
+    "01-pattern-neon-pink-cyan-shards.webp": "ba59106efeab55d3155f6bb9a1597ba96f80f1a79d16e54c62c3c123313f4cac",
+    "02-pattern-acid-yellow-hazard-purple.webp": "a5c8ae4d9bbe0e1e3a81bc16082bebeb8c41e98d5e12d3518de4d09455f5914e",
+    "03-pattern-turquoise-orange-retro-sunset.webp": "13319e9aff240e9d6dd589e2880396ae9e43a83c985c7343b3e689719297bd8e",
+    "04-pattern-white-rainbow-splash.webp": "655b0237e3c6d6235802baa938e46ee1b1949af669672c0be9fff712f7237500",
+    "05-pattern-green-gold-camo-magenta.webp": "ab00ecfe51bfc30349a5262dccac1ef6211f5134654031d97eb912a4bbd98085",
+    "06-pattern-chrome-purple-blue-neon-green.webp": "27f5c244f3c5600225b7138e5daaf4307b2edae9fc690e9c55b8ae6371cf4cf0",
+    "07-pattern-red-white-blue-diagonal.webp": "e5b3ed3bb9cbb190e4c70bcb5dac1a58492d97103307b1f75c16f886f10a7ab2",
+    "08-pattern-matte-black-orange-circuit.webp": "95a0ea0dbe16404f8e7af63578485f401181fbf5c3092651247941e0e12fd6be",
+    "09-pattern-pastel-pink-mint-vaporwave.webp": "fb92ff88271461e588020f2dae294689acb7c1f18b87911e654e0c61e031e25c",
+    "10-pattern-gold-black-art-deco.webp": "3a7b474e4fe94605d72d6ad13154d1a48c5be469199b1848bdc89b7aa161f8b5"
+  }
+}

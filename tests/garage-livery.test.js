@@ -116,3 +116,32 @@ test('protected mask loader keeps native atlas orientation, caps resolution and 
  assert.equal(mask.format,T.RedFormat);assert.equal(mask.flipY,false);assert.equal(mask.wrapS,T.RepeatWrapping);assert.equal(mask.colorSpace,T.NoColorSpace);assert.equal(mask.generateMipmaps,true);
  mask.dispose();
 });
+
+test('all ten supplied source art files are byte-identical, with lightweight gallery thumbnails',async()=>{
+ const {readFileSync}=await import('node:fs'),{createHash}=await import('node:crypto'),{liveryArtworkURL}=await import('../src/garage-livery.js');
+ const manifest=JSON.parse(readFileSync('assets/runtime/garage/patterns/provenance.json'));
+ assert.equal(Object.keys(manifest.originals).length,10);
+ for(const p of LIVERY_PRESETS){
+  const data=readFileSync(liveryArtworkURL(p.id)),thumb=readFileSync(liveryArtworkURL(p.id,true));
+  assert.equal(createHash('sha256').update(data).digest('hex'),manifest.originals[p.file]);
+  assert.equal(data.toString('ascii',8,12),'WEBP');assert.ok(thumb.length<data.length/3);
+ }
+ assert.equal(liveryArtworkURL('original'),null);
+});
+test('selected supplied artwork loads lazily, reuses decoded image, and uses one mipmapped sRGB sampler',async()=>{
+ const {loadGarageArtwork}=await import('../src/garage-livery.js');let calls=0;
+ const loader={loadAsync:async()=>{calls++;return {width:1600,height:1600}}};
+ const c=garagePresetConfig('retro');assert.equal(await loadGarageArtwork(DEFAULT_GARAGE_CONFIG,{loader}),null);
+ const a=await loadGarageArtwork(c,{loader}),b=await loadGarageArtwork(c,{loader});
+ assert.equal(calls,1);assert.equal(a.image,b.image);assert.notEqual(a,b);assert.equal(a.colorSpace,T.SRGBColorSpace);assert.equal(a.minFilter,T.LinearMipmapLinearFilter);assert.equal(a.generateMipmaps,true);
+ const ctrl=createGarageLiveryController(c),m=new T.MeshPhysicalMaterial();ctrl.bindMaterial(m);ctrl.setArtwork(a);
+ const shader={vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>',uniforms:{}};m.onBeforeCompile(shader,null);
+ assert.equal(shader.uniforms.dmGarageArtwork.value,a);assert.equal(shader.uniforms.dmGarageArtworkEnabled.value,1);assert.equal(shader.uniforms.dmGarageTintEnabled.value,0);
+ assert.match(shader.fragmentShader,/if\(dmGarageArtworkEnabled>\.5\)dmGaragePaint=dmGArtPaint/);
+ ctrl.setConfig({...c,base:'#112233'});assert.equal(shader.uniforms.dmGarageTintEnabled.value,1);ctrl.setArtwork(null);assert.equal(shader.uniforms.dmGarageArtworkEnabled.value,0);
+ a.dispose();b.dispose();
+});
+test('previous saved car and race number migrate to the exact source artwork palette',()=>{
+ const storage=memory();storage.setItem('drive-maniac-garage-v51',JSON.stringify({model:'bmw',preset:'space',base:'#291B70',raceNumber:83}));
+ assert.deepEqual(loadGarageConfig(storage),garagePresetConfig('space',{model:'bmw',raceNumber:83}));
+});

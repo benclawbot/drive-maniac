@@ -39,8 +39,8 @@ export function garageParts(root,controller,{imported=false,paintMaterials=[],at
  return {parts,bounds};
 }
 export function releaseGarageParts(parts){for(const p of parts){p.batch.removeFromParent();p.batch.dispose();if(p.ownsGeometry)p.batch.geometry.dispose();for(const m of p.materials){releaseCarFinish(m);m.dispose();}}}
-export function drawGaragePreview(renderer,environment,root,model,config,angle,canvas){
- const controller=createGarageLiveryController(config);
+export function drawGaragePreview(renderer,environment,root,model,config,angle,canvas,artwork=null){
+ const controller=createGarageLiveryController(config);controller.setArtwork(artwork);
  const {parts,bounds}=garageParts(root,controller,{imported:model.id!=='gt3',paintMaterials:model.paintMaterials,atlasPaintMaterials:model.atlasPaintMaterials,paintUVBounds:model.paintUVBounds,paintMask:root.userData.garagePaintMask});
  const scene=new T.Scene();scene.environment=environment;scene.background=new T.Color(0x142c42);
  const hemi=new T.HemisphereLight(0xe6efff,0x506378,2.0),key=new T.DirectionalLight(0xfff3df,3);
@@ -63,12 +63,12 @@ export function drawGaragePreview(renderer,environment,root,model,config,angle,c
   for(let y=0;y<h;y++)im.data.set(rgba.subarray((h-1-y)*w*4,(h-y)*w*4),y*w*4);ctx.putImageData(im,0,0);
  }finally{renderer.setRenderTarget(old);renderer.toneMappingExposure=oldExposure;renderer.shadowMap.autoUpdate=oldAuto;rt.dispose();base.geometry.dispose();base.material.dispose();releaseGarageParts(parts);}
 }
-export async function drawGarageFallback(canvas,config,model,valid=()=>true){
+export async function drawGarageFallback(canvas,config,model,valid=()=>true,artwork=null){
  const img=new Image();img.src='./assets/runtime/garage/'+model.id+'-thumb.jpg';try{await img.decode();}catch{}
  if(!valid())return false;
  const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height;g.fillStyle='#182e40';g.fillRect(0,0,w,h);
  if(img.naturalWidth){const dh=h*.70,dw=dh*img.naturalWidth/img.naturalHeight;g.drawImage(img,(w-dw)/2,0,dw,dh);}
- const swatch=document.createElement('canvas');swatch.width=w;swatch.height=Math.round(h*.26);drawLiverySwatch(swatch,config);
+ const swatch=document.createElement('canvas');swatch.width=w;swatch.height=Math.round(h*.26);drawLiverySwatch(swatch,config,artwork?.image);
  g.drawImage(swatch,0,Math.round(h*.70),w,Math.round(h*.26));
  g.fillStyle='rgba(8,20,31,.9)';g.fillRect(0,h-29,w,29);g.fillStyle='#fff';g.font='bold 15px sans-serif';g.textAlign='left';g.textBaseline='middle';g.fillText('Original model reference  /  Selected paint sample',10,h-15);
  return true;

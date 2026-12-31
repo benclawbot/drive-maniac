@@ -39,7 +39,7 @@ import {roadScan} from './road-wear.js';
 import {DT,clamp,lerp,STEERING_MIN,STEERING_MAX,STEERING_DEFAULT,normalizeSteeringSensitivity,HANDLING_MIN,HANDLING_MAX,HANDLING_DEFAULT,normalizeHandlingBalance} from './physics.js';
 import {composeVehicleFrames,roadQuaternion} from './vehicle-presentation.js';
 import {tuneCarFinish,setVehicleWeather,preloadCarFinish} from './car-finish.js';
-import {loadGarageConfig,saveGarageConfig,normalizeGarageConfig,createGarageLiveryController,liveryColorAt,loadGaragePaintMask} from './garage-livery.js';
+import {loadGarageConfig,saveGarageConfig,normalizeGarageConfig,createGarageLiveryController,paintArtworkCanvas,loadGarageArtwork,loadGaragePaintMask} from './garage-livery.js';
 import {FACTORY_GT3,garageParts,releaseGarageParts,drawGaragePreview,drawGarageFallback,disposeGarageRoot} from './garage-vehicle.js';
 import {mountGarage} from './garage-ui.js';
 import {createHeadlights} from './headlights.js';
@@ -146,7 +146,7 @@ function loading(p,t){bar.style.width=Math.min(100,Math.round(p*100))+'%';msg.te
 const loader=new GLTFLoader();
 let garageConfig=loadGarageConfig(),garageModels=[FACTORY_GT3],garageUI=null,garageGT3Root=null,alternateParts=null,alternateController=null,activeGarageModel=FACTORY_GT3;
 const garageGT3Controller=createGarageLiveryController(garageConfig);
-let garageFallbackPaint=null,garageActiveRoot=null,garagePreviewRoot=null,garagePreviewId=null,garagePreviewSerial=0,garageRootPromise=null;
+let activeGarageArtwork=null,garageFallbackPaint=null,garageActiveRoot=null,garagePreviewRoot=null,garagePreviewId=null,garagePreviewSerial=0,garageRootPromise=null;
 const garageModel=id=>garageModels.find(m=>m.id===id)||FACTORY_GT3;
 async function prepareGarageCatalog(){
  try{const data=await jsonAsset(assets+'garage/manifest.json');garageModels=[FACTORY_GT3,...data.vehicles.filter(m=>m&&m.id&&m.file&&m.name)];}catch(error){console.warn('Garage catalogue unavailable',error);}
@@ -166,12 +166,13 @@ function describePlayerColor(){
  palette[0].setHex(colors[0]);
  if(garageConfig.preset==='original'){garageFallbackPaint=null;return;}
  const surface=document.createElement('canvas');surface.width=64;surface.height=128;const g=surface.getContext('2d');if(!g)return;
- const pixels=g.createImageData(surface.width,surface.height);
- for(let y=0;y<surface.height;y++)for(let x=0;x<surface.width;x++){const rgb=liveryColorAt(garageConfig,{x:(x+.5)/surface.width,y:1,z:(y+.5)/surface.height});pixels.data.set([...rgb,255],(y*surface.width+x)*4);}
- g.putImageData(pixels,0,0);garageFallbackPaint=surface;
+ if(activeGarageArtwork){paintArtworkCanvas(g,garageConfig,activeGarageArtwork.image,true);garageFallbackPaint=surface;}
+ else garageFallbackPaint=null;
 }
 async function applyGarageSelection(config,{persist=true}={}){
  const next=normalizeGarageConfig(config),model=garageModel(next.model);
+ const nextArtwork=activeGarageArtwork&&garageConfig.preset===next.preset?activeGarageArtwork:await loadGarageArtwork(next);
+ try{
  if(render3d&&scene&&model.id!==activeGarageModel.id){
   const root=model.id==='gt3'?null:await getGarageRoot(model);
   let nextParts=null,nextController=null;
@@ -181,19 +182,24 @@ async function applyGarageSelection(config,{persist=true}={}){
   if(alternateParts)for(const p of alternateParts){scene.add(p.batch);for(const m of p.materials)for(const tex of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','aoMap'])mipmapped(m[tex]);}
   setVehicleWeather(weather);lastWarmKey=null;
  }
- activeGarageModel=model;garageConfig=next;garageGT3Controller.setConfig(next);alternateController?.setConfig(next);describePlayerColor();
+ activeGarageModel=model;garageConfig=next;garageGT3Controller.setConfig(next);alternateController?.setConfig(next);garageGT3Controller.setArtwork(nextArtwork);alternateController?.setArtwork(nextArtwork);
+ const oldArtwork=activeGarageArtwork;activeGarageArtwork=nextArtwork;if(oldArtwork&&oldArtwork!==nextArtwork)oldArtwork.dispose();describePlayerColor();
  if(persist)garageConfig=saveGarageConfig(tiltStorage,next);
  garageUI?.refreshLabel();
+ }catch(e){if(nextArtwork&&nextArtwork!==activeGarageArtwork)nextArtwork.dispose();throw e;}
 }
 async function previewGarage(config,angle,serial){
  garagePreviewSerial=serial;const model=garageModel(config.model),canvas=$('garagePreview');
- const editable=model.id==='gt3'||model.paintMaterials?.length||model.paintUVBounds||model.paintMask;const label=model.paintMask?' · protected base coat':editable?'':' · original atlas protected';if(!render3d||!renderer||!garageGT3Root){await drawGarageFallback(canvas,editable?config:{...config,preset:'original'},model,()=>serial===garagePreviewSerial&&!$('garagePanel').hidden);return {label:'Livery sample · 3D unavailable on this device'+label};}
+ const artwork=await loadGarageArtwork(config);
+ try{if(serial!==garagePreviewSerial||$('garagePanel').hidden)return {label:'Superseded'};
+ const editable=model.id==='gt3'||model.paintMaterials?.length||model.paintUVBounds||model.paintMask;const label=model.paintMask?' · protected base coat':editable?'':' · original atlas protected';if(!render3d||!renderer||!garageGT3Root){await drawGarageFallback(canvas,editable?config:{...config,preset:'original'},model,()=>serial===garagePreviewSerial&&!$('garagePanel').hidden,artwork);return {label:'Livery sample · 3D unavailable on this device'+label};}
  const root=await getGarageRoot(model);
  if(serial!==garagePreviewSerial||$('garagePanel').hidden){return {label:'Superseded'};}
  if(!root)throw Error('No car model');
  if(model.id!=='gt3'){const oldRoot=garagePreviewRoot;garagePreviewRoot=root;garagePreviewId=model.id;if(oldRoot&&oldRoot!==garageActiveRoot&&oldRoot!==root)disposeGarageRoot(oldRoot);}
- try{drawGaragePreview(renderer,environment,root,model,config,angle,canvas);return {label:'Live 3D · '+model.name+label};}
- catch(e){console.warn('Garage model preview fallback',e);await drawGarageFallback(canvas,config,model,()=>serial===garagePreviewSerial&&!$('garagePanel').hidden);return {label:'Livery sample · 3D preview unavailable'};}
+ try{drawGaragePreview(renderer,environment,root,model,config,angle,canvas,artwork);return {label:'Live 3D · '+model.name+label};}
+ catch(e){console.warn('Garage model preview fallback',e);await drawGarageFallback(canvas,config,model,()=>serial===garagePreviewSerial&&!$('garagePanel').hidden,artwork);return {label:'Livery sample · 3D preview unavailable'};}
+ }finally{artwork?.dispose();}
 }
 function canEditGarage(){return !!race&&!playing&&!replay.active&&(race.time===0||race.done)&&!cupStage;}
 
@@ -476,7 +482,7 @@ async function build3D(routeReady){
  course.traverse(o=>{if(o.isMesh)for(const m of materialArray(o.material))if(m.name.includes('Scanned asphalt')){Object.assign(m,scan);m.userData.roadMap=scan.map;m.color.setScalar(1.38);m.roughness=.77;tuneRoadSurface(o,track,roadProbe);m.needsUpdate=true;}});
  createRamp(scan,roadProbe);kerbVisual=createRoundedKerbs(scene,track);createTreeBatches(treesHigh,treesFar,treesDistant,meta,foliage);configureWater(water,ocean,waterfall,fallNormal);fallPaths=meta.waterfall_paths;audio.setWaterfall(fallPaths);particles=waterfallFX(fallPaths);
  }else{ customWorld=createCircuitWorld(scene,track,chosenCircuit,{scan,landTextures,roadProbe,foliage,treesHigh,treesFar,treesDistant,crags,mobile,scannedProps:loaded.scannedProps,bakedWater:loaded.bakedCircuitWater});circuitHorizon=createCircuitHorizon(scene,track,chosenCircuit,{terrain:customWorld.terrain,bounds:customWorld.bounds,landTextures,mobile});scene.background=null;kerbVisual=createRoundedKerbs(scene,track);fallPaths=customWorld.fallPaths||[];audio.setWaterfall(fallPaths); }
- garageGT3Root=high;carBatches={high:makeCarMesh(high,'high'),far:makeCarMesh(far,'far'),medium:makeCarMesh(medium,'medium'),distant:makeCarMesh(distant,'distant')};ghostView=createGhostView(scene,carBatches.medium);try{await applyGarageSelection(garageConfig,{persist:false});}catch(e){console.warn('Saved car unavailable, retaining GT3',e);await applyGarageSelection({...garageConfig,model:'gt3'},{persist:false});}setVehicleWeather(weather);
+ garageGT3Root=high;carBatches={high:makeCarMesh(high,'high'),far:makeCarMesh(far,'far'),medium:makeCarMesh(medium,'medium'),distant:makeCarMesh(distant,'distant')};ghostView=createGhostView(scene,carBatches.medium);try{await applyGarageSelection(garageConfig,{persist:false});}catch(e){console.warn('Saved car unavailable, retaining GT3',e);await applyGarageSelection({...garageConfig,model:'gt3',preset:'original'},{persist:false});}setVehicleWeather(weather);
  const shadowMat=new T.MeshBasicMaterial({map:softTexture(),color:0x081316,transparent:true,opacity:.62,depthWrite:false,side:T.DoubleSide});shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1),shadowMat,10);shadows.frustumCulled=false;scene.add(shadows);const tireMat=new T.MeshBasicMaterial({map:softTexture(),color:0x03080b,transparent:true,opacity:.83,depthWrite:false,side:T.DoubleSide});tireShadows=new T.InstancedMesh(new T.PlaneGeometry(1,1),tireMat,40);tireShadows.name='GT3 tyre contact anchors';tireShadows.count=0;tireShadows.frustumCulled=false;scene.add(tireShadows);
  const dressing=createTrackDressing(scene,track);startLamps=dressing.lamps;startLamps.material=new T.MeshBasicMaterial({color:0xffffff});sceneLife=track.stuntGap?createSceneryLife(scene,track,natureTime,{mobile}):customWorld;circuitLife=createCircuitLife(scene,track,chosenCircuit,{mobile});createCircuitHazards(scene,track,chosenCircuit);nightLights=createNightLights(scene,track);liveFxRoot=new T.Group();liveFxRoot.name='Live race effects';scene.add(liveFxRoot);actionFx=createActionFX(liveFxRoot,{mobile});spectacle=makeSpectacle3D(scene);postFx=createPostFX(renderer,{mobile,gradeLuts:loaded.colorGrade});headlights=createHeadlights(scene,10);headlights.installReceivers(scene);raceFx=createRaceEffects(liveFxRoot,track,softTexture(),{mobile});weatherFx=createWeatherParticles(scene,mobile);if(track.stuntGap){camera.position.set(29,112,145);camera.lookAt(0,8,0);}else{const b=track.bounds,d=Math.max(b.width,b.depth);camera.far=Math.max(420,d*2.4,circuitHorizon?.recommendedFar||0);camera.updateProjectionMatrix();camera.position.set(b.centerX+d*.20,d*.73,b.centerZ+d*.78);camera.lookAt(b.centerX,3,b.centerZ);}updateFrustum();const visitedTextures=new Set();scene.traverse(o=>{if(o.isMesh)for(const m of materialArray(o.material))for(const k of ['map','normalMap','roughnessMap','aoMap','metalnessMap','emissiveMap','clearcoatNormalMap']){const tex=m[k];if(tex&&!visitedTextures.has(tex)){visitedTextures.add(tex);mipmapped(tex);}}});syncTrees();customWorld?.update(0,camera);syncCars(0);bridgeVisibility=(track.stuntGap||track.crossings?.length)?createBridgeVisibility(scene,track):null;sceneryOcclusion=customWorld?createSceneryOcclusion(scene,track):null;addAtmosphere(scene);renderer.shadowMap.needsUpdate=true;configureGraphics(profile);configureWeather(weather);sizeGameRenderer(renderLimits().start);flushGameRendererSize();
  // Readiness is declared only after rendering the same pipeline as the race.
@@ -918,7 +924,7 @@ $('resetCamera').onclick=()=>{clearTimeout(cameraSaveTimer);cameraSaveTimer=0;sa
 async function init(){
  void enforceFullscreenPolicy(document,window.screen,mobile);
  try{await prepareGarageCatalog();profile=qa?'benchmark':launchIntent?.graphics||profile;if(qa&&circuitQuery.get('weather'))weather=circuitQuery.get('weather');loading(.04,'Preparing '+chosenCircuit.name);const routeReady=(chosenCircuit.id==='cascade'?jsonAsset('./assets/hero/hero-route.json').then(data=>{const r=prepareHeroRoute(data);r.stuntGap=true;r.id='cascade';return r;}):Promise.resolve().then(()=>makeCircuitRoute(chosenCircuit))).then(r=>{track=r;track.name=chosenCircuit.name;track.surfaceSectors=planCircuitSurfaces(track,chosenCircuit);track.hazards=planCircuitHazards(track,chosenCircuit);if(!track.bounds){let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;for(const p of track.samples){minX=Math.min(minX,p.x);minZ=Math.min(minZ,p.z);maxX=Math.max(maxX,p.x);maxZ=Math.max(maxZ,p.z);}track.bounds={width:maxX-minX+30,depth:maxZ-minZ+30,centerX:(maxX+minX)/2,centerZ:(maxZ+minZ)/2};}if(qa)racerCount=clamp(Math.round(Number(new URLSearchParams(location.search).get('racers'))||5),1,10);race=createRace(track,{count:racerCount,difficulty:opponentDifficulty,battle:battleMode});race.grip=circuitGrip(weather);setupControls();prog('route',1);});
- try{await build3D(routeReady);const qaDrive=qa?Math.min(18000,Number(new URLSearchParams(location.search).get('drive'))||0):0;for(let i=0;i<qaDrive;i++)stepRace(race,{},DT,{autopilot:true});}catch(err){console.error('3D renderer unavailable:',err);await routeReady;setupFallback();await applyGarageSelection(garageConfig,{persist:false});await bounded(()=>audio.prepare?.(),1700);}
+ try{await build3D(routeReady);const qaDrive=qa?Math.min(18000,Number(new URLSearchParams(location.search).get('drive'))||0):0;for(let i=0;i<qaDrive;i++)stepRace(race,{},DT,{autopilot:true});}catch(err){console.error('3D renderer unavailable:',err);await routeReady;setupFallback();try{await applyGarageSelection(garageConfig,{persist:false});}catch{await applyGarageSelection({...garageConfig,preset:'original'},{persist:false});}await bounded(()=>audio.prepare?.(),1700);}
  bootReady=true;loading(1,'Ready');$('menu').hidden=Boolean(qa||launchIntent);if(qa||!launchIntent)loadPanel.hidden=true;
  if(!qa&&launchIntent){
   try{history.replaceState(history.state,'',clearCircuitLaunch(location.href));}catch{}

@@ -1,4 +1,4 @@
-import {LIVERY_PRESETS,garagePresetConfig,normalizeGarageConfig,drawLiverySwatch} from './garage-livery.js';
+import {LIVERY_PRESETS,garagePresetConfig,normalizeGarageConfig,drawLiverySwatch,liveryArtworkURL} from './garage-livery.js';
 
 // A compact studio; changes persist only after applying. Preview edits are
 // not applied to an already running race, replay, or championship round.
@@ -11,8 +11,8 @@ export function mountGarage({document:doc,models,getConfig,onApply,onPreview,can
  const designs=[original,...LIVERY_PRESETS.filter(p=>p.id!=='original')];
  for(const p of designs){
   const el=doc.createElement('button');el.type='button';el.className='garage-card';el.dataset.preset=p.id;
-  el.title=p.description||p.name;const c=doc.createElement('canvas');c.width=180;c.height=84;c.setAttribute('aria-hidden','true');
-  drawLiverySwatch(c,garagePresetConfig(p.id,{...getConfig()}));
+  el.title=p.description||p.name;const c=doc.createElement(p.file?'img':'canvas');c.width=180;c.height=84;c.setAttribute('aria-hidden','true');
+  if(p.file){c.src=liveryArtworkURL(p.id,true);c.alt='';c.loading='lazy';}else drawLiverySwatch(c,garagePresetConfig(p.id,{...getConfig()}));
   const label=doc.createElement('strong');label.textContent=p.name;el.append(c,label);
   el.onclick=()=>{draft=normalizeGarageConfig({...garagePresetConfig(p.id,draft),model:draft.model});refresh();void preview();};
   cards.append(el);

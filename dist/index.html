@@ -453,7 +453,7 @@ body[data-controller=true]:has([data-pad-edit=true]) #menu .menu-top::after{cont
 .garage-layout{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:14px}.garage-view{background:#091825;min-width:0;border-radius:10px;padding:10px}.garage-view canvas{display:block;width:100%;aspect-ratio:16/10;background:#172e3c;border-radius:6px}
 .garage-view>label,.garage-controls>label{display:block;margin:8px 0;font-size:14px;color:#d3e4ef}.garage-view select{width:100%;min-height:38px}.garage-view input[type=range]{width:100%}
 #garageStatus{min-height:20px;font-size:12px;color:#9dc5df;margin:5px 0}.garage-controls h3{font-size:14px;color:#ffce50;margin:0 0 8px;text-transform:uppercase;letter-spacing:.09em}
-#garagePresets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.garage-card{min-width:0;padding:3px!important;background:#172c3a!important;border:1px solid #456073!important;border-radius:7px!important;display:flex;flex-direction:column;gap:3px;align-items:center;text-align:center;min-height:0!important}.garage-card canvas{width:100%;height:auto;border-radius:4px}.garage-card strong{font-size:11px;line-height:1.2;white-space:normal}.garage-card[aria-pressed=true]{border:2px solid #ffc64b!important;background:#2d3c43!important}
+#garagePresets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.garage-card{min-width:0;padding:3px!important;background:#172c3a!important;border:1px solid #456073!important;border-radius:7px!important;display:flex;flex-direction:column;gap:3px;align-items:center;text-align:center;min-height:0!important}.garage-card canvas,.garage-card img{width:100%;height:auto;aspect-ratio:180/84;object-fit:cover;border-radius:4px}.garage-card strong{font-size:11px;line-height:1.2;white-space:normal}.garage-card[aria-pressed=true]{border:2px solid #ffc64b!important;background:#2d3c43!important}
 .garage-color-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 95px;gap:8px;margin:12px 0}.garage-color-row label{font-size:12px;color:#d3e4ef;min-width:0}.garage-color-row input{display:block;margin-top:5px;width:100%;height:36px;border:1px solid #48606e;border-radius:5px;padding:2px;background:#203442;color:white;box-sizing:border-box}
 .garage-footer{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}.garage-footer button{min-height:44px}.garage-footer .primary{flex:1;margin:0}
 @media(max-width:680px){#garagePanel:not([hidden]){padding:10px}.garage-layout{grid-template-columns:1fr;gap:9px}#garagePresets{grid-template-columns:repeat(4,minmax(0,1fr))}.garage-view canvas{max-height:31dvh;object-fit:contain}.garage-color-row{margin:8px 0}}
@@ -528,8 +528,8 @@ body[data-controller=true]:has([data-pad-edit=true]) #menu .menu-top::after{cont
    <canvas id="garagePreview" width="720" height="450" aria-label="Selected car and livery preview"></canvas>
    <div id="garageStatus" role="status"></div><label>Rotate car<input type="range" id="garageAngle" aria-label="Rotate car" min="-180" max="180" step="5" value="35"></label>
   </div>
-  <div class="garage-controls"><h3>Paint collection</h3><div id="garagePresets"></div>
-   <div class="garage-color-row"><label>Base<input type="color" id="garageBase"></label><label>Accent<input type="color" id="garageAccent"></label><label>Contrast<input type="color" id="garageSecondary"></label><label>Race no.<input type="number" min="0" max="99" id="garageNumber" aria-label="Race number"></label></div>
+  <div class="garage-controls"><h3>Livery collection</h3><div id="garagePresets"></div>
+   <div class="garage-color-row"><label>Base tint<input type="color" id="garageBase"></label><label>Accent tint<input type="color" id="garageAccent"></label><label>Detail tint<input type="color" id="garageSecondary"></label><label>Race no.<input type="number" min="0" max="99" id="garageNumber" aria-label="Race number"></label></div>
   </div>
  </div>
  <footer class="garage-footer"><button id="garageReset" type="button">Restore factory car</button><button id="garageApply" type="button" class="primary">Use this car</button></footer>
@@ -573,4 +573,4 @@ body[data-controller=true]:has([data-pad-edit=true]) #menu .menu-top::after{cont
   <footer class="result-actions"><button type="button" class="primary" id="again">Main Menu</button></footer>
  </section>
 </div>
-<script type="module" src="./game-ac765faa4589ec90.js"></script></body></html>
+<script type="module" src="./game-531bbbdf3efb5f5c.js"></script></body></html>
