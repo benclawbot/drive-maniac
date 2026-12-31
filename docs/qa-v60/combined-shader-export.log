@@ -1,0 +1,8 @@
+RGBELoader has been deprecated. Please use HDRLoader instead.
+Confirmed combined dirt + bridge + headlights material cases: 16 across 2 mixed grade-separated tracks
+V31 composed scenery guard cases: 1564 of which bridge + guard: 470 ; actual horizon and sky: 48
+Original textured GLTF prop cases: 56
+Actual V32 scanned landmark normal/ARM cases: 168
+V37 actual wind cases: 776 weighted: 80 shadow depth: 56 precipitation: 24 road weather: 32 water weather: 8
+V37 baked lighting road cases: 32 land: 1076 ground relief: 48 prop relief: 232
+Unique actual expanded programs: 86

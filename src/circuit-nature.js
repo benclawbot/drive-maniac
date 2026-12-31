@@ -22,7 +22,7 @@ function atlasPalette(m,leafTex,biome,k,time){
  m.color.setHex(colors[biome]?.[k]??0x7ab04b);
  // Generated themes already have their own seasonal palette. A rain shower
  // should wet a tropical canopy without turning it into an autumn forest.
- m.userData.preserveRainPigment=true;
+ m.userData.weatherSurface='canopy';
  const old=m.onBeforeCompile,key=m.customProgramCacheKey();
  m.onBeforeCompile=function(s,r){old.call(this,s,r);
   // The original atlas contains real leaf pigment/alpha detail. Desaturating
@@ -60,7 +60,7 @@ export function buildBotanicalWorld(group,spec,poses,{treesHigh,treesFar,treesDi
   for(let l=0;l<3;l++){
    const nodes=meshChildren(levels[l],'Botanical-'+k+(l>0?'-far':''));
    const bark=nodes.find(o=>!o.material?.name?.includes('Leaf shade'))||high[0];
-   const mB=bark.material.clone();mB.side=T.FrontSide;mB.roughness=.96;installVertexWind(mB,{gain:.038});
+   const mB=bark.material.clone();mB.userData.weatherSurface='bark';mB.side=T.FrontSide;mB.roughness=.96;installVertexWind(mB,{gain:.038});
    // Authored branch mesh retains bark ridge geometry. Its color is the real
    // material; no misleading repetitive billboard trunk.
    if(barkTex&&bark.geometry.attributes.uv){mB.map=barkTex;mB.color.multiplyScalar(1.28);}
@@ -145,7 +145,7 @@ export function createDenseGroundcover(group,track,spec,near,ground,treePosition
   if(!items.length)return;const o=new T.InstancedMesh(geometry,mat,items.length);o.name='Circuit groundcover '+name;o.receiveShadow=true;o.castShadow=false;
   items.forEach((x,i)=>{dummy.position.set(x.x,x.y,x.z);dummy.rotation.set(0,x.angle,0);dummy.scale.set(x.s,x.s*(.8+R()*.24),x.s);dummy.updateMatrix();o.setMatrixAt(i,dummy.matrix);o.setColorAt(i,new T.Color(x.c));});o.computeBoundingSphere();group.add(o);
  }
- const mat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.92,side:T.DoubleSide});
+ const mat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.92,side:T.DoubleSide});mat.userData.weatherSurface='meadow';
  draw('textured grass meadow tufts',tuftSource(34578),clusters,mat);
  draw('arched paired fern foliage',fernGeometry(),ferns,mat);
  draw('wildflower glades',bloomSource(),flowers,mat);

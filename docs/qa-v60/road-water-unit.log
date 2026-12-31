@@ -1,0 +1,12 @@
+✔ rain starts wet, dry post-rain retains shrinking water reservoir, and renewed rain fills it (0.953485ms)
+✔ wheel history is bounded, grounded and moving only with proper height and actual rear contacts (0.807738ms)
+✔ replay state stays isolated; wetness survives live weather switch and resets on new track (0.305837ms)
+✔ shader has bounded wake loop, bridge height guard, derivative filtering and no new texture samples (0.208401ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 139.33481

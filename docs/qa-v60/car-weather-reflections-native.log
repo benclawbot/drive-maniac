@@ -1,0 +1,7 @@
+renderer b'OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1' b'llvmpipe (LLVM 19.1.7, 256 bits)'
+LINKED: gt3
+LINKED: paint
+LINKED: atlas
+LINKED: subaru
+LINKED: locked-supra
+LINKED: noninstanced-paint

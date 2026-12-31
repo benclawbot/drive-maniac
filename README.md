@@ -2,9 +2,12 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V59**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V60**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
+
+### V60: living weather, erosion and scenic reflections
+Consistent seasonal shading across the ten circuits; retained car rainwater, snow and dirt; pooled physical rain/snow trajectories; road-film/puddle drainage and wheel wakes; offline hydraulic, wind and thermal terrain relief with baked light/water updates; and 1,035 local directional reflection probes derived from actual scenery. Original layouts, jumps, bridge clearances, car liveries and V59 antialiasing stay intact. [Implementation notes and native diagnostics](docs/qa-v60/README.md).
 
 ### V59: sharper cars and anti-aliasing
 4× multisample antialiasing in the normal and tilt-shift render targets, subject to GPU capability. Mobile Auto reduces to 2× when frame time demands it, before reducing scene detail; a bounded spatial AA fallback handles hardware without multisampled targets. A sharper bounded bicubic vehicle reconstruction replaces the previous local unsharp filter when dynamic resolution upscales. The Auto mobile scene ceiling is now 91% native density / 1.65 MP; emergency and Performance profiles remain available. No extra full-screen pass. [Validation](docs/qa-v59/README.md).

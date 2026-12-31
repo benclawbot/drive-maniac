@@ -202,6 +202,7 @@ function buildHorizonForest(root,surface,spec,mobile,time){
   (pine?pines:broad).push({x:pos.x,y,z:pos.z,h,rot:rand()*TAU,color:palette[Math.floor(rand()*palette.length)],w:.75+rand()*.45});
  }
  const material=new T.MeshStandardMaterial({name:'Far real botanical silhouettes',color:0xffffff,vertexColors:true,roughness:.96,side:T.FrontSide});
+ material.userData.weatherSurface='canopy';
  installVertexWind(material,{gain:.028});
  const dummy=new T.Object3D();let total=0;
  for(const [pine,items] of [[true,pines],[false,broad]]){

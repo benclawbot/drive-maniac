@@ -1,0 +1,33 @@
+alpine tagged materials 23 all season materials 23
+neon tagged materials 35 all season materials 37
+vineyard tagged materials 42 all season materials 42
+rainforest tagged materials 40 all season materials 42
+canyon tagged materials 31 all season materials 31
+docks tagged materials 27 all season materials 27
+zen tagged materials 47 all season materials 47
+autumn tagged materials 53 all season materials 55
+island tagged materials 30 all season materials 32
+✔ explicit season role resolves unnamed materials without including vehicle and glass (2.924852ms)
+✔ alpine seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (326.199448ms)
+✔ neon seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (598.64294ms)
+✔ vineyard seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (336.835666ms)
+✔ rainforest seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (257.359919ms)
+✔ canyon seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (212.058145ms)
+✔ docks seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (206.099488ms)
+✔ zen seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (218.561776ms)
+✔ autumn seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (256.280866ms)
+✔ island seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (239.792631ms)
+✔ weather snow coats only eligible scenery; glazing, racing road and car finish are distinct systems (1.049729ms)
+✔ weather shaders compose with existing instanced dressing, respond to seasons and restore day lights (2.203514ms)
+✔ rain and powder emit during straight-line rotation, never stationary or airborne (0.13995ms)
+✔ one GPU batch moves with world-anchored layers and hides in dry/night (0.520268ms)
+✔ live tyre tracks and water beads come from the real wheel path; settings/air do not leave airborne lines (10.621778ms)
+✔ tyre fans are wheel-attached to slope, not camera-oriented smoke; hidden correctly in neutral/air (0.928178ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2812.437005

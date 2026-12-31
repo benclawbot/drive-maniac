@@ -1,15 +1,16 @@
-// Cascade Cove: season response attached to the existing materials, not duplicate
+// All circuits: season response attached to the existing materials, not duplicate
 // landscape geometry. All authored content here is procedural; no external assets.
 import * as THREE from 'three';
 
 const clamp01=x=>Math.max(0,Math.min(1,x));
 export const weatherNumber=w=>w==='rain'?1:w==='snow'?2:0;
 
-export function winterSurface(object='',material=''){
-  if(/scanned asphalt|paint.*gt3|windscreen|vehicle|glass/i.test(material))return null;
-  if(/hero terrain vertex color/i.test(material))return 'earth';
+export function winterSurface(object='',material='',role=null){
+  if(/scanned asphalt|paint.*gt3|gt3.*paint|windscreen|vehicle|glass/i.test(material))return null;
+  if(Object.hasOwn(slopeBands,role))return role;
+  if(/hero terrain vertex color|layered terrain vertex color/i.test(material))return 'earth';
   if(/weathered layered stone/i.test(material))return 'rock';
-  if(/leaf shade/i.test(material))return 'canopy';
+  if(/leaf shade|far real botanical silhouettes/i.test(material))return 'canopy';
   if(/grass tuft|grounded meadow grass|daisy|meadow flower|wildflower|magenta bloom/i.test(material)||/grounded meadow grass/i.test(object))return 'meadow';
   if(/bark brown/i.test(material))return 'bark';
   if(/curb red|curb ivory/i.test(material))return 'paintedCurb';
@@ -29,7 +30,6 @@ export function approximateSnowCap(kind,up,altitude,exposure=.5){
 }
 function installSeason(material,kind,uniform){
   const old=material.onBeforeCompile,key=material.customProgramCacheKey.bind(material);
-  const fallLeaves=kind==='canopy'&&!material.userData.preserveRainPigment;
   const [lo,hi,gain]=slopeBands[kind],limits=x=>Number(x).toFixed(3);
   material.onBeforeCompile=function(s,renderer){
     old.call(this,s,renderer);s.uniforms.wxSeason=uniform;
@@ -48,7 +48,7 @@ function installSeason(material,kind,uniform){
     // crevice contrast below the snow; leave track markings and shadows legible.
     const coast=(kind==='earth'||kind==='rock')?'smoothstep(.38,1.16,wxWorld.y)':'1.';
     const canopy=kind==='canopy'||kind==='meadow'||kind==='leafLitter';
-    s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
       float wxCoverage=0.;
       if(wxSeason>1.5){
         float wxDrift=.5+.22*sin(dot(wxWorld.xz,vec2(.63,.27))+.85*sin(wxWorld.z*.34))+
@@ -56,19 +56,16 @@ function installSeason(material,kind,uniform){
         float wxLuma=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
         wxCoverage=smoothstep(${limits(lo)},${limits(hi)},${kind==='paintedCurb'?'abs(wxUp)':'wxUp'}+(wxDrift-.5)*.35)*${limits(gain)}*${coast};
         ${canopy?'diffuseColor.rgb=vec3(wxLuma*.44+.012,wxLuma*.45+.009,wxLuma*.42+.005);':''}
-        ${kind==='canopy'?'if(wxUp<.04 && wxDrift<.55)discard;':''}
+        // Preserve the alpha-tested geometry and silhouette. Snow is a material
+        // change, not deletion of entire authored branches.
         vec3 wxSnow=mix(vec3(.51,.64,.76),vec3(.85,.90,.92),clamp(wxDrift*.78+.09+wxLuma*.25,0.,1.));
         wxSnow*=mix(.76,1.,smoothstep(.015,.29,wxLuma));
         diffuseColor.rgb=mix(diffuseColor.rgb,wxSnow,wxCoverage);
       }else if(wxSeason>.5){
-        diffuseColor.rgb*=vec3(.88,.92,.94);
-        ${fallLeaves?`float wxLeaf=dot(diffuseColor.rgb,vec3(.25,.61,.14));
-          float wxWarm=.5+.20*sin(wxWorld.x*.39+wxWorld.z*.18)+.19*sin(wxWorld.z*.42-wxWorld.x*.23)+.11*sin(dot(wxWorld,vec3(1.12,.76,.58)));
-          vec3 wxFall=mix(vec3(.86,.071,.012),vec3(1.04,.48,.022),clamp((wxWarm-.16)*1.32,0.,1.));
-          diffuseColor.rgb=wxFall*clamp(.36+wxLeaf*.95,.32,1.06);`:''}
-        ${kind==='earth'?'diffuseColor.rgb*=vec3(1.04,.94,.84);':''}
+        // Rain wets existing biome pigment; autumn comes from the authored biome.
+        diffuseColor.rgb*=${kind==='earth'||kind==='rock'?'vec3(.78,.82,.85)':'vec3(.84,.90,.93)'};
       }
-      #include <roughnessmap_fragment>`);
+      #include <normal_fragment_begin>`);
     // Insert before BRDF initialization, after any additional patch which
     // modifies the stock roughness chunk. Snow is porous, never mirror-like.
     s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
@@ -77,16 +74,16 @@ function installSeason(material,kind,uniform){
       #include <normal_fragment_begin>`);
     s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
       if(wxSeason>1.5)totalEmissiveRadiance*=${canopy?'.035':'1.-wxCoverage*.94'};
-      ${fallLeaves?'else if(wxSeason>.5)totalEmissiveRadiance=vec3(.039,.009,.0015);':''}`);
+`);
   };
-  material.customProgramCacheKey=()=>key()+'-sheltered-season-v10-'+kind+(fallLeaves?'-fall':'');material.needsUpdate=true;
+  material.customProgramCacheKey=()=>key()+'-all-circuit-season-v60-'+kind;material.needsUpdate=true;
 }
 
 export function createSeasonResponse(scene){
   const uniform={value:0},seen=new WeakSet();let materials=0;
   scene.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){
     if(!m?.isMeshStandardMaterial||seen.has(m))continue;
-    const kind=winterSurface(o.name,m.name);if(!kind)continue;
+    const kind=winterSurface(o.name,m.name,m.userData?.weatherSurface);if(!kind)continue;
     installSeason(m,kind,uniform);seen.add(m);materials++;
   }});
   let hemi=null;scene.traverse(o=>{if(!hemi&&o.isHemisphereLight)hemi=o;});
@@ -100,54 +97,157 @@ export function createSeasonResponse(scene){
   }};
 }
 
-// Weather occupies a small world-anchored volume around the car. Each layer
-// wraps independently as the camera crosses a cell: no screen-locked curtain.
-// The same instanced quad batch draws narrow rain streaks OR soft snowflakes.
+// Physical rain and snow: one persistent typed-array world-space particle
+// pool, one existing instanced batch, no scene copies, textures, or new pass.
+// Three's world Y is up. Diameter-based air drag sets real terminal velocity;
+// the field is recycled only at faded boundaries, never dragged by the car.
+export function rainTerminalSpeed(diameterMM){
+  return Math.max(.75,9.65-10.3*Math.exp(-.60*diameterMM));
+}
+const wxRamp=(a,b,x)=>{const q=clamp01((x-a)/(b-a));return q*q*(3-2*q);};
+export function createWeatherParticlePool(count){
+  const centers=new Float32Array(count*4),motion=new Float32Array(count*4),phase=new Float32Array(count),size=new Float32Array(count),span=new Float32Array(count),height=new Float32Array(count),fall=new Float32Array(count);
+  let seed=0x35c64a93,mode=0,px=0,py=0,pz=0,t=0,ground=0;
+  const stats={frames:0,localGroundRecycles:0,boundaryWraps:0,meanFall:0};
+  const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  function reset(x,y,z,weather){
+    seed=0x35c64a93;mode=weather;t=0;ground=y;stats.frames=stats.localGroundRecycles=stats.boundaryWraps=0;
+    for(let i=0;i<count;i++){
+      const j=i*4,near=random()<.72,r=random(),p=random(),s=span[i]=near?23:61,h=height[i]=near?17:31;
+      phase[i]=p;size[i]=mode===1?.65+3.15*Math.pow(r,1.9):.018+.047*r;
+      fall[i]=mode===1?rainTerminalSpeed(size[i]):.48+1.05*r;
+      centers[j]=x+(random()-.5)*s;centers[j+1]=ground-.10+random()*h;centers[j+2]=z+(random()-.5)*s;
+      centers[j+3]=size[i];
+      motion[j]=mode===1?1.75:.48;motion[j+1]=-fall[i];motion[j+2]=mode===1?.24:.13;motion[j+3]=0;
+    }
+  }
+  function update(dt,car,newMode){
+    if(newMode===0){mode=0;return false;}
+    if(![car.x,car.y,car.z].every(Number.isFinite))return false;
+    let x=car.x,y=car.y,z=car.z,cut=mode!==newMode||Math.hypot(x-px,y-py,z-pz)>85;
+    if(cut)reset(x,y,z,newMode);
+    let step=cut?0:Math.max(0,Math.min(.10,Number(dt)||0)),snow=mode===2;
+    t+=step;px=x;py=y;pz=z;stats.frames++;
+    // In a jump retain the local road anchor, not the jumping body. Settled
+    // drops recycle at this nearby road plane. Existing scene depth occludes
+    // terrain/bridges/buildings; no costly per-particle terrain ray casts.
+    if(!car.air)ground=y;
+    const response=1-Math.exp(-step*(snow?1.9:3.6)),wx=snow?.48:1.75,wz=snow?.13:.24;
+    let mean=0;
+    for(let i=0;i<count;i++){
+      const j=i*4,s=span[i],h=height[i],p=phase[i],vt=fall[i],floor=ground-.16,top=floor+h;
+      // Gravity and quadratic air drag balance at the measured terminal
+      // velocity. Snow's terminal speed is lower, with flutter from turbulence.
+      const down=-motion[j+1],g=(snow?2.4:9.81)*(1-down*Math.abs(down)/(vt*vt));
+      motion[j+1]=-Math.max(vt*.65,Math.min(vt*1.35,down+g*step));
+      const coherent=.34*Math.sin(t*.78-centers[j]*.045-centers[j+2]*.032);
+      const sway=Math.sin(t*(snow?1.60:1.13)+p*6.283+centers[j+1]*.09);
+      motion[j]+=(wx+coherent+(snow?.46:.18)*sway-motion[j])*response;
+      motion[j+2]+=(wz+coherent*.49+(snow?.34:.14)*Math.cos(t*.91+p*6.283)-motion[j+2])*response;
+      centers[j]+=motion[j]*step;centers[j+1]+=motion[j+1]*step;centers[j+2]+=motion[j+2]*step;
+      const dx=centers[j]-x,dz=centers[j+2]-z;
+      if(Math.abs(dx)>s*.5){centers[j]-=Math.floor(dx/s+.5)*s;stats.boundaryWraps++;}
+      if(Math.abs(dz)>s*.5){centers[j+2]-=Math.floor(dz/s+.5)*s;stats.boundaryWraps++;}
+      if(centers[j+1]<floor){centers[j+1]+=h*Math.ceil((floor-centers[j+1])/h);stats.localGroundRecycles++;}
+      else if(centers[j+1]>top)centers[j+1]-=h*Math.ceil((centers[j+1]-top)/h);
+      const edge=1-wxRamp(s*.37,s*.50,Math.max(Math.abs(centers[j]-x),Math.abs(centers[j+2]-z)));
+      motion[j+3]=edge*wxRamp(floor,floor+.62,centers[j+1])*(1-wxRamp(top-1.15,top,centers[j+1]));
+      mean+=-motion[j+1];
+    }
+    stats.meanFall=mean/count;
+    return true;
+  }
+  return {centers,motion,phase,update,stats};
+}
 export function createPrecipitation(scene,mobile=false){
-  const count=mobile?360:690;let rand=0x35c64a93;
-  const rng=()=>{rand=(Math.imul(rand,1664525)+1013904223)>>>0;return rand/4294967296;};
-  const seeds=new Float32Array(count*4);for(let i=0;i<seeds.length;i++)seeds[i]=rng();
-  const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
-  g.setIndex([0,1,2,0,2,3]);g.setAttribute('wxSeed',new THREE.InstancedBufferAttribute(seeds,4));g.instanceCount=count;
-  const uniform={wxPlayer:{value:new THREE.Vector3()},wxTime:{value:0},wxMode:{value:0}};
-  const mat=new THREE.ShaderMaterial({uniforms:uniform,transparent:true,depthTest:true,depthWrite:false,side:THREE.FrontSide,
+  const count=mobile?360:690,particles=createWeatherParticlePool(count);
+  const g=new THREE.InstancedBufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
+  g.setIndex([0,1,2,0,2,3]);
+  const centers=new THREE.InstancedBufferAttribute(particles.centers,4).setUsage(THREE.DynamicDrawUsage);
+  const motion=new THREE.InstancedBufferAttribute(particles.motion,4).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('wxPosition',centers);g.setAttribute('wxVelocity',motion);g.setAttribute('wxSeed',new THREE.InstancedBufferAttribute(particles.phase,1));g.instanceCount=count;
+  const uniform={wxMode:{value:0},wxEyeVelocity:{value:new THREE.Vector3()},wxViewport:{value:new THREE.Vector2(1600,900)}};
+  const mat=new THREE.ShaderMaterial({uniforms:uniform,transparent:true,depthTest:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,
     vertexShader:`
-      attribute vec4 wxSeed;
-      uniform vec3 wxPlayer;uniform float wxTime;uniform float wxMode;
+      attribute vec4 wxPosition,wxVelocity;
+      attribute float wxSeed;
+      uniform float wxMode;uniform vec3 wxEyeVelocity;uniform vec2 wxViewport;
       varying vec2 vUv;varying float vFade;varying float vSeed;
+      vec2 pixel(vec4 p){return p.xy/max(.001,p.w)*wxViewport*.5;}
       void main(){
-        float snow=step(1.5,wxMode),layer=wxSeed.w;
-        vec3 box=vec3(mix(17.,61.,layer),mix(15.,31.,layer),mix(17.,61.,layer));
-        float t=wxTime,fall=mix(mix(14.,23.,wxSeed.x),mix(1.0,2.65,wxSeed.x),snow);
-        vec2 wind=mix(vec2(1.75,.24),vec2(.48,.13),snow);
-        vec2 drift=wind*t+snow*vec2(sin(t*.74+wxSeed.y*41.),cos(t*.92+wxSeed.x*27.))*(wxSeed.z*.48+.055);
-        vec3 volume=wxPlayer+vec3(0.,box.y*.23,0.);
-        vec3 w=mod(wxSeed.xyz*box+vec3(drift.x,-t*fall,drift.y)-volume+box*.5,box)-box*.5+volume;
-        vec3 p=(viewMatrix*vec4(w,1.)).xyz;
-        vec2 tail=(viewMatrix*vec4(vec3(-wind.x,fall,-wind.y),0.)).xy;
-        vec2 axis=tail/max(.01,length(tail)),side=vec2(axis.y,-axis.x);
-        float width=mix(max(.010,-p.z*.00062),max(.015+wxSeed.z*.037,-p.z*.00074),snow);
-        float lengthPx=mix((.17+wxSeed.z*.22)*max(.34,length(tail)/fall),width*(.83+wxSeed.y*.27),snow);
-        p.xy+=side*position.x*width+axis*position.y*lengthPx;
-        gl_Position=projectionMatrix*vec4(p,1.);
-        vec3 e=abs((w-volume)/box)*2.;
-        float edge=1.-smoothstep(.73,1.,max(e.x,max(e.z,e.y)));
-        vFade=edge*smoothstep(.7,2.2,-p.z)*(1.-smoothstep(27.,68.,-p.z))*(.56+.44*wxSeed.w);
-        vUv=position.xy;vSeed=wxSeed.z;
+        float snow=step(1.5,wxMode);
+        vec3 w=wxPosition.xyz;
+        vec4 eye=viewMatrix*vec4(w,1.);
+        vec4 h=projectionMatrix*eye;
+        float distance=-eye.z,unit=clamp(wxViewport.y/720.,.65,1.6);
+        vUv=position.xy;vSeed=wxSeed;
+        float rangeFade=smoothstep(.65,2.5,distance)*(1.-smoothstep(75.,135.,distance));
+        vFade=rangeFade*wxVelocity.w;
+        if(distance<.15||vFade<.001){gl_Position=vec4(2.,2.,2.,1.);vFade=0.;return;}
+        if(snow>.5){
+          // Existing soft, depth-scaled snowflake art, advected by the same
+          // real world pool. Flakes remain round, not rain-like streaks.
+          float width=max(wxPosition.w,-eye.z*.00074);
+          eye.xy+=position.xy*vec2(width,width*(.83+wxSeed*.27));
+          gl_Position=projectionMatrix*eye;return;
+        }
+        // Actual start/end projection through the camera. Relative eye
+        // translation includes acceleration, turning and vertical motion.
+        // Rotation alone does not rotate a world-space rainfall curtain.
+        vec3 relative=wxVelocity.xyz-wxEyeVelocity;
+        float shutter=mix(.023,.032,wxSeed);
+        vec4 tail=projectionMatrix*(viewMatrix*vec4(w-relative*shutter,1.));
+        if(tail.w<.15){gl_Position=vec4(2.,2.,2.,1.);vFade=0.;return;}
+        vec2 from=pixel(h),delta=pixel(tail)-from;
+        float travel=length(delta),keep=min(1.,wxViewport.y*.085/max(.001,travel));
+        vec2 axis=travel>.0001?delta/travel:vec2(0.,1.),side=vec2(axis.y,-axis.x);
+        vec4 p=mix(h,mix(h,tail,keep),position.y*.5+.5);
+        float focal=projectionMatrix[1][1]*wxViewport.y*.5;
+        float dia=wxPosition.w*.001*focal/max(.15,p.w);
+        float width=max(.58*unit,min(1.18*unit,.5*dia+.22*unit));
+        vec2 px=pixel(p)+side*position.x*width+axis*position.y*.42*unit;
+        gl_Position=vec4(px*2./wxViewport*p.w,p.z,p.w);
+        // Subpixel coverage conserves brightness; near groups are visible
+        // without giant opaque white streaks when zooming out.
+        vFade*=clamp(dia/(width*2.)+.51,.42,1.)*mix(.68,1.,smoothstep(0.,6.*unit,travel));
       }`,
     fragmentShader:`uniform float wxMode;varying vec2 vUv;varying float vFade;varying float vSeed;
       void main(){
         float snow=step(1.5,wxMode);
         float r=length(vUv*vec2(1.,1.03));float flake=(1.-smoothstep(.25,1.,r))*(.72+.22*vSeed);
-        float streak=(1.-smoothstep(.12,1.,abs(vUv.x)))*(1.-smoothstep(.25,1.,abs(vUv.y-.10)))*(.27+.26*vSeed);
+        float rim=(1.-smoothstep(.03,1.,abs(vUv.x)));
+        float tip=smoothstep(-1.,-.75,vUv.y)*(1.-smoothstep(.48,1.,vUv.y));
+        float streak=rim*tip*mix(1.,.42,smoothstep(-.65,.95,vUv.y))*(.48+.38*vSeed);
         float alpha=mix(streak,flake,snow)*vFade;if(alpha<.009)discard;
-        gl_FragColor=vec4(mix(vec3(.52,.66,.80),vec3(.81,.90,.98),snow),alpha);
+        gl_FragColor=vec4(mix(mix(vec3(.56,.66,.75),vec3(.80,.87,.91),vSeed),vec3(.81,.90,.98),snow),alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`});
   const quads=new THREE.Mesh(g,mat);quads.name='Wind-driven rain streaks / depth-layered snowflakes';quads.frustumCulled=false;quads.visible=false;quads.renderOrder=8;scene.add(quads);
-  return {quads,update(dt,car,w){const mode=weatherNumber(w);quads.visible=mode>0;if(!mode)return;
-    uniform.wxPlayer.value.set(car.x,car.y,car.z);uniform.wxTime.value=(uniform.wxTime.value+Math.min(.12,Math.max(0,dt)))%65536;uniform.wxMode.value=mode;
+  let dt=0,serial=0,drawn=-1,previousMode=0,reset=true;
+  const lastEye=new THREE.Vector3(),eye=new THREE.Vector3(),viewport=new THREE.Vector4();
+  // Use the actual presenting camera, after main.js has set its position.
+  // Multiple internal passes of one presentation must not advance time.
+  quads.onBeforeRender=(renderer,sc,camera)=>{
+    if(drawn===serial)return;drawn=serial;eye.setFromMatrixPosition(camera.matrixWorld);
+    if(renderer.getCurrentViewport){
+      renderer.getCurrentViewport(viewport);uniform.wxViewport.value.set(Math.max(1,viewport.z),Math.max(1,viewport.w));
+    }
+    if(reset||dt<.001||lastEye.distanceTo(eye)>Math.max(6,dt*100)){
+      uniform.wxEyeVelocity.value.set(0,0,0);reset=false;
+    }else{
+      uniform.wxEyeVelocity.value.copy(eye).sub(lastEye).divideScalar(dt);
+      if(uniform.wxEyeVelocity.value.length()>80)uniform.wxEyeVelocity.value.setLength(80);
+    }
+    lastEye.copy(eye);
+  };
+  return {quads,particles,get stats(){return {...particles.stats,uploadedBytes:quads.visible?count*32:0};},update(delta,car,w){
+    const mode=weatherNumber(w);quads.visible=mode>0;uniform.wxMode.value=mode;
+    if(mode!==previousMode)reset=true;previousMode=mode;
+    if(!mode){particles.update(0,car,0);return;}
+    dt=Math.max(0,Math.min(.10,Number(delta)||0));serial++;
+    if(particles.update(dt,car,mode)){centers.needsUpdate=true;motion.needsUpdate=true;}
   }};
 }
 

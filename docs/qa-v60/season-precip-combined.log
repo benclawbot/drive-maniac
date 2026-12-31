@@ -1,0 +1,30 @@
+✔ rain sizes have physically plausible terminal velocities; snow falls more slowly (5.174048ms)
+✔ particles are world anchored and settle/catch wind; finite bounded pool and deterministic replay/season cut (46.694692ms)
+✔ one existing instanced batch; no dry uploads; bounded uploads, depth and real presenting eye velocity (2.512826ms)
+alpine tagged materials 23 all season materials 23
+neon tagged materials 35 all season materials 37
+vineyard tagged materials 42 all season materials 42
+rainforest tagged materials 40 all season materials 42
+canyon tagged materials 31 all season materials 31
+docks tagged materials 27 all season materials 27
+zen tagged materials 47 all season materials 47
+autumn tagged materials 53 all season materials 55
+island tagged materials 30 all season materials 32
+✔ explicit season role resolves unnamed materials without including vehicle and glass (1.215777ms)
+✔ alpine seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (418.47217ms)
+✔ neon seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (378.614839ms)
+✔ vineyard seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (434.717899ms)
+✔ rainforest seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (385.737782ms)
+✔ canyon seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (253.365662ms)
+✔ docks seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (209.658742ms)
+✔ zen seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (221.286542ms)
+✔ autumn seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (285.510439ms)
+✔ island seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (247.016782ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3034.171499

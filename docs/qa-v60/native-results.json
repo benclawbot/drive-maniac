@@ -1,0 +1,58 @@
+{
+  "baseline-rain-actual-precipitation": {
+    "draws": 1,
+    "particles": 690,
+    "pixelsChangedMoreThan3": 5220,
+    "peakRGBDelta": 81,
+    "meanRGBDelta": 0.08756527777777778,
+    "cameraVelocity": null,
+    "stats": null
+  },
+  "baseline-snow-actual-precipitation": {
+    "draws": 1,
+    "particles": 690,
+    "pixelsChangedMoreThan3": 2224,
+    "peakRGBDelta": 155,
+    "meanRGBDelta": 0.08127777777777778,
+    "cameraVelocity": null,
+    "stats": null
+  },
+  "candidate-rain-actual-precipitation": {
+    "draws": 1,
+    "particles": 690,
+    "pixelsChangedMoreThan3": 10331,
+    "peakRGBDelta": 102,
+    "meanRGBDelta": 0.19543333333333332,
+    "cameraVelocity": [
+      0,
+      0,
+      26.999999999999744
+    ],
+    "stats": {
+      "frames": 90,
+      "localGroundRecycles": 283,
+      "boundaryWraps": 1047,
+      "meanFall": 5.4681770290153615,
+      "uploadedBytes": 22080
+    }
+  },
+  "candidate-snow-actual-precipitation": {
+    "draws": 1,
+    "particles": 690,
+    "pixelsChangedMoreThan3": 4108,
+    "peakRGBDelta": 179,
+    "meanRGBDelta": 0.17682916666666668,
+    "cameraVelocity": [
+      0,
+      0,
+      26.999999999999744
+    ],
+    "stats": {
+      "frames": 90,
+      "localGroundRecycles": 47,
+      "boundaryWraps": 1005,
+      "meanFall": 1.004031310133312,
+      "uploadedBytes": 22080
+    }
+  }
+}

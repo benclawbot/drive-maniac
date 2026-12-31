@@ -4,6 +4,7 @@
 import * as T from 'three';
 import {roadLightingControl} from './cinematic-lighting.js';
 import {assetURL} from './asset-revisions.js';
+import {terrainErosionLightingKey} from './circuit-terrain-erosion-v60.js';
 // Browser startup downloads only the selected circuit/profile. Node-only
 // diagnostic tooling loads the full generator fixture via a variable URL,
 // deliberately outside esbuild's static browser dependency graph.
@@ -33,9 +34,10 @@ export async function preloadCircuitLighting(spec,mobile,{fetcher=globalThis.fet
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const TAU=Math.PI*2,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const sun=V(-80,46,39).normalize(),sunU=V().crossVectors(sun,V(0,1,0)).normalize(),sunV=V().crossVectors(sun,sunU).normalize();
-export function routeLightingKey(track,mobile){
+export function routeLightingKey(track,mobile,terrain=null){
  let h=2166136261;for(const s of track.samples){for(const q of [s.x,s.y,s.z,s.bank]){h=Math.imul(h^Math.round(q*1000),16777619);}}
- return track.id+':'+(mobile?'m':'d')+':'+(h>>>0).toString(16)+':'+track.width;
+ const terrainKey=terrainErosionLightingKey(track.id,terrain?.geometry?.attributes?.position?.array);
+ return track.id+':'+(mobile?'m':'d')+':'+(h>>>0).toString(16)+':'+track.width+(terrainKey?':'+terrainKey:'');
 }
 function collectOccluders(group){
  const list=[],bb=new T.Box3(),matrix=new T.Matrix4(),world=new T.Matrix4();
@@ -133,8 +135,8 @@ export function decodeCircuitLightField(encoded,length){
  for(let k=0;k<length;k++)out[k]=planes[(k%4)*(length/4)+(k>>2)];
  return out;
 }
-function packedFor(track,mobile){
- const key=routeLightingKey(track,mobile),ready=preloadedFields.get(key);if(ready)return ready;
+function packedFor(track,mobile,terrain){
+ const key=routeLightingKey(track,mobile,terrain),ready=preloadedFields.get(key);if(ready)return ready;
  const row=NODE_FIELDS[key];if(!validRow(row))return null;
  try{return {...row,road:decodeCircuitLightField(row.road,row.rw*row.rh*4),land:decodeCircuitLightField(row.land,row.gw*row.gh*4)};}catch{return null;}
 }
@@ -142,7 +144,7 @@ function texture(data,w,h,repeat=false){const t=new T.DataTexture(data,w,h,T.RGB
 const bounceTint={alpine:[.76,.87,1],canyon:[1,.62,.36],vineyard:[.64,.83,.34],rainforest:[.44,.79,.40],autumn:[1,.64,.32],zen:[.76,.81,.62],island:[.70,.85,.60],neon:[.67,.75,.90],docks:[.66,.76,.80]};
 export function installCircuitBakedLighting(group,track,spec,terrain,ground,{mobile=false,skip=false}={}){
  if(skip)return null;
- let data=packedFor(track,mobile),source='offline';
+ let data=packedFor(track,mobile,terrain),source='offline';
  if(!data){data=bakeCircuitLighting(group,track,terrain,ground,{quick:true});source='custom-once';}
  const rt=texture(data.road,data.rw,data.rh,true),lt=texture(data.land,data.gw,data.gh),bounds= new T.Vector4(...data.bounds.slice(0,4)),yrange=new T.Vector2(...data.bounds.slice(4,6)),tint=V(...(bounceTint[spec.biome]||bounceTint.island));
  let roads=0,groundMats=0;const used=new Set();

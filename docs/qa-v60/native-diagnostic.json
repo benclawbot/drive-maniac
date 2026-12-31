@@ -1,0 +1,16 @@
+{
+  "alpine": {
+    "changedPixels_gt5_pct": 13.704444444444444,
+    "changedPixels_any_pct": 33.47430555555555,
+    "drawCallsPerFrame": 2,
+    "actualTerrainAndRoadBuffers": true,
+    "inspectionLightNotGameRenderer": true
+  },
+  "canyon": {
+    "changedPixels_gt5_pct": 4.576874999999999,
+    "changedPixels_any_pct": 27.62472222222222,
+    "drawCallsPerFrame": 2,
+    "actualTerrainAndRoadBuffers": true,
+    "inspectionLightNotGameRenderer": true
+  }
+}

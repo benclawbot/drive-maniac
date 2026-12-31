@@ -1,0 +1,21 @@
+{
+  "sourceSHA256": "ca3301007e586511e0183cd39cf4ac16329a4a1797592a1e4c9e2093f9d3188c",
+  "outputSHA256": "caa7929d0b7490da1f50aa595cc40414dc012fa4097e74c81bb59d33a0e1f19b",
+  "meshVertices": 56160,
+  "changedVertices": 428,
+  "gridShape": [
+    230,
+    301
+  ],
+  "gridSpacing": 0.55,
+  "hydraulicPasses": 36,
+  "windPasses": 32,
+  "thermalPasses": 28,
+  "maxAbsDisplacement": 0.333,
+  "rmsDisplacement": 0.007700398433840034,
+  "protectedGrid": 67889,
+  "protectedVerticesExact": 55044,
+  "roadTreeCoastAndWaterfallContactsExact": true,
+  "untouchedOtherAccessors": 120,
+  "output": "hero-course-erosion-v60.glb"
+}

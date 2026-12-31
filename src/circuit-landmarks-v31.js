@@ -61,7 +61,10 @@ function makeBatches(group,tex){
   const textureKey=key==='paver'?'pavers':key==='foliage'?'grass':key;
   const normalMap=map&&tex?.[textureKey+'Normal']?.isTexture?tex[textureKey+'Normal']:null,roughnessMap=map&&tex?.[textureKey+'Arm']?.isTexture?tex[textureKey+'Arm']:null;
   const packed=reliefForTexture(map,tex),macroPack=packed||tex.rockRelief;
-  const m=new T.MeshStandardMaterial({...data,map,normalMap,roughnessMap,normalScale:new T.Vector2(.56,.56)});if(map){
+  const m=new T.MeshStandardMaterial({...data,map,normalMap,roughnessMap,normalScale:new T.Vector2(.56,.56)});
+  if(key==='foliage')m.userData.weatherSurface='canopy';
+  else if(['stone','roof','paver','brick','brickAlt','wood','metal','plaster'].includes(key))m.userData.weatherSurface='trackside';
+  if(map){
    // Preserve saturated miniature pigments while using scanned luminance and
    // world-scale mapping. Texture repeats never stretch over a tall wall.
    m.onBeforeCompile=s=>{if(macroPack)s.uniforms.dmLandBakedPack={value:macroPack};s.vertexShader='varying vec3 dmLandWorld;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>

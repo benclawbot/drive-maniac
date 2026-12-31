@@ -1,0 +1,101 @@
+✔ each authored generated circuit has its own validated mobile and desktop baked field (287.277329ms)
+✔ actual asphalt/gravel/upper deck with offline field, no geometry mutation or extra draw (4380.747633ms)
+✔ a custom route has a bounded one-time fallback, deterministic and not a foreign atlas (543.571409ms)
+✔ bridge receivers distinguish exactly crossing lower and upper stations (6.714566ms)
+✔ preload only the selected built-in profile; missing, malformed and stalled resources fail closed (26.249073ms)
+Glacier Pass 1281m radius 12.97m grade 18.8% turn 1101° grid yaw 5°
+Neon Midnight 1300m radius 10.32m grade 18.1% turn 1241° grid yaw 2°
+Golden Harvest 1289m radius 7.86m grade 19.6% turn 1396° grid yaw 6°
+Rainforest Run 1103m radius 13.64m grade 22.0% turn 1324° grid yaw 0°
+Red Rock Rally 1146m radius 9.19m grade 22.5% turn 1109° grid yaw 3°
+Harbour Rush 1289m radius 8.51m grade 18.2% turn 1439° grid yaw 7°
+Sakura Gardens 1164m radius 20.28m grade 18.3% turn 1024° grid yaw 3°
+Maple Ridge 1137m radius 12.95m grade 18.8% turn 1277° grid yaw 2°
+Lagoon Sprint 1168m radius 11.15m grade 18.1% turn 1362° grid yaw 1°
+✔ nine detailed, longer authored layouts have substantial curves rather than a perimeter ring; three crests apiece (7.658798ms)
+✔ exact geometry contains five legal grade-separated crossings across four circuits including two city flyovers (311.647571ms)
+✔ global altitude projection and local arc projection choose the correct roadway, and crossing cars do not collide (41.362895ms)
+✔ grade-separated authored layouts keep the editor single-level geometry separate (129.339669ms)
+Water packages total 983784 exact byte/two-profile checks [
+  {
+    id: 'rainforest',
+    mobile: true,
+    bytes: 174275,
+    runtimeWorldMs: 539,
+    offlineWorldMs: 260
+  },
+  {
+    id: 'rainforest',
+    mobile: false,
+    bytes: 174275,
+    runtimeWorldMs: 282,
+    offlineWorldMs: 328
+  },
+  {
+    id: 'docks',
+    mobile: true,
+    bytes: 230491,
+    runtimeWorldMs: 202,
+    offlineWorldMs: 182
+  },
+  {
+    id: 'docks',
+    mobile: false,
+    bytes: 230491,
+    runtimeWorldMs: 223,
+    offlineWorldMs: 154
+  },
+  {
+    id: 'zen',
+    mobile: true,
+    bytes: 174260,
+    runtimeWorldMs: 208,
+    offlineWorldMs: 282
+  },
+  {
+    id: 'zen',
+    mobile: false,
+    bytes: 174260,
+    runtimeWorldMs: 496,
+    offlineWorldMs: 172
+  },
+  {
+    id: 'autumn',
+    mobile: true,
+    bytes: 174265,
+    runtimeWorldMs: 177,
+    offlineWorldMs: 159
+  },
+  {
+    id: 'autumn',
+    mobile: false,
+    bytes: 174265,
+    runtimeWorldMs: 196,
+    offlineWorldMs: 206
+  },
+  {
+    id: 'island',
+    mobile: true,
+    bytes: 230493,
+    runtimeWorldMs: 178,
+    offlineWorldMs: 154
+  },
+  {
+    id: 'island',
+    mobile: false,
+    bytes: 230493,
+    runtimeWorldMs: 191,
+    offlineWorldMs: 178
+  }
+]
+✔ all five selected wet asset binaries are small and byte-exact across the actual two mesh profiles (4885.913135ms)
+✔ corrupt, wrong track, missing, malformed and timed-out binary assets are rejected with no startup failure (4.425756ms)
+✔ actual changed route, terrain extent, level or geometry must not use stale precomputed water (358.914777ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5456.421028

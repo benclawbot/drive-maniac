@@ -1,4 +1,5 @@
 import {customEdgeTrack,roadCoversPoint,exposedCircuitEdge} from './circuit-edge.js';
+import {applyCircuitTerrainErosion} from './circuit-terrain-erosion-v60.js';
 import {installCircuitBakedLighting} from './circuit-baked-light.js';
 // Generated themed scenery for the nine new circuits. All geometry and pigments
 // are original; the shared existing scan textures retain their recorded licenses.
@@ -69,6 +70,10 @@ function batcher(group,crags=null,tex=null){
  if(crags){let i=0;crags.traverse(o=>{if(o.isMesh&&o.geometry){const g=o.geometry.clone();g.computeBoundingBox();const bs=g.boundingBox,sz=bs.getSize(V()),c=bs.getCenter(V());g.translate(-c.x,-c.y,-c.z);g.scale(1.12/Math.max(.001,sz.x),1.22/Math.max(.001,sz.y),1.12/Math.max(.001,sz.z));g.computeVertexNormals();geo['crag'+i++]=g;}});}
  const mats=new Map(); const dummy=new T.Object3D();
  const obtain=(kind,key,opts={})=>{const id=kind+'|'+key;if(!batches.has(id)){if(!mats.has(key)){const m=material(0xffffff,opts);
+ // Semantic material identity survives procedural batching and LOD changes.
+ if(/^(stone|mountain|mesaLayer|smallStone|gardenStone|shoreBoulder|retainingStone|slate|pagodaRoof)$/.test(key))m.userData.weatherSurface='rock';
+ else if(key==='bark')m.userData.weatherSurface='bark';
+ else if(key==='cactus')m.userData.weatherSurface='meadow';
  if(opts.map&&/stone|mountain|mesa|smallStone|bark|plaster|slate/i.test(key)){
    // Preserve each theme's stone pigment while exposing scan relief and
    // irregular strata in world space; never stretch the same UV on a cliff.
@@ -264,8 +269,11 @@ function terrainMesh(group,track,spec,near,hf,bounds,tex){
   if(x<N&&z<N){let i=z*(N+1)+x;idx.push(i,i+N+1,i+1,i+1,i+N+1,i+N+2);}
  }
  if(ridgeBlend)softenRidges(p,ridgeBlend,N);
+ // Apply the guarded signed offline residual to the final actual terrain.
+ applyCircuitTerrainErosion(p,spec.id);
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setAttribute('dmTerrainFacies',new T.Float32BufferAttribute(facies,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();
  const m=material(0xffffff,{name:'Layered terrain vertex color '+b,vertexColors:true,roughness:.93});
+ m.userData.weatherSurface='earth';
  // Sample the existing scanned turf, sandstone and shore material at distinct
  // frequencies. Triplanar mineral relief, slope-aware facies, and native
  // derivative detail give convincing terrain at close chase-camera distance.
@@ -454,6 +462,7 @@ function createRoad(group,track,spec,scan,probe,landTextures,hf,groundNear){
  for(const side of [-1,1]){
   const lateral=side<0?[-h-1.75,-h-.95,-h-.12,-h]:[h,h+.12,h+.95,h+1.75];
   const mm=material(colors[spec.biome]?.roadside||0x94835e,{map:landTextures?.rock||null,roughness:.93,side:T.DoubleSide});
+  mm.userData.weatherSurface='trackside';
   const vg=roadGeometry(track,lateral,-.065),a=vg.attributes.position,n=track.n;
   // A bridge approach can flank/cross a lower road beyond its centreline
   // intersection. Never drape the verge down into that lower carriageway.
@@ -864,7 +873,7 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
  // preserving mipmaps. Geometry is instanced and bends subtly in wind.
  const foliageMaterials=[];
  const addCrowns=(name,geo,items,mat)=>{
-  if(!items.length)return;const inst=new T.InstancedMesh(geo,mat,items.length),o=new T.Object3D();inst.name=name;inst.castShadow=false;inst.receiveShadow=true;
+  if(!items.length)return;mat.userData.weatherSurface='canopy';const inst=new T.InstancedMesh(geo,mat,items.length),o=new T.Object3D();inst.name=name;inst.castShadow=false;inst.receiveShadow=true;
   items.forEach(([p,s,a,c],i)=>{o.position.set(...p);o.scale.set(...s);o.rotation.set(0,a,0);o.updateMatrix();inst.setMatrixAt(i,o.matrix);inst.setColorAt(i,new T.Color(c));});inst.computeBoundingSphere();group.add(inst);foliageMaterials.push(mat);
  };
  const sway={value:0};const botanical=authored?buildBotanicalWorld(group,spec,treePoses,{...options,leafTex,barkTex:tex?.rock,time:sway}):null;const wind=(m,opts={})=>{if(m.map===leafTex){const old=m.onBeforeCompile;m.onBeforeCompile=s=>{old(s);s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP

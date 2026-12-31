@@ -39,7 +39,7 @@ export class ReplayRecorder{
  get available(){return this.#count>1&&this.endTime-this.startTime>.05;}
  get startTime(){return this.#count?this.#timeAt(0):0;}
  get endTime(){return this.#count?this.#timeAt(this.#count-1):0;}
- get allocatedBytes(){let n=0;for(const c of this.#chunks.values())n+=c.data.byteLength+c.time.byteLength+c.weather.byteLength+c.throttle.byteLength;return n;}
+ get allocatedBytes(){let n=0;for(const c of this.#chunks.values())n+=c.data.byteLength+c.time.byteLength+c.weather.byteLength+c.throttle.byteLength+(c.carWeather?.byteLength||0);return n;}
  #getSlot(i,write=false){
   const id=mod(this.#first+i,this.capacity),block=Math.floor(id/CHUNK),offset=id%CHUNK;
   let c=this.#chunks.get(block);
@@ -82,7 +82,7 @@ export class ReplayRecorder{
   // Never keep an unbounded event history, independent of record duration.
   if(this.#events.length>4096)this.#events.splice(0,this.#events.length-4096);
  }
- record(race,{weather='sun',throttle=0,force=false}={}){
+ record(race,{weather='sun',throttle=0,force=false,carWeather=null}={}){
   if(!race||!Array.isArray(race.cars)||!race.cars.length||!Number.isFinite(race.time)||race.time<0)return false;
   if(this.#race!==race||this.#carCount!==race.cars.length||race.time<(this.#lastStep??0)){
    this.reset();this.#race=race;this.#carCount=Math.min(race.cars.length,10);
@@ -106,6 +106,16 @@ export class ReplayRecorder{
    for(let k=0;k<KEYS.length;k++){
     const key=KEYS[k];let value=key==='spin'?this.#spins[car]:BOOL.has(key)?Number(Boolean(source[key])):finite(source[key],key==='roadYaw'?finite(source.yaw):key==='surfaceGrade'?finite(source.grade):0);
     c.data[base+k]=value;
+   }
+  }
+  // Optional packed retained surface state; 8 bytes/car/sample. Unlike
+  // reconstructing from replay speed, this survives arbitrary seek exactly
+  // (within 1/255 state precision), without touching the live race.
+  if(carWeather){
+   c.carWeather??=new Uint8Array(c.time.length*this.#carCount*8);
+   for(let car=0;car<this.#carCount;car++)for(let k=0;k<8;k++){
+    const x=carWeather[car*8+k]||0,u=k===4||k===5?(x+1)*.5:k===6?x/TAU:x;
+    c.carWeather[(o*this.#carCount+car)*8+k]=Math.round(clamp(u,0,1)*255);
    }
   }
   // Record the visible lap only. Sufficient for forward playback and seeking.
@@ -146,6 +156,14 @@ export class ReplayRecorder{
     v[key]=BOOL.has(key)?Boolean(z):z;
    }
   }
+  if(a.carWeather||b.carWeather){
+   if(!out.carWeather||out.carWeather.length!==this.#carCount*8)out.carWeather=new Float32Array(this.#carCount*8);
+   for(let car=0;car<this.#carCount;car++)for(let k=0;k<8;k++){
+    const neutral=k===4||k===5?128:0,i=(ao*this.#carCount+car)*8+k,j=(bo*this.#carCount+car)*8+k;
+    const x=(a.carWeather?.[i]??neutral)/255,y=(b.carWeather?.[j]??neutral)/255;
+    out.carWeather[car*8+k]=k===6?mod(x+mod(y-x+.5,1)*u-.5*u,1)*TAU:k===4||k===5?mix(x,y,u)*2-1:mix(x,y,u);
+   }
+  }else out.carWeather=null;
   out.player=out.cars[out.playerIndex];
   const world=a.world?.[ao];
   out.battle=null;

@@ -1,0 +1,5 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';import {installGltfDiagnosticImages} from './gltf-diagnostic-images.mjs';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';installGltfDiagnosticImages();
+async function load(f){let b=fs.readFileSync(new URL('../assets/runtime/'+f,import.meta.url));return (await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')).scene}
+const a=await load('hero-course-ao.glb'),b=await load('hero-course-erosion-v60.glb');let am=[],bm=[];a.traverse(o=>{if(o.isMesh)am.push(o)});b.traverse(o=>{if(o.isMesh)bm.push(o)});assert.equal(am.length,bm.length);let changed=0;
+for(let i=0;i<am.length;i++){const x=am[i],y=bm[i];assert.equal(x.name,y.name);assert.equal(x.geometry.attributes.position.count,y.geometry.attributes.position.count);assert.deepEqual(x.geometry.index?.array,y.geometry.index?.array);if(x.geometry.attributes.position.array.some((v,j)=>v!==y.geometry.attributes.position.array[j])){assert.match(x.name,/cliff[_ ]terraces|terrain/i);changed++}}
+assert.equal(changed,1);console.log('Actual Three GLTF loader: meshes',am.length,'only terrain geometry changed');

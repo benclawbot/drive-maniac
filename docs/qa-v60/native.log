@@ -1,0 +1,11 @@
+renderer b'OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1' b'llvmpipe (LLVM 19.1.7, 256 bits)'
+Native sampler hardware limits (vertex, fragment, combined): [32, 32, 192]
+Linked: gt3
+Linked: paint
+Linked: atlas
+Linked: subaru
+Native GLES programs linked: 4
+Peak active samplers (vertex): {"name": "gt3", "vertex": 0, "fragment": 7, "combined": 7, "unique": 7, "samplers": [["dmGarageArtwork", 1, false, true], ["bloodLacquer", 1, false, true], ["map", 1, false, true], ["envMap", 1, false, true], ["dfgLUT", 1, false, true], ["normalMap", 1, false, true], ["roughnessMap", 1, false, true]]}
+Peak active samplers (fragment): {"name": "atlas", "vertex": 0, "fragment": 8, "combined": 8, "unique": 8, "samplers": [["dmGarageArtwork", 1, false, true], ["dmGaragePaintMask", 1, false, true], ["bloodLacquer", 1, false, true], ["map", 1, false, true], ["envMap", 1, false, true], ["dfgLUT", 1, false, true], ["normalMap", 1, false, true], ["roughnessMap", 1, false, true]]}
+Peak active samplers (combined): {"name": "atlas", "vertex": 0, "fragment": 8, "combined": 8, "unique": 8, "samplers": [["dmGarageArtwork", 1, false, true], ["dmGaragePaintMask", 1, false, true], ["bloodLacquer", 1, false, true], ["map", 1, false, true], ["envMap", 1, false, true], ["dfgLUT", 1, false, true], ["normalMap", 1, false, true], ["roughnessMap", 1, false, true]]}
+Peak active samplers (unique): {"name": "atlas", "vertex": 0, "fragment": 8, "combined": 8, "unique": 8, "samplers": [["dmGarageArtwork", 1, false, true], ["dmGaragePaintMask", 1, false, true], ["bloodLacquer", 1, false, true], ["map", 1, false, true], ["envMap", 1, false, true], ["dfgLUT", 1, false, true], ["normalMap", 1, false, true], ["roughnessMap", 1, false, true]]}

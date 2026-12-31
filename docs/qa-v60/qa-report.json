@@ -1,0 +1,222 @@
+[
+  {
+    "id": "alpine",
+    "changed": 7339,
+    "max": 1.8000011444091797,
+    "contactN": 5000,
+    "contactError": 0,
+    "shore": 0,
+    "terrainVertices": 17689,
+    "terrainTriangles": 34848,
+    "terrainHash": "6014cdfdc35730b7701414037ea2b7fd8d056cae4f19164bad8f00e98ce0b19e",
+    "lighting": "offline",
+    "lightingKey": "erosion60-132cd7e4",
+    "water": "none",
+    "before": {
+      "draw": 64,
+      "tri": 319128
+    },
+    "after": {
+      "draw": 64,
+      "tri": 320424
+    }
+  },
+  {
+    "id": "neon",
+    "changed": 0,
+    "max": 0,
+    "contactN": 5000,
+    "contactError": 0,
+    "shore": 0,
+    "terrainVertices": 17689,
+    "terrainTriangles": 34848,
+    "terrainHash": "86e2c34da277df3a658e3d49d5eff95bc464c43c322c222e65b7f6fc7bbfb0ac",
+    "lighting": "offline",
+    "lightingKey": "erosion60-b49e88e9",
+    "water": "none",
+    "before": {
+      "draw": 80,
+      "tri": 473566
+    },
+    "after": {
+      "draw": 80,
+      "tri": 473566
+    }
+  },
+  {
+    "id": "vineyard",
+    "changed": 3662,
+    "max": 0.32000017166137695,
+    "contactN": 5000,
+    "contactError": 0,
+    "shore": 0,
+    "terrainVertices": 17689,
+    "terrainTriangles": 34848,
+    "terrainHash": "6867d5e9e98ee278e9ad58e25dc116ca5a80faf695f01bd0b8d8f003e346650e",
+    "lighting": "offline",
+    "lightingKey": "erosion60-6ac90946",
+    "water": "none",
+    "before": {
+      "draw": 80,
+      "tri": 383350
+    },
+    "after": {
+      "draw": 80,
+      "tri": 383350
+    }
+  },
+  {
+    "id": "rainforest",
+    "changed": 3474,
+    "max": 1.0600004196166992,
+    "contactN": 5000,
+    "contactError": 0,
+    "shore": 225,
+    "terrainVertices": 17689,
+    "terrainTriangles": 34848,
+    "terrainHash": "a0e14a774e9595a61fa67576b1b7db24d845d46304aa37116e8281c61fee31ac",
+    "lighting": "offline",
+    "lightingKey": "erosion60-476b49a7",
+    "water": "offline",
+    "before": {
+      "draw": 76,
+      "tri": 322976
+    },
+    "after": {
+      "draw": 76,
+      "tri": 322372
+    }
+  },
+  {
+    "id": "canyon",
+    "changed": 5850,
+    "max": 2.3000030517578125,
+    "contactN": 5000,
+    "contactError": 0,
+    "shore": 0,
+    "terrainVertices": 17689,
+    "terrainTriangles": 34848,
+    "terrainHash": "c3133ebc15c3dd818a1e56da1178c4269a61ea4a599312f6e2cbacb0e7fddfeb",
+    "lighting": "offline",
+    "lightingKey": "erosion60-5c45364e",
+    "water": "none",
+    "before": {
+      "draw": 65,
+      "tri": 204242
+    },
+    "after": {
+      "draw": 65,
+      "tri": 205322
+    }
+  },
+  {
+    "id": "docks",
+    "changed": 0,
+    "max": 0,
+    "contactN": 5000,
+    "contactError": 0,
+    "shore": 17112,
+    "terrainVertices": 17689,
+    "terrainTriangles": 34848,
+    "terrainHash": "250bf96f7877068d8d020971f51efbf096d3f12014fe33a92f3c2a6876413065",
+    "lighting": "offline",
+    "lightingKey": "erosion60-57d752c5",
+    "water": "offline",
+    "before": {
+      "draw": 68,
+      "tri": 247010
+    },
+    "after": {
+      "draw": 68,
+      "tri": 247010
+    }
+  },
+  {
+    "id": "zen",
+    "changed": 1747,
+    "max": 0.31999993324279785,
+    "contactN": 5000,
+    "contactError": 0,
+    "shore": 2929,
+    "terrainVertices": 17689,
+    "terrainTriangles": 34848,
+    "terrainHash": "72f5aedca20de93ca3c396acc61fc49dccfe61f9647fcee17256594419dc3f0e",
+    "lighting": "offline",
+    "lightingKey": "erosion60-0531dd49",
+    "water": "offline",
+    "before": {
+      "draw": 73,
+      "tri": 349166
+    },
+    "after": {
+      "draw": 73,
+      "tri": 349166
+    }
+  },
+  {
+    "id": "autumn",
+    "changed": 3040,
+    "max": 0.8599998950958252,
+    "contactN": 5000,
+    "contactError": 0,
+    "shore": 2659,
+    "terrainVertices": 17689,
+    "terrainTriangles": 34848,
+    "terrainHash": "f007f4b837788b07ae2c5afa79946411c8d97c78f6a15a886f7fd51d103097b6",
+    "lighting": "offline",
+    "lightingKey": "erosion60-47b66b4d",
+    "water": "offline",
+    "before": {
+      "draw": 80,
+      "tri": 331318
+    },
+    "after": {
+      "draw": 80,
+      "tri": 328682
+    }
+  },
+  {
+    "id": "island",
+    "changed": 997,
+    "max": 0.6200000047683716,
+    "contactN": 5000,
+    "contactError": 0,
+    "shore": 6413,
+    "terrainVertices": 17689,
+    "terrainTriangles": 34848,
+    "terrainHash": "95c23eeafc0e58f1f2dbbadb2f9a26866472bfaad15440242699a53c34d138d6",
+    "lighting": "offline",
+    "lightingKey": "erosion60-4c385afa",
+    "water": "offline",
+    "before": {
+      "draw": 84,
+      "tri": 269252
+    },
+    "after": {
+      "draw": 84,
+      "tri": 269252
+    }
+  },
+  {
+    "id": "custom-qa-erosion-unchanged",
+    "changed": 0,
+    "max": 0,
+    "contactN": 5000,
+    "contactError": 0,
+    "shore": 0,
+    "terrainVertices": 17689,
+    "terrainTriangles": 34848,
+    "terrainHash": "6ea6535c383329ec7aabbb58fd6a992c983b210b8ea213f5246be24c9151c380",
+    "lighting": "custom-once",
+    "lightingKey": "",
+    "water": "none",
+    "before": {
+      "draw": 80,
+      "tri": 388792
+    },
+    "after": {
+      "draw": 80,
+      "tri": 388792
+    }
+  }
+]

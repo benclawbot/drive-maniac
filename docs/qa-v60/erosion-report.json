@@ -1,0 +1,263 @@
+{
+  "alpine": {
+    "changed": 7339,
+    "rmsM": 0.6731229536,
+    "maxM": 1.8,
+    "hydraulicRmsM": 0.6546791135,
+    "windRmsM": 0.08779352948,
+    "thermalRmsM": 0.1216423476,
+    "waterErodedM3": 36291.9936,
+    "waterDepositedM3": 10205.57352,
+    "windMovedM3": 11786.70395,
+    "thermalMovedM3": 9993.956048,
+    "spacingM": [
+      2.7020416259765625,
+      2.711181640625
+    ],
+    "guardRadiusM": 13.827732336119146,
+    "protectedNodes": 10226,
+    "structFootprints": 3757,
+    "packedBytes": 7880,
+    "sourceSHA256": "589a640348686833dda2c47b1a588fbcdd9b759e10f6f0daf9371c327f6fa02c",
+    "outputSHA256": "6ca92ff7cb3664ac4394a0e046d7a1fb32409a878fcbd710530e8311323ef356",
+    "climate": [
+      1.8,
+      1.25,
+      0.65,
+      1.1,
+      0.55
+    ]
+  },
+  "canyon": {
+    "changed": 5850,
+    "rmsM": 0.4427044684,
+    "maxM": 2.3,
+    "hydraulicRmsM": 0.3398207037,
+    "windRmsM": 0.1604853567,
+    "thermalRmsM": 0.1825597693,
+    "waterErodedM3": 15530.80133,
+    "waterDepositedM3": 6203.810411,
+    "windMovedM3": 26795.73245,
+    "thermalMovedM3": 16687.17109,
+    "spacingM": [
+      2.948089599609375,
+      2.6653594970703125
+    ],
+    "guardRadiusM": 14.17433938358916,
+    "protectedNodes": 11262,
+    "structFootprints": 2876,
+    "packedBytes": 6445,
+    "sourceSHA256": "f5d2b750d69a2b9c84bdaa04659af355bbdeb2957382971d3c6a27b5d9387b91",
+    "outputSHA256": "d29c553c02ec0fc7209c934e5e25c5cf253fe88dd235591a26c0316544795f08",
+    "climate": [
+      2.3,
+      0.72,
+      1.55,
+      1.15,
+      0.48
+    ]
+  },
+  "rainforest": {
+    "changed": 3474,
+    "rmsM": 0.2639461449,
+    "maxM": 1.06,
+    "hydraulicRmsM": 0.2667614783,
+    "windRmsM": 0.02883085541,
+    "thermalRmsM": 0.01129993086,
+    "waterErodedM3": 8680.23685,
+    "waterDepositedM3": 975.4834675,
+    "windMovedM3": 637.4974457,
+    "thermalMovedM3": 133.9372606,
+    "spacingM": [
+      2.246307373046875,
+      2.322265625
+    ],
+    "guardRadiusM": 13.230915419391444,
+    "protectedNodes": 13668,
+    "structFootprints": 3376,
+    "packedBytes": 4009,
+    "sourceSHA256": "3596efac5a065663c22b3d20cd4d24f8eadfbde78e21561468008a444e56a566",
+    "outputSHA256": "07d2a7240eb36c17a900e16d8d28b0265ef172d9418fd0bb90daf6ca4339730e",
+    "climate": [
+      1.05,
+      1.45,
+      0.3,
+      0.75,
+      0.43
+    ]
+  },
+  "autumn": {
+    "changed": 3040,
+    "rmsM": 0.184145577,
+    "maxM": 0.86,
+    "hydraulicRmsM": 0.1831573092,
+    "windRmsM": 0.05485128356,
+    "thermalRmsM": 0.01656241272,
+    "waterErodedM3": 5854.696255,
+    "waterDepositedM3": 823.3722532,
+    "windMovedM3": 1727.600294,
+    "thermalMovedM3": 239.9229574,
+    "spacingM": [
+      2.6665496826171875,
+      2.2340240478515625
+    ],
+    "guardRadiusM": 13.578699563952728,
+    "protectedNodes": 14560,
+    "structFootprints": 2667,
+    "packedBytes": 3646,
+    "sourceSHA256": "66b534949795e43f783039826f0f361c8cdb1db95e4e9d2b3255dfb6bd870501",
+    "outputSHA256": "c1515eb7d7e8831c902e6e7c304a3cb7f6007e3bdce6df2e216fecd85068122a",
+    "climate": [
+      0.85,
+      1.05,
+      0.48,
+      0.72,
+      0.43
+    ]
+  },
+  "vineyard": {
+    "changed": 3662,
+    "rmsM": 0.0957783778,
+    "maxM": 0.32,
+    "hydraulicRmsM": 0.09343619346,
+    "windRmsM": 0.0304372489,
+    "thermalRmsM": 0.007321563626,
+    "waterErodedM3": 3124.909708,
+    "waterDepositedM3": 579.829395,
+    "windMovedM3": 752.5332673,
+    "thermalMovedM3": 39.20620582,
+    "spacingM": [
+      2.2463531494140625,
+      2.387298583984375
+    ],
+    "guardRadiusM": 13.278001983064726,
+    "protectedNodes": 13411,
+    "structFootprints": 4928,
+    "packedBytes": 4277,
+    "sourceSHA256": "e7a6946e5a47d85ee46f1a4cfdbb2877af9d41481a6051ec97eb002fda794672",
+    "outputSHA256": "79f8610990ec2821b908013d06ce77caab51c0f32677767ef5284dd3cae092cb",
+    "climate": [
+      0.32,
+      0.75,
+      0.4,
+      0.55,
+      0.35
+    ]
+  },
+  "zen": {
+    "changed": 1747,
+    "rmsM": 0.04095557118,
+    "maxM": 0.32,
+    "hydraulicRmsM": 0.04069037694,
+    "windRmsM": 0.009235616824,
+    "thermalRmsM": 0,
+    "waterErodedM3": 1069.290338,
+    "waterDepositedM3": 81.62723227,
+    "windMovedM3": 188.8490493,
+    "thermalMovedM3": 2.892050923e-17,
+    "spacingM": [
+      2.650054931640625,
+      2.237457275390625
+    ],
+    "guardRadiusM": 13.368285772526717,
+    "protectedNodes": 15656,
+    "structFootprints": 1859,
+    "packedBytes": 2384,
+    "sourceSHA256": "a3b0f5b0c6e7e8aa269e1cc03675953e360725cb92cc1b637cbd0d3a17b7c2d3",
+    "outputSHA256": "e0a4426fea4c612ea989f3a4af322fd57b9f4e9d036d9fcf7bb9cec811462bf8",
+    "climate": [
+      0.52,
+      0.85,
+      0.32,
+      0.55,
+      0.35
+    ]
+  },
+  "island": {
+    "changed": 997,
+    "rmsM": 0.06587221435,
+    "maxM": 0.62,
+    "hydraulicRmsM": 0.06171867859,
+    "windRmsM": 0.03479402481,
+    "thermalRmsM": 0.0009955740251,
+    "waterErodedM3": 1080.210434,
+    "waterDepositedM3": 77.79946706,
+    "windMovedM3": 667.9330723,
+    "thermalMovedM3": 1.377011584,
+    "spacingM": [
+      2.577392578125,
+      2.125701904296875
+    ],
+    "guardRadiusM": 13.340892259218366,
+    "protectedNodes": 16610,
+    "structFootprints": 3707,
+    "packedBytes": 1316,
+    "sourceSHA256": "e4c569048bfa065f132564caf464dcb23b0093c84388111a66017c8db2d8d86b",
+    "outputSHA256": "4728517ca87c60814b44c5d85b5d164e00db471cb6f87f86c5987c99695664bc",
+    "climate": [
+      0.62,
+      0.9,
+      0.9,
+      0.52,
+      0.4
+    ]
+  },
+  "neon": {
+    "changed": 0,
+    "rmsM": 0,
+    "maxM": 0,
+    "hydraulicRmsM": 0,
+    "windRmsM": 0,
+    "thermalRmsM": 0,
+    "waterErodedM3": 0,
+    "waterDepositedM3": 0,
+    "windMovedM3": 0,
+    "thermalMovedM3": 0,
+    "spacingM": [
+      2.751983642578125,
+      1.9567337036132812
+    ],
+    "guardRadiusM": 13.876717452774766,
+    "protectedNodes": 17689,
+    "structFootprints": 18757,
+    "packedBytes": 139,
+    "sourceSHA256": "86e2c34da277df3a658e3d49d5eff95bc464c43c322c222e65b7f6fc7bbfb0ac",
+    "outputSHA256": "11e745b5dc320cb9420c52079e63f991a71bff3e6d5a92d82840263f0848fa6d",
+    "climate": [
+      0,
+      0,
+      0,
+      0,
+      0.4
+    ]
+  },
+  "docks": {
+    "changed": 0,
+    "rmsM": 0,
+    "maxM": 0,
+    "hydraulicRmsM": 0,
+    "windRmsM": 0,
+    "thermalRmsM": 0,
+    "waterErodedM3": 0,
+    "waterDepositedM3": 0,
+    "windMovedM3": 0,
+    "thermalMovedM3": 0,
+    "spacingM": [
+      2.36053466796875,
+      2.4025115966796875
+    ],
+    "guardRadiusM": 13.868113105414174,
+    "protectedNodes": 17689,
+    "structFootprints": 3187,
+    "packedBytes": 139,
+    "sourceSHA256": "250bf96f7877068d8d020971f51efbf096d3f12014fe33a92f3c2a6876413065",
+    "outputSHA256": "11e745b5dc320cb9420c52079e63f991a71bff3e6d5a92d82840263f0848fa6d",
+    "climate": [
+      0,
+      0,
+      0,
+      0,
+      0.4
+    ]
+  }
+}

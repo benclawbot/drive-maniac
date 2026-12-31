@@ -380,6 +380,7 @@ export function createRoadsideVegetation(group,track,spec,near,ground,plan,{mobi
  const root=new T.Group();root.name='Continuous biome-specific roadside landscape';group.add(root);
  const atlas=!!leafTex?.isTexture,plantMat=tintMaterial(null,true,true),gravelMat=tintMaterial(landTextures.rock),leafMat=tintMaterial(atlas?leafTex:null,true,atlas),vineMat=vineSurfaceMaterial(atlas?leafTex:null),hardMat=tintMaterial(landTextures.rock);
  gravelMat.vertexColors=true;
+ plantMat.userData.weatherSurface='meadow';gravelMat.userData.weatherSurface='rock';leafMat.userData.weatherSurface='canopy';vineMat.userData.weatherSurface='meadow';hardMat.userData.weatherSurface='trackside';
  // Keep single-sided rocks. Relief in the texture and flatter normals
  // distinguish the broken stone faces from the foliage beside them.
  gravelMat.flatShading=spec.biome==='canyon';
@@ -457,6 +458,7 @@ export function createRoadsideVegetation(group,track,spec,near,ground,plan,{mobi
   // rigid cactus still. Vines include woody posts/wires; mask those by UV.
   const weighted=kind==='vine'||kind==='fieldvine';
   let m=source;
+  if(kind==='cactus')m.userData.weatherSurface='meadow';
   if(gain){m=source.clone();m.onBeforeCompile=source.onBeforeCompile;m.customProgramCacheKey=source.customProgramCacheKey;
    if(weighted)for(const g of [hi,lo]){const uv=g.attributes.uv;bakeWindWeights(g,(_x,_y,_z,i)=>uv.getX(i)>=0?1:0);}
    installVertexWind(m,{gain,weighted});

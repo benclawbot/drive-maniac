@@ -5,6 +5,97 @@ import {roadLightingControl,ROAD_LIGHT_GLSL} from './cinematic-lighting.js';
 
 // 0 dry (including night), 1 rain, 2 snow. Only this small uniform changes with weather.
 export const surfaceWeather={value:0};
+// Reservoir and bounded wheel-contact history. Values are render-only: race.grip
+// and physics remain independent. Rain starts wet when a new level loads;
+// subsequent changes fill and drain gradually (retained puddles outlast film).
+const WAKE_COUNT=8;
+export const roadWater={value:new T.Vector4()};
+export const roadWakePoints={value:Array.from({length:WAKE_COUNT},()=>new T.Vector4())};
+export const roadWakeDirections={value:Array.from({length:WAKE_COUNT},()=>new T.Vector4())};
+export const roadWakeFocus={value:new T.Vector3()};
+export function makeRoadWaterState(weather){
+ const wet=weather==='rain'?1:0;
+ return {film:wet,pool:wet,clock:0,accumulator:0,head:0,wakes:Array.from({length:WAKE_COUNT},()=>({x:0,y:0,z:0,created:-99,dx:0,dz:0,strength:0}))};
+}
+export function advanceRoadWater(state,dt,weather,car,moving=true){
+ dt=Math.max(0,Math.min(.25,dt||0));state.clock+=dt;
+ const raining=weather==='rain';
+ const target=raining?1:0;
+ const follow=(v,tau)=>target+(v-target)*Math.exp(-dt/tau);
+ state.film=follow(state.film,raining?2.4:16);
+ state.pool=follow(state.pool,raining?8:34);
+ const speed=Math.hypot(car?.vx||0,car?.vz||0);
+ state.accumulator+=dt;
+ if(state.accumulator>=.085){
+  state.accumulator%=.085;
+  if(moving&&car&&!car.air&&weather!=='snow'&&state.pool>.035&&speed>1.5){
+   const dx=car.vx/speed,dz=car.vz/speed,cy=Math.cos(car.yaw),sy=Math.sin(car.yaw);
+   for(const side of [-1,1]){
+    const w=state.wakes[state.head];state.head=(state.head+1)%WAKE_COUNT;
+    w.x=car.x+cy*side*.70-sy*1.02;w.z=car.z-sy*side*.70-cy*1.02;
+    w.y=car.y;w.created=state.clock;w.dx=dx;w.dz=dz;w.strength=Math.min(1,speed/16);
+   }
+  }
+ }
+ return state;
+}
+let liveWater=null,replayWater=null,lastTrack=null,lastReplayTime=-1;
+export function updateRoadWater(dt,weather,car,{track=null,replay=false,moving=true,time=0}={}){
+ if(track!==lastTrack){lastTrack=track;liveWater=null;replayWater=null;}
+ if(replay&&(!replayWater||time<lastReplayTime-.15))replayWater=makeRoadWaterState(weather);
+ if(!replay&&!liveWater)liveWater=makeRoadWaterState(weather);
+ if(!replay)replayWater=null;
+ const state=advanceRoadWater(replay?replayWater:liveWater,dt,weather,car,moving);
+ lastReplayTime=time;
+ roadWater.value.set(state.film,state.pool,weather==='rain'?1:0,state.clock);
+ if(car)roadWakeFocus.value.set(car.x,car.y,car.z);
+ for(let i=0;i<WAKE_COUNT;i++){
+  const w=state.wakes[i],age=state.clock-w.created;
+  roadWakePoints.value[i].set(w.x,w.y,w.z,age);
+  roadWakeDirections.value[i].set(w.dx,w.dz,w.strength,0);
+ }
+}
+export const ROAD_WATER_GLSL=`
+uniform vec4 roadWater;
+uniform vec4 roadWakePoints[8];
+uniform vec4 roadWakeDirections[8];
+uniform vec3 roadWakeFocus;
+float dmWaterHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+vec2 dmWaterSlope(vec3 world,float pool,float film,float snow){
+ vec2 p=world.xz;
+ float footprint=max(length(dFdx(p)),length(dFdy(p)));
+ if(snow>.5||max(pool,film)<.025)return vec2(0.);
+ float nearDetail=1.-smoothstep(.09,.28,footprint);
+ if(nearDetail<.01)return vec2(0.);
+ // World-space expanding impact rings in hashed cells, each with independent
+ // phase and position. No normal texture and no screen-space shimmer.
+ vec2 cell=floor(p*1.65);
+ float phase=dmWaterHash(cell),cycle=roadWater.w*(.72+.48*phase)+phase;
+ float age=fract(cycle),generation=floor(cycle);
+ vec2 origin=(cell+vec2(.26+.48*dmWaterHash(cell+generation+7.),
+                          .26+.48*dmWaterHash(cell-generation-11.)))/1.65;
+ vec2 delta=p-origin;float radius=length(delta),band=(radius-(.024+age*.18))*82.;
+ vec2 slope=delta/max(radius,.008)*cos(band*1.5)*exp(-band*band*.38)
+             *sin(age*3.14159265)*roadWater.z*(.055*film+.16*pool);
+ // Small, widening transverse wake behind actual contact positions. Height
+ // isolation prevents a car on one bridge deck disturbing the deck below.
+ if(length(p-roadWakeFocus.xz)<13.&&abs(world.y-roadWakeFocus.y)<2.){
+  for(int i=0;i<8;i++){
+   vec4 hit=roadWakePoints[i],dir=roadWakeDirections[i];
+   if(hit.w>=0.&&hit.w<.56&&abs(world.y-hit.y)<.65&&dir.z>.001){
+    vec2 d=p-hit.xz,perp=vec2(-dir.y,dir.x);
+    float aft=-dot(d,dir.xy),side=dot(d,perp),r=abs(side);
+    float width=.08+.32*hit.w+.16*max(aft,0.);
+    float edge=(r-width)*34.;
+    float fade=(1.-smoothstep(.12,.56,hit.w))*(1.-smoothstep(.6,1.42,aft))*smoothstep(-.14,.06,aft);
+    slope+=perp*sign(side)*sin(edge)*exp(-edge*edge*.34)*fade*dir.z*pool*.16;
+   }
+  }
+ }
+ return slope*nearDetail;
+}
+`;
+
 const TAU=Math.PI*2;
 // One extra mipmapped material sample; no time-dependent noise, decals,
 // extra geometry or draw pass. The field is 64m in world space, so patch
@@ -72,12 +163,12 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
  m.metalness=0;m.color.setScalar(1.38);m.roughness=.78;m.envMapIntensity=.76;
  const hwidth=track.width/2,edge=(hwidth-.73).toFixed(4);
  m.onBeforeCompile=shader=>{
-  const u=shader.uniforms;u.surfaceWeather=surfaceWeather;u.roadField={value:field};if(detail)u.bloodRoad={value:detail};if(wear)u.roadWear={value:wear};u.roadLightingControl=roadLightingControl;if(lightField)u.roadLightField={value:lightField};
+  const u=shader.uniforms;u.surfaceWeather=surfaceWeather;u.roadWater=roadWater;u.roadWakePoints=roadWakePoints;u.roadWakeDirections=roadWakeDirections;u.roadWakeFocus=roadWakeFocus;u.roadField={value:field};if(detail)u.bloodRoad={value:detail};if(wear)u.roadWear={value:wear};u.roadLightingControl=roadLightingControl;if(lightField)u.roadLightField={value:lightField};
   if(hasProbe){u.cornerProbe={value:probe.texture};u.cornerProbeCenter={value:probe.position};}
   shader.vertexShader='attribute vec3 raceSurface; varying vec3 roadFrame; varying vec3 roadWorld;\n'+shader.vertexShader;
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    roadFrame=raceSurface;roadWorld=(modelMatrix*vec4(position,1.0)).xyz;`);
-  shader.fragmentShader='varying vec3 roadFrame; varying vec3 roadWorld; uniform float surfaceWeather; uniform sampler2D roadField;\n'+(detail?'uniform sampler2D bloodRoad;\n':'')+(wear?'uniform sampler2D roadWear;\n':'')+(hasProbe?'uniform samplerCube cornerProbe; uniform vec3 cornerProbeCenter;\n':'')+'uniform vec2 roadLightingControl;\n'+(lightField?'uniform sampler2D roadLightField;\n':'')+ROAD_LIGHT_GLSL+shader.fragmentShader;
+  shader.fragmentShader='varying vec3 roadFrame; varying vec3 roadWorld; uniform float surfaceWeather; uniform sampler2D roadField;\n'+(detail?'uniform sampler2D bloodRoad;\n':'')+(wear?'uniform sampler2D roadWear;\n':'')+(hasProbe?'uniform samplerCube cornerProbe; uniform vec3 cornerProbeCenter;\n':'')+'uniform vec2 roadLightingControl;\n'+(lightField?'uniform sampler2D roadLightField;\n':'')+ROAD_LIGHT_GLSL+ROAD_WATER_GLSL+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    float rdLat=roadFrame.x;
    vec2 rdPhase=roadFrame.yz;
@@ -95,7 +186,7 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
     vec2(dot(rdGrad,dFdy(rdPhase)),dFdy(rdUV.y))).rg;`:'vec2 rdBakedIllum=vec2(1.);'}
    vec3 rdLight=dmRoadLightFactors(rdBakedIllum,rdEdgeOcc,roadLightingControl);
    float rdRubber=rdField.r,rdBasin=rdField.g,rdPatch=rdField.b;
-   float rdRain=1.-step(.45,abs(surfaceWeather-1.));float rdSnow=step(1.5,surfaceWeather);
+   float rdSnow=step(1.5,surfaceWeather);float rdRain=roadWater.x*(1.-rdSnow);
    float rdVerge=smoothstep(${(hwidth-1.68).toFixed(4)},${(hwidth-.49).toFixed(4)},abs(rdLat));
    // Second frequency uses the same scanned aggregate, rotated and at a larger
    // scale (no synthetic grain or extra texture allocation). It survives minification.
@@ -124,7 +215,7 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    float rdHash=1.-smoothstep(.16,.24+fwidth(rdHashCoord),abs(fract(rdHashCoord)-.5));
    rdStripe=max(rdStripe,rdHash*smoothstep(2.58,2.76,abs(rdLat))*(1.-smoothstep(3.72,3.90,abs(rdLat))));`:''}
    float rdPaint=rdStripe*rdField.a*(.78+.22*rdAggregate); // crumbly fine edge, no stipple
-   float rdPuddle=rdRain*smoothstep(.485,.58,rdBasin);
+   float rdPuddle=roadWater.y*(1.-rdSnow)*smoothstep(mix(.68,.485,roadWater.y),mix(.76,.58,roadWater.y),rdBasin);
    float rdFilm=rdRain*(.52+.31*smoothstep(.14,.53,rdBasin));
    rdAsphalt*=1.-.27*rdFilm-.31*rdPuddle;
    rdAsphalt*=mix(vec3(1.),vec3(.81,.93,1.02),rdRain);
@@ -151,7 +242,9 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    float rbDet=dot(rbDx,rbR1);
    vec3 rbGrad=sign(rbDet)*(dFdx(rdBlood.g)*rbR1+dFdy(rdBlood.g)*rbR2);
    normal=normalize(max(abs(rbDet),1e-8)*normal-rbGrad*.0012);`:''}
-   normal=normalize(mix(normal,rdGeometricNormal,clamp(rdPuddle*.94+rdFilm*.07+rdSnow*.32,0.,.98)));`);
+   normal=normalize(mix(normal,rdGeometricNormal,clamp(rdPuddle*.94+rdFilm*.07+rdSnow*.32,0.,.98)));
+   vec2 rdWaterSlope=dmWaterSlope(roadWorld,rdPuddle,rdFilm,rdSnow);
+   if(dot(rdWaterSlope,rdWaterSlope)>1e-9)normal=normalize(normal+mat3(viewMatrix)*vec3(rdWaterSlope.x,0.,rdWaterSlope.y));`);
   shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',`#include <aomap_fragment>
    reflectedLight.indirectDiffuse*=rdLight.x;
    reflectedLight.indirectSpecular*=rdLight.z;
@@ -171,5 +264,5 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    #endif
    #include <opaque_fragment>`);
  };
- m.customProgramCacheKey=()=> 'cascade-route-wear-bloodshot-v1-'+Boolean(detail)+'-'+hasProbe+'-'+Boolean(span)+'-'+Boolean(span?.stunt)+'-light-v24-'+Boolean(lightField)+'-weathering-v34-'+Boolean(wear);m.needsUpdate=true;
+ m.customProgramCacheKey=()=> 'cascade-route-wear-bloodshot-v1-'+Boolean(detail)+'-'+hasProbe+'-'+Boolean(span)+'-'+Boolean(span?.stunt)+'-light-v24-'+Boolean(lightField)+'-weathering-v34-'+Boolean(wear)+'-retained-water-v60';m.needsUpdate=true;
 }

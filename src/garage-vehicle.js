@@ -1,10 +1,11 @@
 import * as T from 'three';
-import {tuneCarFinish,releaseCarFinish} from './car-finish.js';
+import {tuneCarFinish,releaseCarFinish,createCarWeatherBinding} from './car-finish.js';
 import {createGarageLiveryController,drawLiverySwatch} from './garage-livery.js';
 export const FACTORY_GT3={id:'gt3',name:'Porsche 911 GT3',file:'gt3-high.glb',dimensions:[1.96,1.3,4.45]};
 
 export function garageParts(root,controller,{imported=false,paintMaterials=[],atlasPaintMaterials=[],paintUVBounds=null,paintMask=null}={}){
  root.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(root),parts=[];
+ const weatherBinding=createCarWeatherBinding(1);parts.weatherBinding=weatherBinding;
  const rootInv=root.matrixWorld.clone().invert(),bodyNames=new Set(['body','front-left','front-right','rear-left','rear-right']);
  const paintNames=new Set(paintMaterials),atlasNames=new Set(atlasPaintMaterials);
  const visit=(node,name)=>{
@@ -20,7 +21,10 @@ export function garageParts(root,controller,{imported=false,paintMaterials=[],at
    let geometry=o.geometry,ownsGeometry=false;
    for(const material of materials){
     const isAtlas=imported&&atlasNames.has(material.name)&&!material.name.includes('headlamp');const mask=isAtlas?paintUVBounds:null,safeMask=isAtlas?paintMask:null;
-    const paint=tuneCarFinish(material,{paint:imported&&paintNames.has(material.name),preserveOriginal:imported});
+    // The source Supra exposes an explicit PAINTMAIN slot even though its
+    // authored livery remains locked; weather only, never recolor that slot.
+    const exterior=imported&&['paintmain'].includes(material.name.toLowerCase());
+    const paint=tuneCarFinish(material,{paint:imported&&paintNames.has(material.name),preserveOriginal:imported,weatherOnly:!!(mask||safeMask)||exterior,maskedWeather:!!(mask||safeMask),weatherBinding,localToCar,bounds});
     if(paint||mask||safeMask){if(!ownsGeometry){geometry=geometry.clone();ownsGeometry=true;}
      bindings.push(controller.bindMaterial(material,{geometry,localToCar,bounds,capacity:1,paintUVBounds:mask,paintMask:safeMask}));}
    }

@@ -1,0 +1,75 @@
+renderer b'OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1' b'llvmpipe (LLVM 19.1.7, 256 bits)'
+Native sampler hardware limits (vertex, fragment, combined): [32, 32, 192]
+Linked: alpine_desktop_snow_no_shadow_Route_conforming_alpine_terrain_0
+Linked: alpine_desktop_snow_no_shadow_Continuous_graded_road_shoulder_1
+Linked: alpine_desktop_snow_no_shadow_Crafted_landmark_box_stone_2
+Linked: alpine_desktop_snow_no_shadow_Crafted_landmark_box_plaster_3
+Linked: alpine_desktop_snow_no_shadow_Roadside_rock_LOD0_4
+Linked: alpine_desktop_snow_no_shadow_Roadside_rock_LOD1_5
+Linked: alpine_desktop_snow_no_shadow_Roadside_grass_LOD0_6
+Linked: alpine_desktop_snow_no_shadow_Roadside_grass_LOD1_7
+Linked: alpine_desktop_snow_no_shadow_Roadside_outcrop_LOD0_8
+Linked: alpine_desktop_snow_no_shadow_Roadside_outcrop_LOD1_9
+Linked: alpine_desktop_snow_no_shadow_Circuit_details_box_stone_10
+Linked: alpine_desktop_snow_no_shadow_Circuit_details_roof_slate_11
+Linked: alpine_desktop_snow_no_shadow_Circuit_details_crag1_mountain_12
+Linked: alpine_desktop_snow_no_shadow_Circuit_botanical_5_detail_0_bark_13
+Linked: alpine_desktop_snow_no_shadow_Circuit_botanical_5_detail_0_leaf_14
+Linked: alpine_desktop_snow_no_shadow_Circuit_botanical_5_detail_1_leaf_15
+Linked: alpine_desktop_snow_no_shadow_Far_pine_grove_16
+Linked: alpine_desktop_snow_no_shadow_Painted_kerb_red_narrow_convex_blocks_17
+Linked: alpine_desktop_snow_no_shadow_Stacked_protective_tyre_bundles_at_starting_area_18
+Linked: vineyard_desktop_snow_no_shadow_Route_conforming_vineyard_terrain_19
+Linked: vineyard_desktop_snow_no_shadow_Crafted_landmark_leaf_foliage_20
+Linked: vineyard_desktop_snow_no_shadow_Roadside_wheat_LOD0_21
+Linked: vineyard_desktop_snow_no_shadow_Roadside_wheat_LOD1_22
+Linked: vineyard_desktop_snow_no_shadow_Roadside_flower_LOD0_23
+Linked: vineyard_desktop_snow_no_shadow_Roadside_flower_LOD1_24
+Linked: vineyard_desktop_snow_no_shadow_Roadside_vine_LOD0_25
+Linked: vineyard_desktop_snow_no_shadow_Roadside_vine_LOD1_26
+Linked: vineyard_desktop_snow_no_shadow_Roadside_vineleaves_LOD0_27
+Linked: vineyard_desktop_snow_no_shadow_Roadside_vineleaves_LOD1_28
+Linked: vineyard_desktop_snow_no_shadow_Roadside_flowerbank_LOD0_29
+Linked: vineyard_desktop_snow_no_shadow_Roadside_flowerbank_LOD1_30
+Linked: vineyard_desktop_snow_no_shadow_Roadside_fieldwheat_LOD0_31
+Linked: vineyard_desktop_snow_no_shadow_Roadside_fieldwheat_LOD1_32
+Linked: vineyard_desktop_snow_no_shadow_Roadside_fieldcrown_LOD0_33
+Linked: vineyard_desktop_snow_no_shadow_Roadside_fieldcrown_LOD1_34
+Linked: vineyard_desktop_snow_no_shadow_Roadside_fieldvine_LOD0_35
+Linked: vineyard_desktop_snow_no_shadow_Roadside_fieldvine_LOD1_36
+Linked: vineyard_desktop_snow_no_shadow_Circuit_botanical_1_detail_0_leaf_37
+Linked: vineyard_desktop_snow_no_shadow_Circuit_botanical_1_detail_1_leaf_38
+Linked: vineyard_desktop_snow_no_shadow_Original_autumn_debris_along_road_shoulders_39
+Linked: rainforest_desktop_snow_no_shadow_Route_conforming_rainforest_terrain_40
+Linked: rainforest_desktop_snow_no_shadow_Elevated_bridge_slab_underside_and_fascias_41
+Linked: rainforest_desktop_snow_no_shadow_Steel_longitudinal_bridge_girder_42
+Linked: rainforest_desktop_snow_no_shadow_Concrete_bridge_piers_43
+Linked: rainforest_desktop_snow_no_shadow_Continuous_graded_road_shoulder_44
+Linked: rainforest_desktop_snow_no_shadow_Elevated_crossing_shoulder_45
+Linked: rainforest_desktop_snow_no_shadow_Crafted_landmark_box_stone_46
+Linked: rainforest_desktop_snow_no_shadow_Crafted_landmark_box_plaster_47
+Linked: rainforest_desktop_snow_no_shadow_Crafted_landmark_leaf_foliage_48
+Linked: rainforest_desktop_snow_no_shadow_Roadside_fern_LOD0_49
+Linked: rainforest_desktop_snow_no_shadow_Roadside_fern_LOD1_50
+Linked: rainforest_desktop_snow_no_shadow_Roadside_hedge_LOD0_51
+Linked: rainforest_desktop_snow_no_shadow_Roadside_hedge_LOD1_52
+Linked: rainforest_desktop_snow_no_shadow_Roadside_reedbank_LOD0_53
+Linked: rainforest_desktop_snow_no_shadow_Roadside_reedbank_LOD1_54
+Linked: rainforest_desktop_snow_no_shadow_Roadside_grove_LOD0_55
+Linked: rainforest_desktop_snow_no_shadow_Roadside_grove_LOD1_56
+Linked: rainforest_desktop_snow_no_shadow_Circuit_details_box_stone_57
+Linked: rainforest_desktop_snow_no_shadow_Circuit_details_roof_slate_58
+Linked: rainforest_desktop_snow_no_shadow_Circuit_details_crag2_shoreBoulder_59
+Linked: rainforest_desktop_snow_no_shadow_Circuit_botanical_6_detail_1_bark_60
+Linked: rainforest_desktop_snow_no_shadow_Circuit_botanical_6_detail_1_leaf_61
+Linked: rainforest_desktop_snow_no_shadow_Far_broadleaf_grove_62
+Linked: rainforest_desktop_snow_no_shadow_Painted_kerb_red_narrow_convex_blocks_63
+Linked: rainforest_desktop_snow_no_shadow_Stacked_protective_tyre_bundles_at_starting_area_64
+Linked: rainforest_mobile_snow_no_shadow_Roadside_fern_LOD0_65
+Linked: rainforest_mobile_snow_no_shadow_Roadside_fern_LOD1_66
+Linked: rainforest_mobile_snow_no_shadow_Circuit_details_crag2_stone_67
+Native GLES programs linked: 68
+Peak active samplers (vertex): {"name": "alpine_desktop_snow_no_shadow_Route_conforming_alpine_terrain_0", "vertex": 0, "fragment": 9, "combined": 9, "unique": 9, "samplers": [["dmCircuitBake", 1, false, true], ["dmGroundGrass", 1, false, true], ["dmGroundRock", 1, false, true], ["dmGroundSand", 1, false, true], ["dmReliefRock", 1, false, true], ["dmReliefBase", 1, false, true], ["dmReliefAccent", 1, false, true], ["envMap", 1, false, true], ["dfgLUT", 1, false, true]]}
+Peak active samplers (fragment): {"name": "alpine_desktop_snow_no_shadow_Route_conforming_alpine_terrain_0", "vertex": 0, "fragment": 9, "combined": 9, "unique": 9, "samplers": [["dmCircuitBake", 1, false, true], ["dmGroundGrass", 1, false, true], ["dmGroundRock", 1, false, true], ["dmGroundSand", 1, false, true], ["dmReliefRock", 1, false, true], ["dmReliefBase", 1, false, true], ["dmReliefAccent", 1, false, true], ["envMap", 1, false, true], ["dfgLUT", 1, false, true]]}
+Peak active samplers (combined): {"name": "alpine_desktop_snow_no_shadow_Route_conforming_alpine_terrain_0", "vertex": 0, "fragment": 9, "combined": 9, "unique": 9, "samplers": [["dmCircuitBake", 1, false, true], ["dmGroundGrass", 1, false, true], ["dmGroundRock", 1, false, true], ["dmGroundSand", 1, false, true], ["dmReliefRock", 1, false, true], ["dmReliefBase", 1, false, true], ["dmReliefAccent", 1, false, true], ["envMap", 1, false, true], ["dfgLUT", 1, false, true]]}
+Peak active samplers (unique): {"name": "alpine_desktop_snow_no_shadow_Route_conforming_alpine_terrain_0", "vertex": 0, "fragment": 9, "combined": 9, "unique": 9, "samplers": [["dmCircuitBake", 1, false, true], ["dmGroundGrass", 1, false, true], ["dmGroundRock", 1, false, true], ["dmGroundSand", 1, false, true], ["dmReliefRock", 1, false, true], ["dmReliefBase", 1, false, true], ["dmReliefAccent", 1, false, true], ["envMap", 1, false, true], ["dfgLUT", 1, false, true]]}
