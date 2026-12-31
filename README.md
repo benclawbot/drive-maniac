@@ -381,3 +381,7 @@ All ten original 1600 × 1600 WebP artworks supplied in the owner's *Car livery 
 ### V55 — persistent fullscreen
 
 The public entry document now owns native fullscreen while the game runs in a same-origin, full-viewport race document. Changing circuit, launching or exiting a championship, or loading a custom circuit replaces only the race document; the fullscreen element is never destroyed. Mode switching, settings, pause/resume and replay preserve the same display mode. The fullscreen controls still explicitly enter or leave fullscreen, and desktop auto-entry requests a trusted initial gesture as required by browsers. Browser-level Escape and mobile orientation remain under the user's control. The public URL retains the selected track and existing save data stays on the same origin.
+
+### V56 — startup trailer
+
+The supplied 60-second 16:9 video fills the startup viewport, preserving its complete frame on desktop and mobile. The existing game initializes behind it; the intro's Skip button is enabled only after assets, renderer/shader warm-up and menu initialization finish. The game reveals automatically at the video's actual end if ready, or waits for initialization if it is still loading. The introduction plays once per browser tab session, not between races. Autoplay begins muted where browsers require it; Sound on/off is available immediately. Media failure gracefully falls back to normal game loading. The video itself is stored locally in the published app, not streamed from Drive.

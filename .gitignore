@@ -27,3 +27,6 @@ assets/audio/roll-with-the-tide-a-c56d31885f84.mp3
 # Local Python diagnostic caches.
 __pycache__/
 *.pyc
+
+# Generated copy of the supplied intro video.
+dist/assets/intro/
