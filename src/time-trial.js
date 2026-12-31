@@ -83,8 +83,8 @@ export class SectorTimer{
    const from=this.splits[i-1]||0,t=Math.max(from,crossing),duration=t-from;
    this.splits.push(t);
    const previousLap=i>=SECTORS?this.splits[i-SECTORS]-(this.splits[i-SECTORS-1]||0):null;
-   const delta=this.reference? t-this.reference[i]:previousLap===null||i===3?null:duration-previousLap;
-   this.last={lap:Math.floor(i/SECTORS)+1,sector:i%SECTORS+1,time:duration,delta,comparison:this.reference?'PB':'Prev lap'};
+   const delta=this.lapMode?(this.lapReference&&Number.isFinite(this.lapStart)?t-this.lapStart-this.lapReference[i%SECTORS]:null):this.reference?t-this.reference[i]:previousLap===null||i===3?null:duration-previousLap;
+   this.last={lap:Math.floor(i/SECTORS)+1,sector:i%SECTORS+1,time:duration,delta,comparison:this.lapMode?'Best lap':this.reference?'PB':'Prev lap'};
    i++;
   }
   this.previous={time,distance:car.distance,respawns:car.respawns};
@@ -106,38 +106,127 @@ export function sampleGhost(record,time,out={}){
  }
  out.time=time;return out;
 }
+// Separate flying-lap records from the historical five-lap race record.
+// Old saves stay readable; use the best complete flying lap from a legacy
+// five-lap recording when no faster lap record exists.
+export const lapGhostKey=(track,weather)=>ghostKey(track,weather,1)+':flying-lap';
+function lapFrame(car,time,spin){
+ return Object.fromEntries(GHOST_FIELDS.map(field=>[field,field==='time'?time:field==='spin'?spin:field==='air'?Number(!!car.air):finite(car[field],field==='roadYaw'?car.yaw:field==='surfaceGrade'?car.grade:0)]));
+}
+function betweenFrames(a,b,time){
+ if(time>=b.time-1e-9)return {...b,time};
+ if(time<=a.time+1e-9)return {...a,time};
+ const u=a.respawns===b.respawns?clamp((time-a.time)/Math.max(1e-9,b.time-a.time),0,1):0,out={time};
+ for(const k of GHOST_FIELDS.slice(1))out[k]=discrete.has(k)?a[k]:angles.has(k)?wrap(a[k]+wrap(b[k]-a[k])*u):mix(a[k],b[k],u);
+ return out;
+}
+function appendLapFrame(data,frame,start){
+ const time=Math.max(0,frame.time-start);
+ if(data.length&&time<=data.at(-STRIDE)+1e-6){if(time<data.at(-STRIDE)-1e-6)return;data.length-=STRIDE;}
+ for(const k of GHOST_FIELDS)data.push(k==='time'?time:k==='respawnFlickerUntil'?Math.max(0,frame[k]-start):Number(frame[k]));
+}
+export function extractFlyingLap(legacy,key){
+ if(!legacy||legacy.laps<2)return null;
+ let best=null;
+ for(let lap=1;lap<legacy.laps;lap++){
+  const start=legacy.splits[lap*SECTORS-1],end=legacy.splits[(lap+1)*SECTORS-1],duration=end-start;
+  if(!Number.isFinite(duration)||duration<=0||best&&duration>=best.bestTime)continue;
+  const data=[],a=legacy.data;
+  appendLapFrame(data,sampleGhost(legacy,start),start);
+  for(let i=0;i<a.length;i+=STRIDE){if(a[i]<=start+1e-6||a[i]>=end-1e-6)continue;
+   const pose=Object.fromEntries(GHOST_FIELDS.map((k,j)=>[k,a[i+j]]));appendLapFrame(data,pose,start);}
+  appendLapFrame(data,sampleGhost(legacy,end),start);
+  const record={version:1,key,laps:1,bestTime:duration,splits:legacy.splits.slice(lap*SECTORS,(lap+1)*SECTORS).map(t=>t-start),data:Float32Array.from(data)};
+  if(validGhost(record,key,1))best=record;
+ }
+ return best;
+}
+async function readBestLap(store,track,weather,laps=5){
+ const key=lapGhostKey(track,weather);let saved=null,legacy=null;
+ try{[saved,legacy]=await Promise.all([store.read(key,1),store.read(ghostKey(track,weather,laps),laps)]);}catch{}
+ const candidate=extractFlyingLap(legacy,key);
+ return candidate&&(!saved||candidate.bestTime<saved.bestTime)?candidate:saved;
+}
+class FlyingLapTracker{
+ constructor(race,key,best,store){
+  const c=race.cars[race.playerIndex];Object.assign(this,{key,best,store,lap:0,start:c.distance>=0?race.time:null,data:[],lastSample:-Infinity,previous:lapFrame(c,race.time,0),previousDistance:c.distance,improved:false,persistent:!!best,pending:Promise.resolve()});
+  if(this.start!==null)appendLapFrame(this.data,this.previous,this.start);
+ }
+ beginIfCrossed(frame,distance,timer){
+  if(this.start===null&&distance>=0){
+   const previous=this.previous,t=previous.respawns!==frame.respawns?frame.time:mix(previous.time,frame.time,clamp(-this.previousDistance/Math.max(.000001,distance-this.previousDistance),0,1));
+   this.start=t;appendLapFrame(this.data,betweenFrames(previous,frame,t),t);this.lastSample=t;
+  }
+  timer.lapMode=true;timer.lapStart=this.start;timer.lapReference=this.best?.splits||null;
+ }
+ record(frame,distance,timer,special=false){
+  const prev=this.previous;
+  if(this.start!==null){
+   while(this.lap<timer.laps&&timer.splits.length>=(this.lap+1)*SECTORS){
+    const end=timer.splits[(this.lap+1)*SECTORS-1],pose=betweenFrames(prev,frame,end),duration=end-this.start;
+    appendLapFrame(this.data,pose,this.start);
+    const record={version:1,key:this.key,laps:1,bestTime:duration,splits:timer.splits.slice(this.lap*SECTORS,(this.lap+1)*SECTORS).map(t=>t-this.start),data:Float32Array.from(this.data)};
+    if(validGhost(record,this.key,1)&&(!this.best||record.bestTime<this.best.bestTime-1e-6)){
+     // The next lap immediately follows the new ghost, without waiting for
+     // storage. All completed laps remain valid if the player exits early.
+     this.best=record;this.improved=true;
+     this.pending=this.pending.then(()=>this.store.saveIfFaster(record)).then(saved=>{
+      if(saved.record&&saved.record.bestTime<=this.best.bestTime+1e-6){this.best=saved.record;this.persistent=saved.persistent;}
+     }).catch(()=>{this.persistent=false;});
+    }
+    this.start=end;this.lap++;this.data=[];appendLapFrame(this.data,pose,end);this.lastSample=end;
+   }
+   if(this.lap<timer.laps&&(special||frame.time-this.lastSample>=1/HZ-1e-6)){appendLapFrame(this.data,frame,this.start);this.lastSample=frame.time;}
+  }
+  this.previous=frame;this.previousDistance=distance;
+  timer.lapStart=this.start;timer.lapReference=this.best?.splits||null;
+ }
+ ghost(time,out){
+  if(this.start===null||!this.best)return null;
+  const pose=sampleGhost(this.best,time-this.start,out);
+  if(pose&&pose.respawnFlickerUntil>0)pose.respawnFlickerUntil+=this.start;
+  return pose;
+ }
+}
 export class TimeTrialSession{
  constructor(store){this.store=store;this.generation=0;this.reset();}
- reset(){this.generation++;this.race=null;this.key=null;this.best=null;this.timer=null;this.data=[];this.lastSample=-Infinity;this.lastStep=null;this.spin=0;this.recordable=false;this.mixedWeather=false;this.ended=false;}
- async begin(race,weather,{allowGhost=true}={}){
+ reset(){this.generation++;this.race=null;this.key=null;this.best=null;this.timer=null;this.data=[];this.lastSample=-Infinity;this.lastStep=null;this.spin=0;this.recordable=false;this.mixedWeather=false;this.ended=false;this.lapMode=false;this.flying=null;}
+ async bestLapFor(track,weather,laps=5){return readBestLap(this.store,track,weather,laps);}
+ async begin(race,weather,{allowGhost=true,lapGhost=false}={}){
   this.reset();const token=this.generation;
   this.race=race;this.weather=weather;this.key=ghostKey(race.track,weather,race.lapGoal);this.solo=race.cars.length===1&&!race.battle;
-  this.recordable=allowGhost&&this.solo;this.timer=new SectorTimer(race);
-  if(this.recordable){let best=null;try{best=await this.store.read(this.key,race.lapGoal);}catch{}
-   if(token!==this.generation)return false;this.best=best;this.timer.reference=best?.splits||null;this.record(race,weather,true);
+  this.recordable=allowGhost&&this.solo;this.lapMode=lapGhost&&this.solo;this.timer=new SectorTimer(race);
+  if(this.recordable){let best=null;try{best=this.lapMode?await this.bestLapFor(race.track,weather,race.lapGoal):await this.store.read(this.key,race.lapGoal);}catch{}
+   if(token!==this.generation)return false;this.best=best;
+   if(this.lapMode){this.key=lapGhostKey(race.track,weather);this.flying=new FlyingLapTracker(race,this.key,best,this.store);this.timer.lapMode=true;this.timer.lapReference=best?.splits||null;}
+   else this.timer.reference=best?.splits||null;
+   this.record(race,weather,true);
   }
   return token===this.generation;
  }
- weatherChanged(weather){if(this.race&&weather!==this.weather){this.mixedWeather=true;this.best=null;this.recordable=false;this.data.length=0;if(this.timer){this.timer.reference=null;if(this.timer.last)this.timer.last={...this.timer.last,delta:null};}}}
+ weatherChanged(weather){if(this.race&&weather!==this.weather){this.mixedWeather=true;this.best=null;this.recordable=false;this.data.length=0;if(this.timer){this.timer.reference=null;this.timer.lapReference=null;if(this.timer.last)this.timer.last={...this.timer.last,delta:null};}}}
  record(race,weather,force=false){
   if(this.race!==race||this.ended)return;
   this.weatherChanged(weather);const c=race.cars[race.playerIndex],t=race.time;
-  this.timer.record(t,c);if(!this.recordable)return;
-  if(t>MAX_SECONDS||this.data.length/STRIDE>MAX_SECONDS*HZ+3598){this.recordable=false;this.data.length=0;return;}
+  if(!this.recordable){this.timer.record(t,c);return;}
+  if(t>MAX_SECONDS||this.data.length/STRIDE>MAX_SECONDS*HZ+3598){this.timer.record(t,c);this.recordable=false;this.data.length=0;return;}
   const dt=this.lastStep===null?0:Math.max(0,t-this.lastStep);
   this.spin+=(finite(c.vx)*Math.sin(c.yaw)+finite(c.vz)*Math.cos(c.yaw))*dt/.30;
   this.lastStep=t;
   const special=race.events?.some(e=>e.id===c.id&&['jump','landing','jump-miss','recovery','finish'].includes(e.kind));
+  if(this.flying){const frame=lapFrame(c,t,this.spin);this.flying.beginIfCrossed(frame,c.distance,this.timer);this.timer.record(t,c);this.flying.record(frame,c.distance,this.timer,special||force);this.best=this.flying.best;return;}
+  this.timer.record(t,c);
   if(!force&&!special&&t-this.lastSample<1/HZ-1e-6)return;
   if(t-this.lastSample<1e-6&&this.data.length)this.data.length-=STRIDE;
   for(const field of GHOST_FIELDS)this.data.push(field==='time'?t:field==='spin'?this.spin:field==='air'?Number(!!c.air):finite(c[field],field==='roadYaw'?c.yaw:field==='surfaceGrade'?c.grade:0));
   this.lastSample=t;
  }
- ghost(time,out){return this.best&&!this.mixedWeather?sampleGhost(this.best,time,out):null;}
+ ghost(time,out){if(!this.recordable||this.mixedWeather)return null;return this.flying?this.flying.ghost(time,out):this.best?sampleGhost(this.best,time,out):null;}
  async finish(race,weather){
   if(this.race!==race||this.ended)return null;
   this.record(race,weather,true);this.ended=true;
   const c=race.cars[race.playerIndex];if(!this.recordable||!c.finished||!Number.isFinite(c.finishTime)||!this.timer.snapshot(race.time).finished)return null;
+  if(this.flying){const f=this.flying;await f.pending;return f.best?{saved:f.improved,persistent:f.persistent,record:f.best}:null;}
   const record={version:1,key:this.key,laps:race.lapGoal,bestTime:c.finishTime,splits:this.timer.splits.slice(),data:Float32Array.from(this.data)};
   if(!validGhost(record,this.key,race.lapGoal))return null;
   return await this.store.saveIfFaster(record);
@@ -155,7 +244,7 @@ export function updateSectorHud(root,session,time,visible){
  write(split,last?'S'+last.sector+'  '+formatSplitTime(last.time):formatSplitTime(state.elapsed));
  write(delta,last&&Number.isFinite(last.delta)&&!session.mixedWeather?formatSplitDelta(last.delta):'—');
  delta.dataset.tone=last&&Number.isFinite(last.delta)&&!session.mixedWeather?last.delta<-.005?'faster':last.delta>.005?'slower':'even':'even';
- write(caption,session.mixedWeather?'Weather changed':session.solo?s?'Ghost PB '+formatSplitTime(s.bestTime):'First ghost run':last?.comparison||'Sector time');
+ write(caption,session.mixedWeather?'Weather changed':session.solo?session.lapMode?s?'Best lap ghost '+formatSplitTime(s.bestTime):'Set your first lap':s?'Ghost PB '+formatSplitTime(s.bestTime):'First ghost run':last?.comparison||'Sector time');
 }
 
 export function renderSectorResults(root,session){

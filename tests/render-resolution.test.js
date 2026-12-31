@@ -23,3 +23,16 @@ test('V37 reserves ultra-detailed opponent mesh for genuinely close screen footp
  assert.equal(vehicleLod(220,'high',false),'high');assert.equal(vehicleLod(214,'high',false),'far');
  assert.equal(vehicleLod(265,'far',false),'far');assert.equal(vehicleLod(136,'far',false),'far');
 });
+
+test('native presentation remains sharp while adaptive scene budget changes',async()=>{
+ const {presentationRatio,projectedVehiclePixels}=await import('../src/render-resolution.js');
+ const w=1956,h=1021,limits=resolutionLimits(w,h,1,false);
+ assert.equal(limits.floor,.72);assert.equal(limits.start,.88);
+ for(const scene of [.72,.8,.88,1]) assert.equal(presentationRatio(w,h,1,false,scene),1);
+ assert.equal(presentationRatio(w,h,1,false,.60,'low'),.60);
+ assert.equal(presentationRatio(w,h,1,false,.75,'benchmark'),.75);
+ assert.ok(presentationRatio(3840,2160,1,false,resolutionLimits(3840,2160).floor)**2*3840*2160<=2560001);
+ const px=projectedVehiclePixels(h,h,12,3.8,45,false,true);
+ assert.ok(px>300);assert.equal(vehicleLod(px,undefined,true),'high');
+ assert.equal(projectedVehiclePixels(820,410,12,3.8,45,true,false),projectedVehiclePixels(410,410,12,3.8,45,true,false));
+});

@@ -5,7 +5,7 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 export function resolutionLimits(width,height,dpr=1,mobile=false,profile='auto'){
  const area=Math.max(1,width*height),native=clamp(Number(dpr)||1,1,4);
  if(profile==='benchmark')return {floor:.75,start:.75,ceiling:.75};
- if(!mobile){const ceiling=profile==='high'?Math.min(native,Math.sqrt(2560000/area)):1;const floor=profile==='low'?.60:.55;const start=profile==='low'?.60:profile==='high'?ceiling:.75;return {floor:Math.min(floor,ceiling),start:Math.min(start,ceiling),ceiling};}
+ if(!mobile){const ceiling=Math.min(profile==='high'?native:1,Math.sqrt(2560000/area));const floor=profile==='low'?.60:.72;const start=profile==='low'?.60:profile==='high'?ceiling:.88;return {floor:Math.min(floor,ceiling),start:Math.min(start,ceiling),ceiling};}
  // Default phones start around 65% of native density (bounded at 0.9 MP),
  // can climb toward 84% native / 1.35 MP and avoid sub-CSS rendering unless
  // the device cannot sustain it. Explicit Low remains a safe escape hatch.
@@ -14,6 +14,22 @@ export function resolutionLimits(width,height,dpr=1,mobile=false,profile='auto')
  const floor=Math.min(ceiling,profile==='low'?.70:.85);
  const start=profile==='high'||profile==='low'?ceiling:clamp(Math.min(native*.66,Math.sqrt(900000/area)),floor,ceiling);
  return {floor,start,ceiling};
+}
+// Adapt the expensive scene target independently of the final presentation.
+// 1080p desktop can present at one real pixel per CSS pixel even when the
+// scene is below that density. Cap the full-screen output on very large
+// displays and phones; explicit Performance/benchmark keeps the old path.
+export function presentationRatio(width,height,dpr=1,mobile=false,sceneRatio=1,profile='auto'){
+ if(profile==='low'||profile==='benchmark')return sceneRatio;
+ const area=Math.max(1,width*height),native=clamp(Number(dpr)||1,1,4);
+ const ceiling=mobile?Math.min(native,Math.sqrt(2050000/area)):Math.min(profile==='high'?native:1,Math.sqrt(2560000/area));
+ return Math.max(sceneRatio,ceiling);
+}
+export function projectedVehiclePixels(height,ratioIndependentHeight,distance,size,fov,mobile=false,isPlayer=false){
+ // Use visible output rather than the adaptive world target. Opponents on
+ // high-DPR phones are judged at CSS density to preserve their triangle budget.
+ const pixels=mobile&&!isPlayer?Math.min(height,ratioIndependentHeight):Math.max(height,ratioIndependentHeight);
+ return pixels*size/(2*Math.tan(fov*Math.PI/360)*Math.max(.01,distance));
 }
 export function resolutionStep(ratio,limits,direction){
  if(direction===0)return clamp(ratio,limits.floor,limits.ceiling);

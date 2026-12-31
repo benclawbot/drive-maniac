@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import fs from 'node:fs';
-import {createGhostStore,TimeTrialSession,SectorTimer,ghostKey,validGhost,sampleGhost,formatSplitTime,formatSplitDelta,updateSectorHud} from '../src/time-trial.js';
+import {createGhostStore,TimeTrialSession,SectorTimer,ghostKey,validGhost,sampleGhost,formatSplitTime,formatSplitDelta,updateSectorHud,lapGhostKey,extractFlyingLap} from '../src/time-trial.js';
 import {createGhostView,drawGhost2D} from '../src/ghost-view.js';
 import {createRace,stepRace} from '../src/race-engine.js';
 import {makeCircuitRoute,getCircuit} from '../src/circuit-catalog.js';
@@ -88,5 +88,44 @@ test('Sector HUD is readable and does not invent a comparison on the first run',
 });
 test('Live entry wires the recorder to fixed simulation steps, not autopilot, with visible results and fallback',()=>{
  const js=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),html=fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
- assert.match(js,/stepRace\(race,inp,DT\);timeTrial\.record/);assert.match(js,/timeTrial\.begin\(race,weather,\{allowGhost:!qa\}\)/);assert.match(js,/timeTrial\.finish\(race,weather\)/);assert.match(js,/drawGhost2D\(g,ghostPose/);assert.match(js,/ghostView\?\.update\(ghostPose,visualPlayer/);assert.match(html,/id="sectorHud"/);assert.match(html,/id="sectorResults"/);
+ assert.match(js,/stepRace\(race,inp,DT\);timeTrial\.record/);assert.match(js,/timeTrial\.begin\(race,weather,\{allowGhost:!qa,lapGhost:timeTrialMode\}\)/);assert.match(js,/timeTrial\.finish\(race,weather\)/);assert.match(js,/drawGhost2D\(g,ghostPose/);assert.match(js,/ghostView\?\.update\(ghostPose,visualPlayer/);assert.match(html,/id="sectorHud"/);assert.match(html,/id="sectorResults"/);
+});
+
+test('Explicit time trial updates the ghost immediately after each completed flying lap and persists even if the run is abandoned',async()=>{
+ const storage=local(),store=createGhostStore({storage}),s=new TimeTrialSession(store),r=race(),c=r.cars[0];
+ await s.begin(r,'sun',{lapGhost:true});
+ const at=(time,distance,x=distance)=>{r.time=time;Object.assign(c,{distance,x,z:distance/2,lap:Math.max(0,Math.floor(distance/r.track.n)),finished:false});s.record(r,'sun');};
+ at(1,0,0);assert.equal(s.ghost(1.2),null);
+ at(4,300);at(7,600);at(10,900,0);
+ assert.equal(s.best.bestTime,9);assert.equal(s.best.laps,1);assert.ok(validGhost(s.best,lapGhostKey(r.track,'sun'),1));
+ assert.equal(s.ghost(10).time,0);assert.ok(s.ghost(12));assert.equal(s.ghost(19.01),null);
+ at(14,1200);at(18,1500);at(22,1800,0);assert.equal(s.best.bestTime,9,'slower lap cannot replace PB');
+ at(24,2100);at(26,2400);at(28,2700,0);assert.equal(s.best.bestTime,6,'faster lap immediately replaces PB');
+ assert.ok(s.ghost(29));const tracker=s.flying;s.reset();await tracker.pending;
+ const other=new TimeTrialSession(createGhostStore({storage}));await other.begin(race(),'sun',{lapGhost:true});
+ assert.equal(other.best.bestTime,6,'completed lap survives abandoned race and reload');assert.equal(other.ghost(.5),null,'ghost starts only at timed line crossing');
+ const otherCar=other.race.cars[0];other.race.time=1;otherCar.distance=0;other.record(other.race,'sun');assert.ok(other.ghost(2));
+});
+test('Existing race PB is not overwritten and its fastest complete flying lap is available to the explicit time trial',async()=>{
+ const storage=local(),first=new TimeTrialSession(createGhostStore({storage}));
+ const old=await drive(first,race(),'sun',3),key=lapGhostKey(track(),'sun');
+ const converted=extractFlyingLap(old.record,key);assert.ok(validGhost(converted,key,1));assert.equal(converted.bestTime,9);
+ const second=new TimeTrialSession(createGhostStore({storage}));await second.begin(race(),'sun',{lapGhost:true});
+ assert.equal(second.best.bestTime,9);assert.equal((await createGhostStore({storage}).read(old.record.key,5)).bestTime,45);
+ await second.begin(race(),'rain',{lapGhost:true});assert.equal(second.best,null,'weather-specific records');
+});
+test('Actual five-lap race captures valid flying laps with exact sector gates and ghost positions',async()=>{
+ const spec=getCircuit('rainforest'),t=makeCircuitRoute(spec);t.hazards=planCircuitHazards(t,spec);
+ const storage=local(),s=new TimeTrialSession(createGhostStore({storage})),r=createRace(t,{count:1,laps:5,difficulty:'hard'});r.grip=.76;
+ await s.begin(r,'rain',{lapGhost:true});
+ let ghostSeen=false;
+ for(let i=0;i<60*800&&!r.cars[0].finished;i++){
+  stepRace(r,{},DT,{autopilot:true});s.record(r,'rain');
+  if(r.cars[0].lap>0&&!ghostSeen)ghostSeen=!!s.ghost(r.time);
+ }
+ assert.ok(r.cars[0].finished&&ghostSeen);const result=await s.finish(r,'rain');
+ assert.ok(validGhost(result.record,lapGhostKey(t,'rain'),1));assert.ok(result.record.bestTime<r.time/4);
+ const reloaded=new TimeTrialSession(createGhostStore({storage}));await reloaded.begin(createRace(t,{count:1}),'rain',{lapGhost:true});
+ assert.equal(reloaded.best.bestTime,result.record.bestTime);
+ console.log('ACTUAL FLYING-LAP PB',result.record.bestTime,'s',result.record.data.length/17,'poses');
 });

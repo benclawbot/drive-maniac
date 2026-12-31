@@ -56,3 +56,11 @@ test('boost meter, item, slowdown state, and classic mode visibility follow the 
  c.lap++;c.slowTime=0;hud.update(race,true,true);assert.equal(get('boostInfo').textContent,'Ready');
  hud.update(race,false,false);assert.ok(get('powerHud').hidden);assert.ok(get('combatNotice').hidden);
 });
+
+test('Paused race mode tabs remain selectable, with explicit Time Trial selection; only active cups lock them',()=>{
+ const {hud,get}=setup();hud.mode(false,true,null);
+ for(const id of ['classicMode','battleMode','timeTrialMode'])assert.equal(get(id).disabled,false);
+ hud.mode(true,false,null);assert.equal(get('battleMode').getAttribute('aria-pressed'),'true');
+ hud.mode(false,false,null,true);assert.equal(get('timeTrialMode').getAttribute('aria-pressed'),'true');assert.equal(get('classicMode').getAttribute('aria-pressed'),'false');
+ hud.mode(false,true,{id:'cup'});for(const id of ['classicMode','battleMode','timeTrialMode'])assert.equal(get(id).disabled,true);
+});

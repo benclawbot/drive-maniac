@@ -11,6 +11,7 @@ def get(s,baked=False):
     g=json.loads(subprocess.check_output(['node','-e','console.log(JSON.stringify('+grade+'))'],text=True))
     f=s.split('const finish=shader(`',1)[1].split('`,uniforms',1)[0]
     if '${VIVID_GRADE_GLSL}' in f:f=f.replace('${VIVID_GRADE_GLSL}',s.split('export const VIVID_GRADE_GLSL=`',1)[1].split('`;',1)[0])
+    if '${VEHICLE_CLARITY_GLSL}' in f:f=f.replace('${VEHICLE_CLARITY_GLSL}',s.split('export const VEHICLE_CLARITY_GLSL=`',1)[1].split('`;',1)[0])
     f=f.replace('varying vec2 vUv;','in vec2 vUv;').replace('texture2D','texture').replace('gl_FragColor','outColor')
     return g,program('#version 300 es\nin vec2 position;out vec2 vUv;void main(){vUv=position*.5+.5;gl_Position=vec4(position,0.,1.);}', '#version 300 es\nprecision highp float;out vec4 outColor;\n'+('#define DM_GRADE_LUT 1\n#define GRADE_SIZE 48\n#define GRADE_MAX 32\n#define GRADE_SHAPER 32\n' if baked else '')+f)
 # Representative HDR surfaces in linear values before tone mapping: foliage,

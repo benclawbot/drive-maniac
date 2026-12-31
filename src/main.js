@@ -51,12 +51,12 @@ import {createRoundedKerbs,hideAuthoredKerbs} from './rounded-kerbs.js';
 import {FloatingJoystick,directionalInput,conventionalSteer,startingCameraPose,CHASE_DISTANCE,startDistance} from './mobile-controls.js';
 import {PresentationPoses,SmoothOrbit,CAMERA_TARGET_HEIGHT,CAMERA_FOV,previewFov,RoadPreviewLens,RoadLookAhead} from './camera-follow.js';
 import {makeAudio} from './race-audio.js';
-import {createPostFX,preloadColorGrades} from './post-fx.js';
+import {createPostFX,preloadColorGrades,projectVehicleFocus} from './post-fx.js';
 import {createOceanMaterial,preloadOceanData,circuitWaterBakePath,preloadCircuitWater} from './ocean-material.js';
 import {createSceneryLife} from './scenery-life.js';
 import {createNightLights} from './night-lights.js';
 import {createActionFX} from './action-fx.js';
-import {resolutionLimits,resolutionStep,classifyFrame,vehicleLod,FrameResizeQueue} from './render-resolution.js';
+import {resolutionLimits,resolutionStep,classifyFrame,vehicleLod,FrameResizeQueue,presentationRatio,projectedVehiclePixels} from './render-resolution.js';
 import {createPowerHud,handbrakeInput} from './power-hud.js';
 import {makeSpectacle3D,paintSpectacle2D} from './race-spectacle.js';
 import {createFinishShow,finishTitle,hitShake} from './finish-show.js';
@@ -94,9 +94,19 @@ const tiltBufferSize=new T.Vector2();
 function tiltPreviewOpen(){return !$('menu').hidden&&!$('tiltPanel').hidden;}
 const tiltViewSize=new T.Vector2(),frameResize=new FrameResizeQueue();
 const renderLimits=(p=profile)=>resolutionLimits(viewBox.width,viewBox.height,window.devicePixelRatio,mobile,qa&&!qaDisplay?'benchmark':p==='benchmark'?'auto':p);
-function resizeComposer(){if(composer){renderer.getSize(tiltViewSize);composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(tiltViewSize.x,tiltViewSize.y);}}
-function sizeGameRenderer(ratio){if(!renderer||!camera)return;frameResize.request(ratio);}
-function flushGameRendererSize(){if(!renderer||!camera)return;const preview=tiltPreviewOpen();frameResize.flush(renderer,camera,preview?960:viewBox.width,preview?540:viewBox.height,resizeComposer);}
+let sceneRenderRatio=null,pendingSceneRatio=null;
+const vehicleFocusRects=[];
+function resizeComposer(){if(composer){renderer.getSize(tiltViewSize);composer.setPixelRatio(sceneRenderRatio??renderer.getPixelRatio());composer.setSize(tiltViewSize.x,tiltViewSize.y);}}
+function sizeGameRenderer(ratio){if(!renderer||!camera)return;if(Number.isFinite(ratio)&&ratio>0)pendingSceneRatio=ratio;frameResize.request();}
+function flushGameRendererSize(){
+ if(!renderer||!camera||!frameResize.pending)return;
+ const preview=tiltPreviewOpen(),w=preview?960:viewBox.width,h=preview?540:viewBox.height;
+ const old=sceneRenderRatio;sceneRenderRatio=pendingSceneRatio??sceneRenderRatio??renderer.getPixelRatio();pendingSceneRatio=null;
+ const present=profile==='low'&&!preview?sceneRenderRatio:presentationRatio(w,h,window.devicePixelRatio,mobile,sceneRenderRatio,qa&&!qaDisplay?'benchmark':profile);
+ frameResize.request(present);
+ const resized=frameResize.flush(renderer,camera,w,h);
+ if(resized||old!==sceneRenderRatio){resizeComposer();postFx?.setSceneRatio(sceneRenderRatio);}
+}
 function refreshTiltControls(){
  const s=tiltSettings;
  $('tiltShift').checked=s.enabled;$('tiltType').value=s.type;$('tiltStatus').textContent=s.enabled?'On':'Off';
@@ -122,8 +132,10 @@ function storePref(key,on){try{localStorage.setItem('drive-maniac-audio-'+key,on
 function savedOpponentDifficulty(){try{const d=localStorage.getItem('drive-maniac-opponent-difficulty-v13');if(Object.prototype.hasOwnProperty.call(AI_DIFFICULTIES,d))return d;}catch{}return DEFAULT_OPPONENT_DIFFICULTY;}
 let lastBeep=0,postFx=null,postOn=true,sceneLife=null,nightLights=null,actionFx=null,raceHud=null,startLamps=null,lampState='';
 let racerCount=cupStage?.racerCount??(()=>{try{return clamp(Number(localStorage.getItem('drive-maniac-racer-count'))||5,1,10)}catch{return 5}})(),opponentDifficulty=cupStage?.difficulty||savedOpponentDifficulty();const colors=[0xe91d20,0x185fdd,0xf8c416,0x77e61a,0xff9e15,0x9436d8,0x19c6d4,0xf4f5e9,0x222831,0x18ac66];
-let battleMode=!!(launchIntent?.battle&&!cupStage),spectacle=null,finishShow=null,skipArmed=false;
-if(battleMode)racerCount=Math.max(2,racerCount);
+let savedMode=null;try{savedMode=localStorage.getItem('drive-maniac-mode-v54');}catch{}
+let battleMode=!cupStage&&(launchIntent?!!launchIntent.battle:savedMode==='battle'),timeTrialMode=!cupStage&&!battleMode&&(launchIntent?!!launchIntent.timeTrial:savedMode==='trial'||(!savedMode&&racerCount===1)),spectacle=null,finishShow=null,skipArmed=false;
+let normalRacerCount=Math.max(2,racerCount===1?5:racerCount);
+if(timeTrialMode)racerCount=1;else if(!cupStage)racerCount=normalRacerCount;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const powers=createPowerHud(document,mobile,()=>playing&&countdown<=0&&!replay.active);
 const audio=makeAudio(),nature=makeNatureMotion(),keys={};let joystick=null;
@@ -172,6 +184,7 @@ function describePlayerColor(){
 async function applyGarageSelection(config,{persist=true}={}){
  const next=normalizeGarageConfig(config),model=garageModel(next.model);
  const nextArtwork=activeGarageArtwork&&garageConfig.preset===next.preset?activeGarageArtwork:await loadGarageArtwork(next);
+ if(nextArtwork&&renderer)nextArtwork.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
  try{
  if(render3d&&scene&&model.id!==activeGarageModel.id){
   const root=model.id==='gt3'?null:await getGarageRoot(model);
@@ -191,6 +204,7 @@ async function applyGarageSelection(config,{persist=true}={}){
 async function previewGarage(config,angle,serial){
  garagePreviewSerial=serial;const model=garageModel(config.model),canvas=$('garagePreview');
  const artwork=await loadGarageArtwork(config);
+ if(artwork&&renderer)artwork.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
  try{if(serial!==garagePreviewSerial||$('garagePanel').hidden)return {label:'Superseded'};
  const editable=model.id==='gt3'||model.paintMaterials?.length||model.paintUVBounds||model.paintMask;const label=model.paintMask?' · protected base coat':editable?'':' · original atlas protected';if(!render3d||!renderer||!garageGT3Root){await drawGarageFallback(canvas,editable?config:{...config,preset:'original'},model,()=>serial===garagePreviewSerial&&!$('garagePanel').hidden,artwork);return {label:'Livery sample · 3D unavailable on this device'+label};}
  const root=await getGarageRoot(model);
@@ -219,7 +233,8 @@ const shadowCenter=new T.Vector3(999,999,999);let shadowRadius=0;const sunVector
 function fitShadow(center,d){if(!renderer.shadowMap.enabled)return;const radius=clamp(d*.75,30,82);if(shadowCenter.distanceTo(center)<5&&Math.abs(shadowRadius-radius)<5)return;shadowCenter.copy(center).multiplyScalar(4).round().multiplyScalar(.25);shadowRadius=radius;const sun=scene.getObjectByName('Sun');sun.target.position.copy(shadowCenter);sun.position.copy(shadowCenter).add(sunVector);Object.assign(sun.shadow.camera,{left:-radius,right:radius,top:radius,bottom:-radius});sun.shadow.camera.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true;}
 function updateFrustum(){camera.updateMatrixWorld();viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(viewProjection);}
 function visibleSphere(x,y,z,r){testSphere.center.set(x,y,z);testSphere.radius=r;return frustum.intersectsSphere(testSphere);}
-function screenPixels(d,size,conserve=false){return (conserve&&mobile?Math.min(renderer.domElement.height,viewBox.height):renderer.domElement.height)*size/(2*Math.tan(T.MathUtils.degToRad(camera.fov*.5))*Math.max(.01,d));}
+function sceneRenderHeight(){return Math.max(1,Math.round((tiltPreviewOpen()?540:viewBox.height)*(sceneRenderRatio??renderer.getPixelRatio())));}
+function screenPixels(d,size,conserve=false){const h=sceneRenderHeight();return (conserve&&mobile?Math.min(h,viewBox.height):h)*size/(2*Math.tan(T.MathUtils.degToRad(camera.fov*.5))*Math.max(.01,d));}
 function mipmapped(t){if(!t||!t.isTexture)return;t.generateMipmaps=!t.userData?.dmCoverageMips;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;}
 let raceFx=null,weatherFx=null,bridgeVisibility=null,headlights=null,kerbVisual=null;let carBatches,treeBatches=[],waterObjects=[],particles=null,fallPaths=[],waterNormal,foamTex,fxMarks,shadows,tireShadows,environment,weatherEnvironments;
 const shadowRoadQ=new T.Quaternion(),shadowPlaneQ=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2),shadowPose={},shadowOffset=new T.Vector3();
@@ -273,7 +288,11 @@ function makeCarMesh(root,lod){
 const palette=colors.map(c=>new T.Color(c)),factoryRed=new T.Color(0xe91d20);const partNames=['body','front-left','front-right','rear-left','rear-right'];const cachedVec=new T.Vector3();
 function syncCars(dt,cars=race.cars,physicalRace=race){
  if(!carBatches)return;const high=[],far=[],medium=[],distant=[];stats.visibleCars=0;
- for(const c of cars){const custom=c.id===physicalRace.playerIndex&&alternateParts?activeGarageModel:null;c.headlightMount=custom?.headlights?.map(p=>p.map(n=>n*.84))||null;const radius=custom?.wheelRadii?.['front-left']*.84||.30;c.spin=(c.spin||0)+(c.vx*Math.sin(c.yaw)+c.vz*Math.cos(c.yaw))*dt/radius;if(!respawnVisible(physicalRace.cars[c.id],physicalRace.time))continue;const dx=c.x-camera.position.x,dy=c.y-camera.position.y,dz=c.z-camera.position.z;c._dist=Math.hypot(dx,dy,dz);if(!visibleSphere(c.x,c.y+.8,c.z,2.75))continue;stats.visibleCars++;let px=screenPixels(c._dist,3.8,c.id!==physicalRace.playerIndex);const prev=c._lod,lod=vehicleLod(px,prev,c.id===physicalRace.playerIndex);c._lod=lod;if(!(alternateParts&&c.id===physicalRace.playerIndex))({high,far,medium,distant})[lod].push(c);if(!c._base)c._base=new T.Matrix4();if(!c._bodyBase)c._bodyBase=new T.Matrix4();if(!c._parts)c._parts=Object.fromEntries(partNames.map(k=>[k,new T.Matrix4()]));composeVehicleFrames(c,c._base,c._bodyBase,scale);}
+ for(const c of cars){const custom=c.id===physicalRace.playerIndex&&alternateParts?activeGarageModel:null;c.headlightMount=custom?.headlights?.map(p=>p.map(n=>n*.84))||null;const radius=custom?.wheelRadii?.['front-left']*.84||.30;c.spin=(c.spin||0)+(c.vx*Math.sin(c.yaw)+c.vz*Math.cos(c.yaw))*dt/radius;if(!respawnVisible(physicalRace.cars[c.id],physicalRace.time))continue;const dx=c.x-camera.position.x,dy=c.y-camera.position.y,dz=c.z-camera.position.z;c._dist=Math.hypot(dx,dy,dz);if(!visibleSphere(c.x,c.y+.8,c.z,2.75))continue;stats.visibleCars++;let px=projectedVehiclePixels(renderer.domElement.height,tiltPreviewOpen()?540:viewBox.height,c._dist,3.8,camera.fov,mobile,c.id===physicalRace.playerIndex);const prev=c._lod,lod=vehicleLod(px,prev,c.id===physicalRace.playerIndex);c._lod=lod;if(!(alternateParts&&c.id===physicalRace.playerIndex))({high,far,medium,distant})[lod].push(c);if(!c._base)c._base=new T.Matrix4();if(!c._bodyBase)c._bodyBase=new T.Matrix4();if(!c._parts)c._parts=Object.fromEntries(partNames.map(k=>[k,new T.Matrix4()]));composeVehicleFrames(c,c._base,c._bodyBase,scale);}
+ // Cap expensive high-detail opponents to the closest two; cars still
+ // use the faithfully shaped mid-distance mesh when the grid fills the view.
+ const fullOpponents=high.filter(c=>c.id!==physicalRace.playerIndex).sort((a,b)=>a._dist-b._dist);
+ for(const c of fullOpponents.slice(mobile?1:2)){high.splice(high.indexOf(c),1);c._lod='far';far.push(c);}
  // No change to nearby silhouettes; third LOD is for screen-small cars only.
  for(const [list,parts] of [[high,carBatches.high],[far,carBatches.far],[medium,carBatches.medium],[distant,carBatches.distant]]){
   for(const c of list){for(const name of partNames){const p=parts.find(x=>x.name===name);if(!p)continue;const mat=c._parts[name];mat.copy(name==='body'?c._bodyBase:c._base).multiply(mt.makeTranslation(p.pivot.x,p.pivot.y,p.pivot.z));if(name!=='body'){if(name.startsWith('front'))mat.multiply(mrot.makeRotationY(c.steer));mat.multiply(mrot.makeRotationX(c.spin));}}}
@@ -533,7 +552,7 @@ function renderTilt(center){
  if(!active){if(postOn&&postFx)postFx.render(scene,camera);else{renderer.setRenderTarget(null);renderer.render(scene,camera);}return;}
  ensureTiltComposer();const optical=s.type==='optical';bokeh.enabled=optical;
  if(optical){bokeh.uniforms.focus.value=camera.position.distanceTo(center);bokeh.uniforms.aperture.value=.00008*(s.blur/12)*(27/s.radius)*(25/s.feather);bokeh.uniforms.maxblur.value=.0012*s.blur;}
- renderer.getDrawingBufferSize(tiltBufferSize);focusProjection.copy(center).project(camera);
+ tiltBufferSize.set(composer.readBuffer.width,composer.readBuffer.height);focusProjection.copy(center).project(camera);
  for(const pass of tiltPasses){pass.enabled=!optical;const u=pass.uniforms;u.resolution.value.copy(tiltBufferSize);u.focusCenter.value.set(clamp(focusProjection.x*.5,-.49,.49),clamp(focusProjection.y*.5,-.49,.49));u.strength.value=s.blur;u.radius.value=s.radius/200;u.feather.value=s.feather/100;u.angle.value=s.angle*Math.PI/180;u.offset.value=s.offset/100;u.radial.value=s.type==='radial'?1:0;}
  composer.render();
 }
@@ -545,7 +564,7 @@ function copyTiltPreview(t,source){
  const sw=Math.min(w,h*16/9),sh=Math.min(h,w*9/16);ctx.drawImage(source,(w-sw)/2,(h-sh)/2,sw,sh,0,0,tw,th);
 }
 
-function launchSettings(){return {graphics:profile,battle:battleMode,cornerAssist:!!$('cornerAssist')?.checked,autoThrottle:!!$('autoThrottle')?.checked};}
+function launchSettings(){return {graphics:profile,battle:battleMode,timeTrial:timeTrialMode,cornerAssist:!!$('cornerAssist')?.checked,autoThrottle:!!$('autoThrottle')?.checked};}
 function navigateToCircuit(url,name){fullscreenController?.prepareNavigation();saveTilt(tiltStorage,tiltSettings);haptics.stop();flushCameraPreference();audio.unlock();audio.pause();playing=false;joystick?.setEnabled(false);$('menu').hidden=true;loadPanel.hidden=false;loading(.04,'Preparing '+name);location.assign(url);}
 function loadCupStage(stage){cupAdvance?.cancel();const u=championshipStageURL(stage,location.href);navigateToCircuit(circuitLaunchURL(u,stage.trackId,{...launchSettings(),championship:true}),getCircuit(stage.trackId).name);}
 function exitCup(){cupAdvance?.cancel();fullscreenController?.prepareNavigation();const u=new URL(location.href);u.searchParams.delete('cup');u.searchParams.delete('round');location.assign(u.href);}
@@ -567,7 +586,7 @@ function fullscreen(){void fullscreenController?.toggle();}
 // replay frames, race time or adaptive samples can be consumed while covered.
 let bootReady=false,warmInProgress=false,startPending=false,lastWarmKey=null,warmDiagnostics=null;
 function graphicsWarmKey(){
- const ratio=renderer?.getPixelRatio?.()||1;
+ const ratio=sceneRenderRatio??renderer?.getPixelRatio?.()??1;
  const buffer=renderer?.domElement;const viewport=buffer?{width:buffer.width,height:buffer.height}:viewBox;
  return warmupKey({profile,weather,tilt:tiltSettings,viewport,ratio,racers:race?.cars.length});
 }
@@ -592,7 +611,7 @@ function prepareWarmView(mode){
  const p=view.position(cameraCenter,base,cameraOffset);camera.position.set(p.x,p.y,p.z);camera.lookAt(cameraCenter);camera.fov=CAMERA_FOV;camera.updateProjectionMatrix();
  fitShadow(cameraCenter,base*view.distance);updateFrustum();renderCars=presentation.sample(race.cars,1);
  syncCars(0,renderCars,race);spectacle?.update(race,renderCars,camera);headlights?.update(renderCars);bridgeVisibility?.update(camera,player,.1,!overviewMode);sceneryOcclusion?.update(camera,player,.1,!overviewMode);syncTrees();
- const t=performance.now()*.001;circuitHorizon?.update(t,camera);cascadeWeatherSky?.update(t);sceneLife?.update(t,camera);circuitLife?.update(t);weatherFx?.update(0,player,weather);updateStartLamps();postFx?.setSpeed(0);scene.updateMatrixWorld(true);
+ const t=performance.now()*.001;circuitHorizon?.update(t,camera);cascadeWeatherSky?.update(t);sceneLife?.update(t,camera);circuitLife?.update(t);weatherFx?.update(0,player,weather);updateStartLamps();postFx?.setSpeed(0);postFx?.setVehicles(projectVehicleFocus(camera,renderCars,()=>true,vehicleFocusRects));scene.updateMatrixWorld(true);
 }
 function warmRenderTarget(){
  if(tiltSettings.enabled&&tiltSettings.blur>0){ensureTiltComposer();return composer.readBuffer;}
@@ -627,18 +646,19 @@ async function start(prepared=false){
     if(freshRace&&render3d)setStartingCamera();
    }
   }
-  if(freshRace){await timeTrial.begin(race,weather,{allowGhost:!qa});replayRecording.reset();replayRecording.record(race,{weather,force:true});raceHud?.reset();actionFx?.clear();}
+  if(freshRace){await timeTrial.begin(race,weather,{allowGhost:!qa,lapGhost:timeTrialMode});replayRecording.reset();replayRecording.record(race,{weather,force:true});raceHud?.reset();actionFx?.clear();}
   playing=true;overview=false;countdown=freshRace?3:0;finishShown=false;
-  powers.clear();powers.mode(battleMode,true,cupStage);
-  $('racers').disabled=true;$('difficulty').disabled=!!cupStage;joystick?.setEnabled(mobile);
+  powers.clear();powers.mode(battleMode,true,cupStage,timeTrialMode);
+  $('racers').disabled=true;$('difficulty').disabled=!!cupStage||timeTrialMode;joystick?.setEnabled(mobile);
   $('menu').hidden=true;$('result').hidden=true;$('countdown').textContent=freshRace?'3':'';$('countdown').hidden=countdown===0;
   lastBeep=0;audio.start(freshRace);raceHud?.setVisible(true);
   last=performance.now();frameMs=16.7;acc=0;loading(1,'Ready');loadPanel.hidden=true;
  }finally{startPending=false;}
 }
-function pause(){if(!race)return;$('restart').hidden=race.time<=0;ghostPose=null;ghostView?.update(null);$('sectorHud').hidden=true;haptics.stop();powers.clear();flushCameraPreference();replayRecording.record(race,{weather,force:true});replayUI?.updateEntries();playing=false;joystick?.setEnabled(false);$('menu').hidden=false;$('start').textContent=race.time>0?(battleMode?'Resume battle':'Resume race'):startLabel();audio.pause();raceHud?.setVisible(false);garageUI?.refreshLabel();}
-function startLabel(){return battleMode?'Start battle':racerCount===1?'Start time trial':'Start race';}
-function reset(){$('restart').hidden=true;timeTrial.reset();ghostPose=null;ghostView?.update(null);$('sectorHud').hidden=true;$('trialResult').hidden=true;$('sectorResults').hidden=true;haptics.stop();powers.clear();powers.mode(battleMode,false,cupStage);flushCameraPreference();replayRecording.reset();replayUI?.updateEntries();presentation.reset();orbit.ready=false;previewLens.reset();lookAhead.reset();acc=0;$('racers').disabled=!!cupStage;$('difficulty').disabled=!!cupStage;raceFx?.reset();race=createRace(track,{count:racerCount,difficulty:opponentDifficulty,battle:battleMode});race.grip=circuitGrip(weather);playing=false;joystick?.setEnabled(false);countdown=0;finishShown=false;overview=true;$('result').hidden=true;$('menu').hidden=false;$('start').textContent=startLabel();$('countdown').hidden=true;audio.menu();raceHud?.reset();raceHud?.setVisible(false);actionFx?.clear();garageUI?.refreshLabel();}
+function pause(){if(!race)return;$('restart').hidden=race.time<=0;ghostPose=null;ghostView?.update(null);$('sectorHud').hidden=true;haptics.stop();powers.clear();flushCameraPreference();replayRecording.record(race,{weather,force:true});replayUI?.updateEntries();playing=false;joystick?.setEnabled(false);$('menu').hidden=false;$('start').textContent=race.time>0?resumeLabel():startLabel();powers.mode(battleMode,false,cupStage,timeTrialMode);$('modeSwitchNotice').hidden=!!cupStage||race.time<=0||race.done;if(timeTrialMode&&timeTrial.best)$('trialBestBadge').textContent='Best lap '+formatSplitTime(timeTrial.best.bestTime);audio.pause();raceHud?.setVisible(false);garageUI?.refreshLabel();}
+function startLabel(){return battleMode?'Start battle':timeTrialMode?'Start time trial':'Start race';}
+function resumeLabel(){return battleMode?'Resume battle':timeTrialMode?'Resume time trial':'Resume race';}
+function reset(){$('restart').hidden=true;$('modeSwitchNotice').hidden=true;timeTrial.reset();ghostPose=null;ghostView?.update(null);$('sectorHud').hidden=true;$('trialResult').hidden=true;$('sectorResults').hidden=true;haptics.stop();powers.clear();powers.mode(battleMode,false,cupStage,timeTrialMode);flushCameraPreference();replayRecording.reset();replayUI?.updateEntries();presentation.reset();orbit.ready=false;previewLens.reset();lookAhead.reset();acc=0;$('racers').disabled=!!cupStage||timeTrialMode;$('difficulty').disabled=!!cupStage||timeTrialMode;raceFx?.reset();race=createRace(track,{count:racerCount,difficulty:opponentDifficulty,battle:battleMode});race.grip=circuitGrip(weather);playing=false;joystick?.setEnabled(false);countdown=0;finishShown=false;overview=true;$('result').hidden=true;$('menu').hidden=false;$('start').textContent=startLabel();$('countdown').hidden=true;audio.menu();raceHud?.reset();raceHud?.setVisible(false);actionFx?.clear();garageUI?.refreshLabel();}
 function gamepadCamera(dt,g){
  if(!g){lastR3=false;return;}
  const r3=g.buttons[11]?.pressed;if(r3&&!lastR3)camMode^=1;lastR3=r3;
@@ -686,14 +706,14 @@ function updateCupAdvance(dt=0){
  banner.hidden=false;const message='Next race in '+cupAdvance.remaining+'s';if(banner.textContent!==message)banner.textContent=message;
 }
 function onFinish(){if(finishShown)return;ghostPose=null;ghostView?.update(null);$('sectorHud').hidden=true;renderSectorResults($('sectorResults'),timeTrial);
- const resultRace=race,note=$('trialResult');note.hidden=true;void timeTrial.finish(race,weather).then(saved=>{if(race!==resultRace||!saved)return;note.hidden=false;note.textContent=saved.saved?(saved.persistent?'New personal-best ghost saved':'Ghost best saved for this session')+' · '+formatSplitTime(saved.record.bestTime):'Ghost PB '+formatSplitTime(saved.record.bestTime);}).catch(()=>{});
+ const resultRace=race,note=$('trialResult');note.hidden=true;void timeTrial.finish(race,weather).then(saved=>{if(race!==resultRace||!saved)return;note.hidden=false;note.textContent=saved.saved?(saved.persistent?(timeTrialMode?'New best-lap ghost saved':'New personal-best ghost saved'):'Ghost best saved for this session')+' · '+formatSplitTime(saved.record.bestTime):(timeTrialMode?'Best lap ':'Ghost PB ')+formatSplitTime(saved.record.bestTime);}).catch(()=>{});
  haptics.stop();replayRecording.record(race,{weather,force:true});replayUI?.updateEntries();finishShown=true;playing=false;joystick?.setEnabled(false);const c=race.cars[race.playerIndex];audio.finish(c.rank);actionFx?.celebrate(c);raceHud?.setVisible(false);powers.clear();
  finishShow=createFinishShow(race,reducedMotion.matches);skipArmed=false;
  $('finishShow').hidden=false;$('finishTitle').textContent=finishTitle(race);
  $('flagTime').textContent=chosenCircuit.name+' · '+formatResultTime(c.finishTime);
  $('skipFinish').focus({preventScroll:true});
- $('racers').disabled=!!cupStage;$('difficulty').disabled=!!cupStage;updateResultsRoster();
- cupAdvance?.cancel();cupAdvance=null;$('resultTitle').textContent='Race finished';$('positionCaption').textContent='Your position';$('timeCaption').textContent='Race time';$('raceStandingsTitle').textContent='Classification';$('cupAutoStatus').hidden=true;let finalCup=null;
+ $('racers').disabled=!!cupStage||timeTrialMode;$('difficulty').disabled=!!cupStage||timeTrialMode;updateResultsRoster();
+ cupAdvance?.cancel();cupAdvance=null;$('resultTitle').textContent=timeTrialMode?'Time trial finished':'Race finished';$('positionCaption').textContent='Your position';$('timeCaption').textContent='Race time';$('raceStandingsTitle').textContent='Classification';$('cupAutoStatus').hidden=true;let finalCup=null;
  if(cupStage){const cupResult=submitChampionshipResult(cupStage,race,weather);$('cupResult').hidden=false;
   if(cupResult.ok&&cupResult.completed){$('resultTitle').textContent='Cup complete';finalCup=cupResult;}
   if(cupResult.ok&&cupResult.nextStage)cupAdvance=createChampionshipAdvance(cupResult,loadCupStage);
@@ -774,24 +794,25 @@ function frame(t){if(warmInProgress||startPending){last=t;requestAnimationFrame(
  fitShadow(center,d);updateFrustum();syncCars(replayFrame?0:racing||finishShow?dt:0,renderCars,displayRace);ghostView?.update(ghostPose,visualPlayer,race.time);
  spectacle?.update(displayRace,renderCars,camera);headlights?.update(renderCars.filter(c=>respawnVisible(displayRace.cars[c.id],displayRace.time)));bridgeVisibility?.update(camera,visualPlayer,dt,mode==='follow');sceneryOcclusion?.update(camera,visualPlayer,dt,mode==='follow');
  detailClock+=dt;if(detailClock>.24){detailClock=0;syncTrees();}shadowClock+=dt;if(shadowClock>2.5){shadowClock=0;if(renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=true;}
- circuitHorizon?.update(t*.001,camera);cascadeWeatherSky?.update(t*.001);sceneLife?.update(t*.001,camera);circuitLife?.update(t*.001);displayActionFx?.update(replayFrame?displayDt:playing||finishShown?dt:0,{camera,height:renderer.domElement.height,player:visualPlayer,halfWidth:track.width*.5,weather:lookWeather,racing:racing||replayMoving,revs:playing?revs:null});
+ circuitHorizon?.update(t*.001,camera);cascadeWeatherSky?.update(t*.001);sceneLife?.update(t*.001,camera);circuitLife?.update(t*.001);displayActionFx?.update(replayFrame?displayDt:playing||finishShown?dt:0,{camera,height:sceneRenderHeight(),player:visualPlayer,halfWidth:track.width*.5,weather:lookWeather,racing:racing||replayMoving,revs:playing?revs:null});
  updateStartLamps();postFx?.setSpeed((racing||replayMoving)&&!tiltPreviewOpen()?Math.hypot(player.vx,player.vz):0);
+ postFx?.setVehicles(projectVehicleFocus(camera,renderCars,c=>respawnVisible(displayRace.cars[c.id],displayRace.time),vehicleFocusRects));
  renderer.info.autoReset=false;renderer.info.reset();renderTilt(replayFrame?center:cameraFocus);copyTiltPreview(t,renderer.domElement);stats.triangles=renderer.info.render.triangles;stats.calls=renderer.info.render.calls;stats.ms=frameMs;stats.fps=1000/frameMs;if(qa&&qaSamples.length<120)qaSamples.push({dt:raw*1000,triangles:stats.triangles,calls:stats.calls});
  }else{fallbackFrame(renderCars,displayRace,lookWeather,dt);copyTiltPreview(t,ctx2.canvas);}
  const right=camera?.matrixWorld.elements,replayInput=replayFrame?{throttle:replayFrame.throttle,steer:player.steer,brake:0,handbrake:0}:inp;
  audio.update(player,replayInput,lookWeather,{dt:displayDt||dt,cars:displayRace.cars,playerIndex:displayRace.playerIndex,right:right?{x:right[0],z:right[2]}:null,countdown:playing?countdown:0,halfWidth:track.width*.5,gravel:track.gravel,surface:hazard?.active?hazard.kind:undefined,biome:track.biome,track});if(qaLimit&&qaFrames>=qaLimit)document.body.dataset.qaDone='true';
 
- hudClock+=raw;if(hudClock>.25){hudClock=0;updateSectorHud($('sectorHud'),timeTrial,race.time,racing&&!replay.active);$('lap').textContent=Math.min(5,player.lap+1)+'/5';$('pos').textContent=player.rank||1;$('posTotal').textContent='/'+race.cars.length;$('speed').textContent=Math.round(Math.hypot(player.vx,player.vz)*3.6);$('time').textContent=formatTime(finishShow?race.time:displayRace.time);$('fps').textContent=Math.round(1000/frameMs)+' FPS · '+(render3d?renderer.domElement.width+'×'+renderer.domElement.height+' · '+frameMs.toFixed(1)+'ms · '+Math.round(stats.triangles/1000)+'k tris · '+stats.calls+' draws':'2D');
+ hudClock+=raw;if(hudClock>.25){hudClock=0;updateSectorHud($('sectorHud'),timeTrial,race.time,racing&&!replay.active);$('lap').textContent=Math.min(5,player.lap+1)+'/5';$('pos').textContent=player.rank||1;$('posTotal').textContent='/'+race.cars.length;$('speed').textContent=Math.round(Math.hypot(player.vx,player.vz)*3.6);$('time').textContent=formatTime(finishShow?race.time:displayRace.time);$('fps').textContent=Math.round(1000/frameMs)+' FPS · '+(render3d?Math.round((tiltPreviewOpen()?960:viewBox.width)*(sceneRenderRatio??1))+'×'+sceneRenderHeight()+' → '+renderer.domElement.width+'×'+renderer.domElement.height+' · '+frameMs.toFixed(1)+'ms · '+Math.round(stats.triangles/1000)+'k tris · '+stats.calls+' draws':'2D');
   if(render3d&&profile==='auto'&&!qa&&playing){
    // Avoid permanently degrading resolution from startup spikes. Reclaim
    // sharpness when hardware has sustained headroom, with hysteresis.
    adaptiveWarm+=.25;
    if(adaptiveWarm>2){const quality=classifyFrame(frameMs);adaptiveFast=quality==='healthy'?adaptiveFast+.25:0;adaptiveSlow=quality==='slow'?adaptiveSlow+.25:0;
-    let ratio=renderer.getPixelRatio(),next=ratio;const limits=renderLimits();
+    let ratio=sceneRenderRatio??renderer.getPixelRatio(),next=ratio;const limits=renderLimits();
     if(adaptiveSlow>=1){
      // Remove bloom's full-screen passes first, before sacrificing scene resolution.
-     if(mobile&&postFx?.state.bloom){postFx.setBloom(false);headlights?.setEconomy(true);}else next=resolutionStep(ratio,limits,-1);adaptiveSlow=adaptiveFast=0;
-    }else if(adaptiveFast>=3){next=resolutionStep(ratio,limits,1);if(Math.abs(next-ratio)>.005){adaptiveSlow=adaptiveFast=0;}else if(adaptiveFast>=6&&mobile&&bloomRetry&&!postFx?.state.bloom){postFx?.setBloom(true);headlights?.setEconomy(false);bloomRetry=false;adaptiveFast=adaptiveSlow=0;}}
+     if(postFx?.state.bloom){postFx.setBloom(false);if(mobile)headlights?.setEconomy(true);}else next=resolutionStep(ratio,limits,-1);adaptiveSlow=adaptiveFast=0;
+    }else if(adaptiveFast>=3){next=resolutionStep(ratio,limits,1);if(Math.abs(next-ratio)>.005){adaptiveSlow=adaptiveFast=0;}else if(adaptiveFast>=6&&bloomRetry&&!postFx?.state.bloom){postFx?.setBloom(true);if(mobile)headlights?.setEconomy(false);bloomRetry=false;adaptiveFast=adaptiveSlow=0;}}
     if(Math.abs(next-ratio)>.005){sizeGameRenderer(next);}
    }
   }
@@ -823,8 +844,28 @@ function setupControls(){
  const openAdvanced=visible=>{advanced.dataset.open=String(visible);for(const e of document.querySelectorAll('#menu .menu-top,#menu #raceMode,#menu .menu-intro,#menu .menu-settings,#menu .menu-footer'))e.inert=visible;advancedOpen.setAttribute('aria-expanded',String(visible));if(visible)$('advancedClose').focus({preventScroll:true});else advancedOpen.focus({preventScroll:true});};
  advancedOpen.onclick=()=>openAdvanced(true);$('advancedClose').onclick=()=>openAdvanced(false);
  const list=$('circuit');let pendingCircuit=null,pendingWeather=null,previewSeq=0;const previewCache=new Map([[chosenCircuit.id,track]]);
- const syncStartLabel=()=>{$('start').textContent=pendingCircuit?(battleMode?'Load battle':'Load circuit'):race.time>0&&!race.done?(battleMode?'Resume battle':'Resume race'):startLabel();};
- const refreshCircuitList=()=>{list.replaceChildren(...CIRCUITS.map(t=>new Option(t.name,t.id)),...listPlayableCustomCircuits().map(t=>new Option('Custom · '+t.name,t.id)));list.value=chosenCircuit.id;pendingCircuit=null;pendingWeather=null;$('weather').value=weather;drawCoursePreview(track,chosenCircuit);syncStartLabel();};
+ const syncStartLabel=()=>{$('start').textContent=pendingCircuit?(battleMode?'Load battle':timeTrialMode?'Load time trial':'Load circuit'):race.time>0&&!race.done?resumeLabel():startLabel();};
+ let bestBadgeSeq=0;
+ async function refreshTrialBest(){
+  const badge=$('trialBestBadge'),seq=++bestBadgeSeq;badge.hidden=!timeTrialMode;
+  if(!timeTrialMode)return;
+  const route=previewCache.get(pendingCircuit||chosenCircuit.id);
+  if(!route){badge.textContent='Best lap ghost';return;}
+  badge.textContent='Checking best lap…';
+  try{const best=await timeTrial.bestLapFor(route,pendingWeather||weather);if(seq===bestBadgeSeq&&timeTrialMode)badge.textContent=best?'Best lap '+formatSplitTime(best.bestTime):'Best lap ghost · first run';}
+  catch{if(seq===bestBadgeSeq)badge.textContent='Best lap ghost';}
+ }
+ function syncModeOptions(){
+  $('raceSetupTitle').textContent=timeTrialMode?'Time trial setup':battleMode?'Battle setup':'Race setup';
+  $('racerOption').hidden=timeTrialMode;$('difficultyOption').hidden=timeTrialMode;
+  $('racers').disabled=!!cupStage||timeTrialMode||(race.time>0&&!race.done);
+  $('difficulty').disabled=!!cupStage||timeTrialMode;
+  $('racers').value=String(racerCount);
+  $('racerBadge').textContent=timeTrialMode?'Solo · PB ghost':racerCount+' racers';
+  $('posTotal').textContent='/'+racerCount;
+  void refreshTrialBest();
+ }
+ const refreshCircuitList=()=>{list.replaceChildren(...CIRCUITS.map(t=>new Option(t.name,t.id)),...listPlayableCustomCircuits().map(t=>new Option('Custom · '+t.name,t.id)));list.value=chosenCircuit.id;pendingCircuit=null;pendingWeather=null;$('weather').value=weather;drawCoursePreview(track,chosenCircuit);syncStartLabel();void refreshTrialBest();};
  refreshCircuitList();$('weather').value=weather;
  const loadCircuit=id=>{const spec=isCustomCircuitId(id)?readCustomCircuit(id):getCircuit(id);if(!spec)return;navigateToCircuit(circuitLaunchURL(location.href,id,{...launchSettings(),weather:id===pendingCircuit?pendingWeather:spec.weather}),spec.name);};
 
@@ -834,8 +875,8 @@ function setupControls(){
  $('exitCup').hidden=!cupStage;$('exitCup').onclick=exitCup;
  list.onchange=async()=>{const id=list.value,seq=++previewSeq,spec=isCustomCircuitId(id)?readCustomCircuit(id):getCircuit(id);if(!spec)return;
   pendingCircuit=id===chosenCircuit.id?null:id;pendingWeather=pendingCircuit?spec.weather:null;$('weather').value=pendingWeather||weather;syncStartLabel();$('courseName').textContent=spec.name;$('courseDescription').textContent='Preparing route map…';
-  try{let route=isCustomCircuitId(id)?null:previewCache.get(id);if(!route){route=id==='cascade'?await jsonAsset('./assets/hero/hero-route.json').then(d=>{const t=prepareHeroRoute(d);t.stuntGap=true;return t;}):makeCircuitRoute(spec);route.surfaceSectors=planCircuitSurfaces(route,spec);route.hazards=planCircuitHazards(route,spec);previewCache.set(id,route);}
-  if(seq===previewSeq)drawCoursePreview(route,spec);}
+  try{let route=isCustomCircuitId(id)?null:previewCache.get(id);if(!route){route=id==='cascade'?await jsonAsset('./assets/hero/hero-route.json').then(d=>{const t=prepareHeroRoute(d);t.stuntGap=true;t.id='cascade';return t;}):makeCircuitRoute(spec);route.surfaceSectors=planCircuitSurfaces(route,spec);route.hazards=planCircuitHazards(route,spec);previewCache.set(id,route);}
+  if(seq===previewSeq){drawCoursePreview(route,spec);void refreshTrialBest();}}
   catch(error){if(seq===previewSeq)$('courseDescription').textContent='Could not preview this layout. Choose another circuit.';}
  };
  const editorContainer=$('editorContainer'),libraryContainer=$('customTracksContainer');let editor,library;
@@ -852,25 +893,34 @@ function setupControls(){
 
  if(launchIntent){$('autoThrottle').checked=launchIntent.autoThrottle;$('cornerAssist').checked=launchIntent.cornerAssist;}else if(mobile)$('autoThrottle').checked=false;
  $('difficulty').value=opponentDifficulty;$('difficulty').disabled=false;$('difficulty').onchange=()=>{const value=$('difficulty').value;if(!setRaceDifficulty(race,value))return;opponentDifficulty=value;try{localStorage.setItem('drive-maniac-opponent-difficulty-v13',value);}catch{}};
- powers.mode(battleMode,false,cupStage);
+ powers.mode(battleMode,false,cupStage,timeTrialMode);
  function chooseMode(value){
-  if(cupStage||playing||battleMode===value||$('racers').disabled)return;
-  battleMode=value;
-  if(battleMode&&racerCount===1){racerCount=2;$('racers').value='2';}
-  $('racerBadge').textContent=racerCount===1?'Solo':racerCount+' racers';
-  $('posTotal').textContent='/'+racerCount;
-  reset();syncStartLabel();
+  if(cupStage||playing||replay.active||value===(timeTrialMode?'trial':battleMode?'battle':'race'))return;
+  if(!timeTrialMode)normalRacerCount=Math.max(2,racerCount);
+  battleMode=value==='battle';timeTrialMode=value==='trial';
+  racerCount=timeTrialMode?1:normalRacerCount;
+  try{localStorage.setItem('drive-maniac-mode-v54',value);if(!timeTrialMode)localStorage.setItem('drive-maniac-racer-count',String(racerCount));}catch{}
+  // The paused-race warning is visible before switching; selecting another
+  // mode intentionally starts a fresh setup, not an in-progress rule change.
+  reset();syncModeOptions();syncStartLabel();
  }
- $('classicMode').onclick=()=>chooseMode(false);
- $('battleMode').onclick=()=>chooseMode(true);
- $('racers').value=String(racerCount);$('racers').onchange=()=>{racerCount=clamp(Math.round(Number($('racers').value)||5),1,10);try{localStorage.setItem('drive-maniac-racer-count',String(racerCount));}catch{}$('racerBadge').textContent=racerCount===1?'Solo':racerCount+' racers';$('posTotal').textContent='/'+racerCount;reset();syncStartLabel();};$('racerBadge').textContent=racerCount===1?'Solo':racerCount+' racers';$('posTotal').textContent='/'+racerCount;
+ $('classicMode').onclick=()=>chooseMode('race');
+ $('battleMode').onclick=()=>chooseMode('battle');
+ $('timeTrialMode').onclick=()=>chooseMode('trial');
+ $('racers').onchange=()=>{
+  const count=clamp(Math.round(Number($('racers').value)||5),1,10);
+  if(count===1&&!cupStage){chooseMode('trial');return;}
+  racerCount=normalRacerCount=Math.max(2,count);try{localStorage.setItem('drive-maniac-racer-count',String(racerCount));}catch{}
+  reset();syncModeOptions();syncStartLabel();
+ };
+ syncModeOptions();
  joystick=new FloatingJoystick({zone:$('joystickZone'),base:$('joystickBase'),knob:$('joystickKnob'),onCamera:({dx,dy,zoom,rotation})=>{distance=clamp(distance*zoom,.40,2.2);yaw+=dx*.005+rotation;elev=clamp(elev+dy*.004,.38,1.53);rememberCamera();}});
  joystick.setEnabled(false);
  // Controls are not selectable text or long-press context-menu targets.
  document.addEventListener('contextmenu',e=>{if(e.target.closest('button,#joystickZone,canvas'))e.preventDefault();});
  document.addEventListener('selectstart',e=>{if(e.target.closest('button,#joystickZone,canvas,.hud'))e.preventDefault();});
  $('skipFinish').onclick=showResults;
- $('start').onclick=()=>{advanced.dataset.open='false';advancedOpen.setAttribute('aria-expanded','false');return pendingCircuit?loadCircuit(pendingCircuit):start();};$('menuButton').onclick=()=>replay.active?closeRaceReplay():playing?pause():start();$('restart').onclick=()=>{reset();refreshCircuitList();};$('again').onclick=()=>{if(cupStage){exitCup();return;}reset();refreshCircuitList();$('start').focus({preventScroll:true});};$('graphics').onchange=e=>configureGraphics(e.target.value);$('weather').onchange=e=>{if(pendingCircuit){pendingWeather=e.target.value;return;}configureWeather(e.target.value);};configureTiltControls();$('sound').onchange=e=>{audio.setEnabled(e.target.checked);storePref('sound',e.target.checked);};$('music').onchange=e=>{audio.setMusicEnabled(e.target.checked);storePref('music',e.target.checked);};
+ $('start').onclick=()=>{advanced.dataset.open='false';advancedOpen.setAttribute('aria-expanded','false');return pendingCircuit?loadCircuit(pendingCircuit):start();};$('menuButton').onclick=()=>replay.active?closeRaceReplay():playing?pause():start();$('restart').onclick=()=>{reset();refreshCircuitList();syncModeOptions();};$('again').onclick=()=>{if(cupStage){exitCup();return;}reset();refreshCircuitList();syncModeOptions();$('start').focus({preventScroll:true});};$('graphics').onchange=e=>configureGraphics(e.target.value);$('weather').onchange=e=>{if(pendingCircuit){pendingWeather=e.target.value;void refreshTrialBest();return;}configureWeather(e.target.value);void refreshTrialBest();};configureTiltControls();$('sound').onchange=e=>{audio.setEnabled(e.target.checked);storePref('sound',e.target.checked);};$('music').onchange=e=>{audio.setMusicEnabled(e.target.checked);storePref('music',e.target.checked);};
  const vibrationToggle=$('vibrationEnabled');vibrationToggle.checked=vibrationPref.enabled;
  vibrationToggle.onchange=()=>{vibrationPref={...vibrationPref,enabled:vibrationToggle.checked};try{tiltStorage?.setItem(VIBRATION_KEY,vibrationPref.enabled?'on':'off');}catch{}haptics.configure(vibrationPref);};
  addEventListener('drive-maniac-vibration-change',e=>{vibrationPref={...vibrationPref,strength:Number.isFinite(e.detail?.strength)?e.detail.strength:readVibration(tiltStorage).strength};haptics.configure(vibrationPref);});
@@ -917,13 +967,13 @@ $('resetCamera').onclick=()=>{clearTimeout(cameraSaveTimer);cameraSaveTimer=0;sa
   if(!overview&&!qa)distance=clamp(distance*startDistance(next.aspect)/startDistance(viewAspect),.40,2.2);
   if(rotated){joystick?.clear();fingers.clear();drag=null;pinch=0;}
   viewBox=next;viewAspect=next.aspect;
-  if(renderer&&camera){const limits=renderLimits();sizeGameRenderer(resolutionStep(frameResize.requestedRatio(renderer),limits,0));}
+  if(renderer&&camera){const limits=renderLimits();sizeGameRenderer(resolutionStep(pendingSceneRatio??sceneRenderRatio??renderer.getPixelRatio(),limits,0));}
  });
  addEventListener('blur',()=>{haptics.stop();powers.clear();Object.keys(keys).forEach(k=>keys[k]=false);joystick?.clear();});
 }
 async function init(){
  void enforceFullscreenPolicy(document,window.screen,mobile);
- try{await prepareGarageCatalog();profile=qa?'benchmark':launchIntent?.graphics||profile;if(qa&&circuitQuery.get('weather'))weather=circuitQuery.get('weather');loading(.04,'Preparing '+chosenCircuit.name);const routeReady=(chosenCircuit.id==='cascade'?jsonAsset('./assets/hero/hero-route.json').then(data=>{const r=prepareHeroRoute(data);r.stuntGap=true;r.id='cascade';return r;}):Promise.resolve().then(()=>makeCircuitRoute(chosenCircuit))).then(r=>{track=r;track.name=chosenCircuit.name;track.surfaceSectors=planCircuitSurfaces(track,chosenCircuit);track.hazards=planCircuitHazards(track,chosenCircuit);if(!track.bounds){let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;for(const p of track.samples){minX=Math.min(minX,p.x);minZ=Math.min(minZ,p.z);maxX=Math.max(maxX,p.x);maxZ=Math.max(maxZ,p.z);}track.bounds={width:maxX-minX+30,depth:maxZ-minZ+30,centerX:(maxX+minX)/2,centerZ:(maxZ+minZ)/2};}if(qa)racerCount=clamp(Math.round(Number(new URLSearchParams(location.search).get('racers'))||5),1,10);race=createRace(track,{count:racerCount,difficulty:opponentDifficulty,battle:battleMode});race.grip=circuitGrip(weather);setupControls();prog('route',1);});
+ try{await prepareGarageCatalog();profile=qa?'benchmark':launchIntent?.graphics||profile;if(qa&&circuitQuery.get('weather'))weather=circuitQuery.get('weather');loading(.04,'Preparing '+chosenCircuit.name);const routeReady=(chosenCircuit.id==='cascade'?jsonAsset('./assets/hero/hero-route.json').then(data=>{const r=prepareHeroRoute(data);r.stuntGap=true;r.id='cascade';return r;}):Promise.resolve().then(()=>makeCircuitRoute(chosenCircuit))).then(r=>{track=r;track.name=chosenCircuit.name;track.surfaceSectors=planCircuitSurfaces(track,chosenCircuit);track.hazards=planCircuitHazards(track,chosenCircuit);if(!track.bounds){let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;for(const p of track.samples){minX=Math.min(minX,p.x);minZ=Math.min(minZ,p.z);maxX=Math.max(maxX,p.x);maxZ=Math.max(maxZ,p.z);}track.bounds={width:maxX-minX+30,depth:maxZ-minZ+30,centerX:(maxX+minX)/2,centerZ:(maxZ+minZ)/2};}if(qa){racerCount=clamp(Math.round(Number(new URLSearchParams(location.search).get('racers'))||5),1,10);timeTrialMode=false;battleMode=false;}race=createRace(track,{count:racerCount,difficulty:opponentDifficulty,battle:battleMode});race.grip=circuitGrip(weather);setupControls();prog('route',1);});
  try{await build3D(routeReady);const qaDrive=qa?Math.min(18000,Number(new URLSearchParams(location.search).get('drive'))||0):0;for(let i=0;i<qaDrive;i++)stepRace(race,{},DT,{autopilot:true});}catch(err){console.error('3D renderer unavailable:',err);await routeReady;setupFallback();try{await applyGarageSelection(garageConfig,{persist:false});}catch{await applyGarageSelection({...garageConfig,preset:'original'},{persist:false});}await bounded(()=>audio.prepare?.(),1700);}
  bootReady=true;loading(1,'Ready');$('menu').hidden=Boolean(qa||launchIntent);if(qa||!launchIntent)loadPanel.hidden=true;
  if(!qa&&launchIntent){
@@ -937,7 +987,7 @@ async function init(){
   const p=routePose(track,sample,lateral);Object.assign(race.cars[race.playerIndex],p,{y:p.y+rampElevation(sample,track),yaw:num('carYaw',p.yaw),progress:sample,distance:(sample-START_LINE+track.n)%track.n,lateral,vx:0,vz:0,air:false});
   overview=false;yaw=num('yaw',qa==='bridge'?.5:p.yaw+Math.PI);elev=clamp(num('elev',qa==='bridge'?1.43:.66),.38,1.53);distance=clamp(num('zoom',qa==='bridge'?1.35:startDistance(viewAspect)/CHASE_DISTANCE),.40,2.2);
  }}last=performance.now();requestAnimationFrame(frame);
- window.__driveManiac={get garage(){return {config:{...garageConfig},model:activeGarageModel.id,models:garageModels.map(m=>m.id),alternate:!!alternateParts}},get warmup(){return {pending:warmInProgress||startPending,diagnostics:warmDiagnostics,lastWarmKey}},get championship(){return cupStage},get circuit(){return chosenCircuit},get race(){return race},get timeTrial(){return {best:timeTrial.best?.bestTime??null,ghost:!!ghostPose,splits:timeTrial.timer?.splits.slice()||[],mixedWeather:timeTrial.mixedWeather}},get replay(){return {active:replay.active,available:replay.available,time:replay.time,frames:replayRecording.frameCount,mode:replay.mode}},get tilt(){return {...tiltSettings,comparing:tiltCompare,previewOpen:tiltPreviewOpen()}},track,step:(n=1)=>{for(let i=0;i<n;i++){stepRace(race,{},DT,{autopilot:true});replayRecording.record(race,{weather,throttle:1});}return race.time;},get renderer(){return renderer},get camera(){return camera},get metrics(){return {...stats,samples:qaSamples.slice(0,120)}},get scene(){return scene},get mode(){return render3d?'3d':'2d'},get input(){return input()},get view(){return {yaw,elev,distance,actualYaw:orbit.yaw,actualElevation:orbit.elevation,actualDistance:orbit.distance,fov:camera?.fov,previewFov:previewLens.fov}},get audio(){return audio.state},get effects(){return {post:postOn?postFx?.state:null,action:actionFx?.alive,lamps:lampState}},get viewport(){return {...viewBox,handheld:mobile,nativeFullscreen:!!document.fullscreenElement}},get visualPlayer(){return renderCars?.[race.playerIndex]??race.cars[race.playerIndex]},get cameraTarget(){return cameraCenter.toArray()},get headlamps(){return headlights?{enabled:headlights.enabled,count:headlights.activeCount,poses:headlights.beams.filter(l=>l.visible).map(l=>({position:l.position.toArray(),target:l.target.position.toArray(),intensity:l.intensity}))}:null},get scenery(){return customWorld?.stats},get horizon(){return circuitHorizon?.stats},get occlusion(){return sceneryOcclusion?.state},get bridge(){return bridgeVisibility?{...bridgeVisibility.state,overlayCount:bridgeVisibility.overlayCount}:null},get joystick(){return {active:joystick?.active,vector:{...joystick?.vector}}},bakeCornerProbe,reset};document.body.dataset.ready='true';
+ window.__driveManiac={get garage(){return {config:{...garageConfig},model:activeGarageModel.id,models:garageModels.map(m=>m.id),alternate:!!alternateParts}},get warmup(){return {pending:warmInProgress||startPending,diagnostics:warmDiagnostics,lastWarmKey}},get championship(){return cupStage},get circuit(){return chosenCircuit},get race(){return race},get raceMode(){return timeTrialMode?'trial':battleMode?'battle':'race'},get timeTrial(){return {lapMode:timeTrialMode,best:timeTrial.best?.bestTime??null,ghost:!!ghostPose,splits:timeTrial.timer?.splits.slice()||[],mixedWeather:timeTrial.mixedWeather}},get replay(){return {active:replay.active,available:replay.available,time:replay.time,frames:replayRecording.frameCount,mode:replay.mode}},get tilt(){return {...tiltSettings,comparing:tiltCompare,previewOpen:tiltPreviewOpen()}},track,step:(n=1)=>{for(let i=0;i<n;i++){stepRace(race,{},DT,{autopilot:true});replayRecording.record(race,{weather,throttle:1});}return race.time;},get renderer(){return renderer},get camera(){return camera},get metrics(){return {...stats,samples:qaSamples.slice(0,120)}},get scene(){return scene},get mode(){return render3d?'3d':'2d'},get input(){return input()},get view(){return {yaw,elev,distance,actualYaw:orbit.yaw,actualElevation:orbit.elevation,actualDistance:orbit.distance,fov:camera?.fov,previewFov:previewLens.fov}},get audio(){return audio.state},get effects(){return {post:postOn?postFx?.state:null,action:actionFx?.alive,lamps:lampState}},get viewport(){return {...viewBox,handheld:mobile,nativeFullscreen:!!document.fullscreenElement}},get visualPlayer(){return renderCars?.[race.playerIndex]??race.cars[race.playerIndex]},get cameraTarget(){return cameraCenter.toArray()},get headlamps(){return headlights?{enabled:headlights.enabled,count:headlights.activeCount,poses:headlights.beams.filter(l=>l.visible).map(l=>({position:l.position.toArray(),target:l.target.position.toArray(),intensity:l.intensity}))}:null},get scenery(){return customWorld?.stats},get horizon(){return circuitHorizon?.stats},get occlusion(){return sceneryOcclusion?.state},get bridge(){return bridgeVisibility?{...bridgeVisibility.state,overlayCount:bridgeVisibility.overlayCount}:null},get joystick(){return {active:joystick?.active,vector:{...joystick?.vector}}},bakeCornerProbe,reset};document.body.dataset.ready='true';
  }catch(e){console.error(e);msg.textContent='Unable to load the circuit. Please refresh.';document.body.dataset.ready='error';}
 }
 init();

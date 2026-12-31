@@ -26,3 +26,10 @@ test('championship uses locked settings and preserves round/session; editor Load
  assert.equal(readCircuitLaunch(url,'alpine').graphics,'high');
  assert.equal(readCircuitLaunch(circuitLaunchURL('https://game.test/','custom-1234'),'custom-1234').cornerAssist,false);
 });
+
+test('Time Trial survives circuit navigation, is exclusive of Battle, and is excluded from championship intent',()=>{
+ const u=circuitLaunchURL('https://game.test/?track=cascade&dmbattle=1','neon',{timeTrial:true,battle:true,weather:'rain'});
+ assert.deepEqual(readCircuitLaunch(u,'neon'),{timeTrial:true,weather:'rain',graphics:null,cornerAssist:false,autoThrottle:false});
+ assert.equal(new URL(u).searchParams.has('dmbattle'),false);assert.equal(new URL(clearCircuitLaunch(u)).searchParams.has('dmtrial'),false);
+ const c=circuitLaunchURL('https://game.test/?cup=ok&round=0','neon',{championship:true,timeTrial:true});assert.equal(readCircuitLaunch(c,'neon').timeTrial,undefined);
+});

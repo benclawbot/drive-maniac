@@ -45,17 +45,17 @@ export function createPowerHud(doc,mobile,controllable){
    input.boost=pending.delete('boost');input.fire=pending.delete('fire');
   },
   clear(){pending.clear();expires=0;root.hidden=true;notice.hidden=true;},
-  mode(battle,locked,cup){
+  mode(battle,locked,cup,trial=false){
    $('raceMode').hidden=false;
    attr($('championshipButton'),'aria-pressed',!!cup);
    $('battleRules').hidden=!battle;
-   for(const id of ['classicMode','battleMode']){
-    $(id).disabled=locked||!!cup;
-    attr($(id),'aria-pressed',!cup&&battle===(id==='battleMode'));
+   for(const id of ['classicMode','battleMode','timeTrialMode']){
+    $(id).disabled=!!cup;
+    attr($(id),'aria-pressed',!cup&&(trial?id==='timeTrialMode':battle?id==='battleMode':id==='classicMode'));
    }
    const help=mobile?'Tap Boost once per lap.'+(battle?' Tap the weapon to fire.':''):
     'One boost per lap. Keyboard · Shift to boost'+(battle?', E to fire':'')+', Space to drift. Joypad · A to boost'+(battle?', B to fire':'')+', X for handbrake.';
-   text($('powerHelp'),help+(locked&&!cup?' Restart to change modes.':''));
+   text($('powerHelp'),help+(trial?' Your fastest completed lap becomes your ghost.':''));
    $('racers').querySelector('option[value="1"]').disabled=battle;
   },
   event(e,race){

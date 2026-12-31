@@ -55,6 +55,58 @@ export const VIVID_GRADE_GLSL=`
 `;
 export const speedEffect=speed=>{const k=Math.max(0,Math.min(1,(speed-14)/12));return k*k;};
 
+export const VEHICLE_FOCUS_LIMIT=10;
+const focusCorner=new T.Vector3();
+export function projectVehicleFocus(camera,cars,visible=()=>true,output=[]){
+ let n=0;
+ for(const car of cars){
+  if(n>=VEHICLE_FOCUS_LIMIT||!visible(car))continue;
+  // Include vehicle suspension, body, wing and all wheels, irrespective of
+  // heading or the camera's look-ahead offset. Conservative bounds avoid
+  // dragging part of a bright livery into surrounding motion blur.
+  let l=Infinity,b=Infinity,r=-Infinity,t=-Infinity,behind=false;
+  for(const dx of [-2.45,2.45])for(const dy of [-.3,1.65])for(const dz of [-2.45,2.45]){
+   focusCorner.set(car.x+dx,car.y+dy,car.z+dz).applyMatrix4(camera.matrixWorldInverse);
+   if(focusCorner.z>=-camera.near){behind=true;continue;}
+   focusCorner.applyMatrix4(camera.projectionMatrix);
+   l=Math.min(l,focusCorner.x*.5+.5);r=Math.max(r,focusCorner.x*.5+.5);
+   b=Math.min(b,focusCorner.y*.5+.5);t=Math.max(t,focusCorner.y*.5+.5);
+  }
+  if(behind){if(l===Infinity)continue;l=0;r=1;b=0;t=1;}
+  if(r<0||l>1||t<0||b>1)continue;
+  const rect=output[n]||new T.Vector4();rect.set(Math.max(0,l-.014),Math.max(0,b-.014),Math.min(1,r+.014),Math.min(1,t+.014));output[n++]=rect;
+ }
+ output.length=n;return output;
+}
+export const VEHICLE_CLARITY_GLSL=`
+  uniform vec4 vehicleFocus[10];
+  uniform int vehicleFocusCount;
+  uniform vec2 sceneTexel;
+  uniform float upscaleStrength;
+  // Broad screen-space boxes are cheap, conservative and temporally stable;
+  // a feather outside each box avoids a visible edge around the car.
+  float vehicleClarity(vec2 uv){
+   float protect=0.;
+   for(int i=0;i<10;i++){
+    if(i>=vehicleFocusCount)break;
+    vec4 box=vehicleFocus[i];
+    vec2 outside=max(max(box.xy-uv,uv-box.zw),vec2(0.));
+    protect=max(protect,1.-smoothstep(0.,.018,length(outside)));
+   }
+   return protect;
+  }
+  vec3 detailReconstruct(vec2 uv,vec3 center,float amount){
+   vec3 left=texture2D(map,uv-vec2(sceneTexel.x,0.)).rgb;
+   vec3 right=texture2D(map,uv+vec2(sceneTexel.x,0.)).rgb;
+   vec3 bottom=texture2D(map,uv-vec2(0.,sceneTexel.y)).rgb;
+   vec3 top=texture2D(map,uv+vec2(0.,sceneTexel.y)).rgb;
+   vec3 lower=min(center,min(min(left,right),min(bottom,top)));
+   vec3 upper=max(center,max(max(left,right),max(bottom,top)));
+   // Limited high frequency recovery; no overshoot, color fringe or ringing.
+   vec3 detail=center-(left+right+top+bottom)*.25;
+   return clamp(center+detail*amount,lower,upper);
+  }
+`;
 const vertexShader='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const shader=(fragmentShader,uniforms,extra={})=>new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,depthTest:false,depthWrite:false,...extra});
 const target=(w,h,extra={})=>new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,depthBuffer:false,...extra});
@@ -72,7 +124,7 @@ export function createPostFX(renderer,{mobile=false,gradeLuts=null}={}){
   c+=(texture2D(map,vUv+vec2(texel.x,0.)).rgb+texture2D(map,vUv-vec2(texel.x,0.)).rgb+texture2D(map,vUv+vec2(0.,texel.y)).rgb+texture2D(map,vUv-vec2(0.,texel.y)).rgb)*2.;
   c+=texture2D(map,vUv+texel).rgb+texture2D(map,vUv-texel).rgb+texture2D(map,vUv+vec2(texel.x,-texel.y)).rgb+texture2D(map,vUv+vec2(-texel.x,texel.y)).rgb;
   gl_FragColor=vec4(c/16.,1.);}`,{map:{value:null},texel:{value:new T.Vector2()}},{blending:T.AdditiveBlending,transparent:true});
- const uniforms={map:{value:null},glow:{value:null},gradeLut:{value:gradeLuts?.sun||null},exposure:{value:1},saturation:{value:1},contrast:{value:1},bloom:{value:0},vignette:{value:0},speed:{value:0},shadows:{value:new T.Vector3()},highlights:{value:new T.Vector3()},aspect:{value:1}};
+ const uniforms={map:{value:null},glow:{value:null},gradeLut:{value:gradeLuts?.sun||null},exposure:{value:1},saturation:{value:1},contrast:{value:1},bloom:{value:0},vignette:{value:0},speed:{value:0},shadows:{value:new T.Vector3()},highlights:{value:new T.Vector3()},aspect:{value:1},vehicleFocus:{value:Array.from({length:VEHICLE_FOCUS_LIMIT},()=>new T.Vector4())},vehicleFocusCount:{value:0},sceneTexel:{value:new T.Vector2(1,1)},upscaleStrength:{value:0}};
  const finish=shader(`varying vec2 vUv;uniform sampler2D map,glow;uniform float exposure,saturation,contrast,bloom,vignette,speed,aspect;uniform vec3 shadows,highlights;
   #ifdef DM_GRADE_LUT
    precision highp sampler3D;
@@ -83,10 +135,13 @@ export function createPostFX(renderer,{mobile=false,gradeLuts=null}={}){
    }
   #endif
   ${VIVID_GRADE_GLSL}
+  ${VEHICLE_CLARITY_GLSL}
   void main(){
    vec2 d=vUv-.5;float r=length(d*vec2(aspect,1.))/length(vec2(aspect,1.)*.5);
    vec3 c=texture2D(map,vUv).rgb;
-   float s=speed*smoothstep(.50,1.,r);
+   float clarity=(upscaleStrength>.001||speed>.001)?vehicleClarity(vUv):0.;
+   if(clarity>.001&&upscaleStrength>.001)c=detailReconstruct(vUv,c,upscaleStrength*clarity);
+   float s=speed*smoothstep(.50,1.,r)*(1.-clarity);
    if(s>.001){vec3 sum=c;for(int i=1;i<=2;i++){sum+=texture2D(map,vUv-d*s*.004*float(i)).rgb;}c=sum/3.;}
    c+=texture2D(glow,vUv).rgb*bloom;
    #ifdef DM_GRADE_LUT
@@ -98,7 +153,8 @@ export function createPostFX(renderer,{mobile=false,gradeLuts=null}={}){
    c*=1.-vignette*smoothstep(.45,1.15,r);
    gl_FragColor=vec4(c,1.);
   }`,uniforms,gradeLuts?{defines:{DM_GRADE_LUT:1,GRADE_SIZE,GRADE_MAX,GRADE_SHAPER}}:{});
- let grade=GRADES.sun,bloomOn=true,speed=0,width=0,height=0;
+ let grade=GRADES.sun,bloomOn=true,speed=0,width=0,height=0,sceneRatio=null;
+ const outputSize=new T.Vector2();
  function resize(w,h){
   if(w===width&&h===height)return;width=w;height=h;let a=w,b=h;
   for(const m of mips){a=Math.max(1,a>>1);b=Math.max(1,b>>1);m.setSize(a,b);}
@@ -114,12 +170,16 @@ export function createPostFX(renderer,{mobile=false,gradeLuts=null}={}){
   const u=uniforms;u.map.value=input.texture;u.glow.value=mips[0].texture;u.bloom.value=bloomOn?grade.bloom/levels*1.6:0;
   for(const key of ['exposure','saturation','contrast','vignette'])u[key].value=grade[key];
   u.shadows.value.fromArray(grade.shadows);u.highlights.value.fromArray(grade.highlights);u.speed.value=speed;u.aspect.value=input.width/input.height;
+  renderer.getDrawingBufferSize(outputSize);u.sceneTexel.value.set(1/input.width,1/input.height);
+  // Detail recovery only when the final output actually exceeds scene density.
+  const density=Math.min(input.width/outputSize.x,input.height/outputSize.y);
+  u.upscaleStrength.value=output?0:Math.min(.48,Math.max(0,(1-density)*1.2));
   draw(finish,output);
  }
  class FinishPass extends Pass{
   render(r,writeBuffer,readBuffer){composite(readBuffer,this.renderToScreen?null:writeBuffer);}
  }
- const prepareSceneTarget=()=>{renderer.getDrawingBufferSize(size);if(sceneTarget.width!==size.x||sceneTarget.height!==size.y)sceneTarget.setSize(size.x,size.y);return sceneTarget;};
+ const prepareSceneTarget=()=>{if(sceneRatio===null)renderer.getDrawingBufferSize(size);else{renderer.getSize(size);size.set(Math.max(1,Math.floor(size.x*sceneRatio)),Math.max(1,Math.floor(size.y*sceneRatio)));}if(sceneTarget.width!==size.x||sceneTarget.height!==size.y)sceneTarget.setSize(size.x,size.y);return sceneTarget;};
  return{
   prepareSceneTarget,
   render(scene,camera){
@@ -128,8 +188,10 @@ export function createPostFX(renderer,{mobile=false,gradeLuts=null}={}){
   },
   createPass(){return new FinishPass();},
   setWeather(w){grade=GRADES[w]||GRADES.sun;uniforms.gradeLut.value=gradeLuts?.[w]||gradeLuts?.sun||null;},
+  setSceneRatio(ratio){sceneRatio=Number.isFinite(ratio)&&ratio>0?ratio:null;},
+  setVehicles(rects){uniforms.vehicleFocusCount.value=Math.min(VEHICLE_FOCUS_LIMIT,rects.length);for(let i=0;i<uniforms.vehicleFocusCount.value;i++)uniforms.vehicleFocus.value[i].copy(rects[i]);},
   setBloom(on){bloomOn=on;},
   setSpeed(v){speed=speedEffect(v);},
-  get state(){return {bloom:bloomOn,speed,bakedGrade:!!gradeLuts};}
+  get state(){return {bloom:bloomOn,speed,bakedGrade:!!gradeLuts,sceneWidth:sceneTarget.width,sceneHeight:sceneTarget.height,vehicleFocus:uniforms.vehicleFocusCount.value};}
  };
 }
