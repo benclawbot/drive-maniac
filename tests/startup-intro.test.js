@@ -36,3 +36,11 @@ test('actual shell binds the gate and starts rendering only after initialization
  assert.match(main,/document\.body\.dataset\.ready='true';\s+const present=reason/);assert.match(main,/fullscreenHost\?\.ready\(window,present\)/);
  assert.ok(fs.statSync('assets/intro/drive-maniac-v56.mp4').size<25*1024*1024);
 });
+
+test('startup trailer is audible by default and uses one trusted launch gesture for fullscreen',()=>{
+ const root=fs.readFileSync('dist/index.html','utf8'),shell=fs.readFileSync('src/fullscreen-shell.js','utf8'),game=fs.readFileSync('src/main.js','utf8');
+ assert.doesNotMatch(root,/<video[^>]*\bmuted\b/);assert.doesNotMatch(shell,/video\.muted=true/);
+ assert.match(shell,/video\.muted=false;video\.volume=1/);assert.match(shell,/autoHandheld:true/);
+ assert.match(shell,/NotAllowedError/);assert.match(root,/id="introPlay" data-fullscreen-toggle/);
+ assert.match(shell,/attemptPlayback\(\);\}enterPreferredFullscreen\(\)/);assert.match(game,/reason==='skip'\|\|reason==='ended'/);
+});

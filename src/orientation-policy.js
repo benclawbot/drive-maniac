@@ -27,7 +27,8 @@ export async function enforceFullscreenPolicy(doc,screen,handheld,request=false)
 const FULLSCREEN_KEY='drive-maniac-fullscreen-preference-v55';
 // Native fullscreen ends when a page navigates. Preserve intent per tab,
 // re-arm on the next track page's trusted gesture, not on a timer or fake click.
-export function createFullscreenController(doc,win,handheld){
+export function createFullscreenController(doc,win,handheld,{autoHandheld=false}={}){
+ const autoEntry=!handheld||autoHandheld;
  const events=['pointerdown','pointerup','keydown','click'],changes=['fullscreenchange','webkitfullscreenchange'];
  let storage;try{storage=win.sessionStorage;}catch{}
  let preferred=true;try{preferred=storage?.getItem(FULLSCREEN_KEY)!=='off';}catch{}
@@ -39,7 +40,7 @@ export function createFullscreenController(doc,win,handheld){
  const snapshot=()=>({fullscreen:isFull(),supported,preferred,attempted,pending:!!pending});
  const notify=()=>{const state=snapshot();for(const listener of listeners)listener(state);};
  const disarm=()=>{for(const input of inputDocuments)for(const name of events)input.removeEventListener?.(name,onGesture,true);};
- const arm=input=>{if(supported&&preferred&&!handheld&&!attempted&&!isFull())for(const name of events)input.addEventListener?.(name,onGesture,{capture:true,passive:true});};
+ const arm=input=>{if(supported&&preferred&&autoEntry&&!attempted&&!isFull())for(const name of events)input.addEventListener?.(name,onGesture,{capture:true,passive:true});};
  function onChange(){
   const full=isFull();
   // Escape or browser fullscreen exit while the game is visible is respected.
@@ -75,7 +76,7 @@ export function createFullscreenController(doc,win,handheld){
  }
  function toggle(){return isFull()?exit():request();}
  function onGesture(e){
-  if(closed||attempted||handheld||!preferred||e.isTrusted!==true)return;
+  if(closed||attempted||!autoEntry||!preferred||e.isTrusted!==true)return;
   // An explicit toggle is handled by its own click/KeyF. Automatically entering
   // on its earlier pointer event would turn the same click into an exit.
   if(e.target?.closest?.('[data-fullscreen-toggle]')||(e.type==='keydown'&&e.code==='KeyF'))return;
@@ -85,7 +86,7 @@ export function createFullscreenController(doc,win,handheld){
   if(win.navigator?.userActivation?.isActive===false)return;
   void request();
  }
- if(supported&&preferred&&!handheld&&!isFull())arm(doc);
+ if(supported&&preferred&&autoEntry&&!isFull())arm(doc);
  else attempted=true;
  for(const name of changes)doc.addEventListener?.(name,onChange,{capture:true,passive:true});
  return {request,exit,toggle,subscribe(listener){listeners.add(listener);listener(snapshot());return()=>listeners.delete(listener);},

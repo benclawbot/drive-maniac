@@ -1,4 +1,4 @@
-export const INTRO_SESSION_KEY='drive-maniac-intro-seen-v56';
+export const INTRO_SESSION_KEY='drive-maniac-intro-seen-v57';
 export function shouldPlayIntro(storage,{directLaunch=false,qa=false}={}){
  if(directLaunch||qa)return false;
  try{return storage?.getItem(INTRO_SESSION_KEY)!=='1';}catch{return true;}

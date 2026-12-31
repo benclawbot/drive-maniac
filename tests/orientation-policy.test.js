@@ -53,7 +53,7 @@ test('observer responds to CSS box resizing, visual viewport, orientation and fu
  assert.ok(unlocks>=1);orientation.handlers.get('change')();f();assert.ok(changes.length>=3);stop();
 });
 
-function fullscreenFixture({handheld=false,deny=false,already=false,active=true,unsupported=false,storage=null}={}){
+function fullscreenFixture({handheld=false,deny=false,already=false,active=true,unsupported=false,storage=null,autoHandheld=false}={}){
  const handlers=new Map(),requests=[],doc={
   fullscreenElement:already?{}:null,documentElement:{},fullscreenEnabled:true,
   addEventListener(name,fn,opts){assert.equal(opts.capture,true);handlers.set(name,fn);},
@@ -61,7 +61,7 @@ function fullscreenFixture({handheld=false,deny=false,already=false,active=true,
   async exitFullscreen(){this.fullscreenElement=null;}
  },win={navigator:{userActivation:{isActive:active}},screen:{orientation:{unlock(){}}},sessionStorage:storage};
  if(!unsupported)doc.documentElement.requestFullscreen=function(opts){requests.push({target:this,opts});if(deny)return Promise.reject(new Error('Denied'));doc.fullscreenElement=this;return Promise.resolve();};
- const c=createFullscreenController(doc,win,handheld);
+ const c=createFullscreenController(doc,win,handheld,{autoHandheld});
  const dispatch=(type,fields={})=>handlers.get(type)?.({type,isTrusted:true,button:0,...fields});
  return {c,doc,win,handlers,requests,dispatch};
 }
@@ -147,4 +147,11 @@ test('public entry uses a permanent fullscreen document with only race-frame nav
  assert.match(game,/if\(!fullscreenHost\?\.navigate\(window,url\)\)location\.assign\(url\)/);
  assert.match(game,/if\(!fullscreenHost\?\.navigate\(window,u\.href\)\)location\.assign\(u\.href\)/);
  assert.match(game,/fullscreenHost\?\.replaceURL\(window,url\)/);
+});
+
+test('public mobile fullscreen defaults on at the first eligible touch gesture without orientation locking',async()=>{
+ const {c,requests,dispatch}=fullscreenFixture({handheld:true,autoHandheld:true});
+ dispatch('pointerdown',{pointerType:'touch'});assert.equal(requests.length,0);
+ dispatch('pointerup',{pointerType:'touch'});await tick();assert.equal(c.fullscreen,true);assert.equal(requests.length,1);
+ await c.exit();dispatch('click');assert.equal(requests.length,1);assert.equal(c.preferred,false);
 });

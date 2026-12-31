@@ -7,23 +7,40 @@ const shellURL=input=>{const url=new URL(location.href),source=new URL(input,loc
 // QA and old diagnostic tools can still use an ordinary standalone game document.
 if(new URLSearchParams(location.search).has('qa'))location.replace(gameURL(location.href));
 else{
- const controller=createFullscreenController(document,window,isHandheld(navigator,matchMedia('(pointer:coarse)').matches));
+ const controller=createFullscreenController(document,window,isHandheld(navigator,matchMedia('(pointer:coarse)').matches),{autoHandheld:true});
  let disconnect=()=>{},unsubscribe=()=>{};
  const intro=document.getElementById('intro'),video=document.getElementById('introVideo'),skip=document.getElementById('introSkip'),sound=document.getElementById('introSound'),play=document.getElementById('introPlay'),status=document.getElementById('introStatus');
  let storage;try{storage=window.sessionStorage;}catch{}
  let introActive=shouldPlayIntro(storage,{directLaunch:new URLSearchParams(location.search).has('dmstart')});
- let reveal=()=>{},stallTimer=0,gate;
+ let reveal=()=>{},stallTimer=0,gate,stopLaunchStatus=()=>{};
  if(introActive){
   intro.hidden=false;frame.inert=true;frame.tabIndex=-1;
+  let awaitingGesture=false,playingVideo=false;
   const clearStall=()=>clearTimeout(stallTimer);
   const armStall=()=>{clearStall();stallTimer=setTimeout(()=>gate.videoUnavailable(),25000);};
+  function refreshLaunch(){
+   if(!introActive||gate?.state.ended)return;
+   const needsFullscreen=controller.preferred&&controller.supported&&!controller.fullscreen;
+   play.hidden=!awaitingGesture&&!(playingVideo&&needsFullscreen);
+   play.textContent=awaitingGesture?(needsFullscreen?'Play with sound & fullscreen':'Play with sound'):'Fullscreen';
+  }
+  function updateSound(){sound.textContent=video.muted?'Sound off':'Sound on';sound.setAttribute('aria-label',video.muted?'Enable trailer sound':'Mute trailer');}
+  function attemptPlayback(){
+   // Request audible playback first, never silently substitute muted autoplay.
+   awaitingGesture=false;armStall();
+   void video.play().catch(err=>{
+    if(!introActive||gate.state.ended)return;
+    if(err?.name==='NotAllowedError'){clearStall();awaitingGesture=true;refreshLaunch();}
+    else{clearStall();gate.videoUnavailable();}
+   });
+  }
   function update(s){
    skip.hidden=!s.canSkip;skip.disabled=!s.canSkip;
    status.hidden=s.ready&&!s.ended;
    if(s.ended){status.hidden=false;status.textContent='Preparing the game…';sound.hidden=true;play.hidden=true;}
   }
   gate=createIntroGate({onState:update,onRelease(reason){
-   clearStall();introActive=false;intro.hidden=true;frame.inert=false;frame.removeAttribute('tabindex');
+   clearStall();stopLaunchStatus();introActive=false;intro.hidden=true;frame.inert=false;frame.removeAttribute('tabindex');
    video.pause();video.removeAttribute('src');video.load();
    if(reason!=='error')try{storage?.setItem(INTRO_SESSION_KEY,'1');}catch{}
    try{frame.contentWindow.focus();}catch{}
@@ -32,12 +49,17 @@ else{
   video.addEventListener('ended',()=>{clearStall();gate.videoEnded();});
   video.addEventListener('error',()=>{if(introActive){clearStall();gate.videoUnavailable();}});
   video.addEventListener('timeupdate',()=>{if(introActive&&!gate.state.ended)armStall();});
-  video.addEventListener('playing',()=>{play.hidden=true;armStall();});
-  skip.addEventListener('click',()=>gate.skip());
-  sound.addEventListener('click',()=>{video.muted=!video.muted;sound.textContent=video.muted?'Sound off':'Sound on';sound.setAttribute('aria-label',video.muted?'Enable trailer sound':'Mute trailer');void video.play().catch(()=>{video.muted=true;sound.textContent='Sound off';});});
-  play.addEventListener('click',()=>{void video.play().catch(()=>gate.videoUnavailable());});
-  video.src='./assets/intro/drive-maniac-v56.mp4';video.muted=true;armStall();
-  void video.play().catch(()=>{if(introActive&&!gate.state.ended){play.hidden=false;}});
+  video.addEventListener('playing',()=>{playingVideo=true;awaitingGesture=false;sound.hidden=false;updateSound();refreshLaunch();armStall();});
+  function enterPreferredFullscreen(){if(controller.preferred&&controller.supported&&!controller.fullscreen)void controller.request();}
+  skip.addEventListener('click',()=>{if(gate.state.canSkip){enterPreferredFullscreen();gate.skip();}});
+  sound.addEventListener('click',()=>{video.muted=!video.muted;updateSound();});
+  // The launch gesture starts the audible video before native fullscreen can
+  // consume transient activation. Both calls are synchronous in the click.
+  play.addEventListener('click',()=>{if(awaitingGesture){video.muted=false;updateSound();attemptPlayback();}enterPreferredFullscreen();refreshLaunch();});
+  stopLaunchStatus=controller.subscribe(refreshLaunch);
+  video.src='./assets/intro/drive-maniac-v56.mp4';video.muted=false;video.volume=1;updateSound();
+  attemptPlayback();
+  if(navigator.userActivation?.isActive)enterPreferredFullscreen();
  }
 
  const urlFor=input=>{const url=new URL(input,location.href);if(url.origin!==location.origin)throw new Error('Invalid game route');return url;};
