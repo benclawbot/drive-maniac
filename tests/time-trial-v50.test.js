@@ -87,7 +87,7 @@ test('Sector HUD is readable and does not invent a comparison on the first run',
  updateSectorHud(root,s,3,false);assert.equal(root.hidden,true);
 });
 test('Live entry wires the recorder to fixed simulation steps, not autopilot, with visible results and fallback',()=>{
- const js=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),html=fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
+ const js=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),html=fs.readFileSync(new URL('../dist/game.html',import.meta.url),'utf8');
  assert.match(js,/stepRace\(race,inp,DT\);timeTrial\.record/);assert.match(js,/timeTrial\.begin\(race,weather,\{allowGhost:!qa,lapGhost:timeTrialMode\}\)/);assert.match(js,/timeTrial\.finish\(race,weather\)/);assert.match(js,/drawGhost2D\(g,ghostPose/);assert.match(js,/ghostView\?\.update\(ghostPose,visualPlayer/);assert.match(html,/id="sectorHud"/);assert.match(html,/id="sectorResults"/);
 });
 

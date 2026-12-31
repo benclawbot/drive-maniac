@@ -34,7 +34,7 @@ test('viewport uses real layout not stale screen orientation or stale innerWidth
 test('installed manifest explicitly permits any orientation and avoids fullscreen launch mode',()=>{
  const m=JSON.parse(fs.readFileSync(new URL('../dist/manifest.webmanifest',import.meta.url)));
  assert.equal(m.orientation,'any');assert.equal(m.display,'standalone');
- const html=fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
+ const html=fs.readFileSync(new URL('../dist/game.html',import.meta.url),'utf8');
  assert.ok(html.includes('manifest.webmanifest?v=11'));
  assert.ok(html.includes('class="menu-intro"')&&html.includes('class="menu-settings"'));
  assert.ok(html.includes('@media (orientation:portrait)')&&html.includes('@media (orientation:landscape)'));
@@ -118,6 +118,33 @@ test('track navigation preserves default intent while explicit exit and Escape p
  const d=fullscreenFixture({storage});assert.equal(d.c.preferred,false);d.dispatch('click');assert.equal(d.requests.length,0);
 });
 test('HUD and menu both expose labeled native fullscreen buttons, no mobile hide rule',()=>{
- const html=fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');assert.match(html,/id="fullRace" data-fullscreen-toggle.*aria-label="Enter fullscreen"/);assert.match(html,/id="full" data-fullscreen-toggle/);assert.doesNotMatch(html,/body\[data-handheld="true"\] #full\{display:none/);
+ const html=fs.readFileSync(new URL('../dist/game.html',import.meta.url),'utf8');assert.match(html,/id="fullRace" data-fullscreen-toggle.*aria-label="Enter fullscreen"/);assert.match(html,/id="full" data-fullscreen-toggle/);assert.doesNotMatch(html,/body\[data-handheld="true"\] #full\{display:none/);
  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/function navigateToCircuit\(url,name\)\{fullscreenController\?\.prepareNavigation/);assert.match(main,/fullRace'\)\.onclick=fullscreen/);
+});
+test('persistent fullscreen owner accepts gestures from replaceable race documents',async()=>{
+ const {c,doc,requests,handlers}=fullscreenFixture();
+ const child=()=>{const listeners=new Map();return {listeners,addEventListener(name,fn){listeners.set(name,fn)},removeEventListener(name,fn){if(listeners.get(name)===fn)listeners.delete(name)}}};
+ const first=child(),disconnect=c.connectDocument(first);
+ first.listeners.get('click')({type:'click',isTrusted:true,button:0});await tick();
+ assert.equal(requests.length,1);assert.equal(doc.fullscreenElement,doc.documentElement);
+ disconnect();assert.equal(first.listeners.size,0);
+ const second=child(),detach=c.connectDocument(second);
+ assert.equal(c.fullscreen,true);assert.equal(c.preferred,true);assert.equal(requests.length,1);assert.equal(second.listeners.size,0);
+ await c.toggle();assert.equal(c.fullscreen,false);assert.equal(c.preferred,false);
+ detach();const third=child();c.connectDocument(third);assert.equal(third.listeners.size,0);
+ await c.toggle();assert.equal(c.fullscreen,true);assert.equal(requests.length,2);
+ c.dispose();assert.equal(handlers.size,0);
+});
+test('public entry uses a permanent fullscreen document with only race-frame navigation',()=>{
+ const root=fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
+ const host=fs.readFileSync(new URL('../src/fullscreen-shell.js',import.meta.url),'utf8');
+ const game=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(root,/<iframe id="raceFrame".*allow="fullscreen; gamepad; autoplay"/);
+ assert.match(host,/createFullscreenController\(document,window/);
+ assert.match(host,/frame\.contentWindow\.location\.replace\(url\)/);
+ assert.match(host,/history\.pushState\(null,'',shellURL\(url\)\)/);
+ assert.match(game,/fullscreenHost\?\.connect\(window\)/);
+ assert.match(game,/if\(!fullscreenHost\?\.navigate\(window,url\)\)location\.assign\(url\)/);
+ assert.match(game,/if\(!fullscreenHost\?\.navigate\(window,u\.href\)\)location\.assign\(u\.href\)/);
+ assert.match(game,/fullscreenHost\?\.replaceURL\(window,url\)/);
 });

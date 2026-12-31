@@ -29,7 +29,7 @@ test('unfinished drawings survive save, reload, edit and removal without alterin
  assert.ok(deleteCustomCircuit(draft.id,storage));assert.equal(readCustomDraft(draft.id,storage),null);assert.equal(listCustomCircuits(storage).length,1);
 });
 test('production library and editor preserve continuous controller access and distinguish drafts from race-ready circuits',()=>{
- const html=fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8'),src=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),editor=fs.readFileSync(new URL('../src/circuit-editor.js',import.meta.url),'utf8');
+ const html=fs.readFileSync(new URL('../dist/game.html',import.meta.url),'utf8'),src=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),editor=fs.readFileSync(new URL('../src/circuit-editor.js',import.meta.url),'utf8');
  assert.match(html,/id="customTracksContainer"/);assert.match(src,/mountCustomTrackLibrary\(/);assert.match(src,/show\('customTracksContainer'\)/);
  assert.match(src,/listPlayableCustomCircuits\(\)/);assert.match(editor,/\$\('save'\)\.disabled=false/);assert.match(editor,/readCustomDraft\(e.target.value,storage\)/);
  assert.match(editor,/play.disabled=!v.ok/);assert.match(editor,/Confirm delete/);

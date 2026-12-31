@@ -41,7 +41,7 @@ test('keyboard arrows select actions, Enter/Space retain native behavior and Esc
  result.hidden=true;assert.equal(nav.key(event('Escape')),false);
 });
 test('production keeps two footer actions and wires default selection, correct menu return and cup art',()=>{
- const html=fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8'),main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ const html=fs.readFileSync(new URL('../dist/game.html',import.meta.url),'utf8'),main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
  assert.match(html,/<footer class="result-actions"><button type="button" class="primary" id="again">Main Menu<\/button>/);
  assert.match(html,/id="resultTrophy" role="img" hidden/);
  for(const metal of ['gold','silver','bronze'])assert.ok(html.includes('data-medal="'+metal+'"'));

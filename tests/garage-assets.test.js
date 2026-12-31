@@ -57,7 +57,7 @@ test('Rally World headlamps mount at measured lens locations rather than GT3 pos
  }
 });
 test('menu discloses advanced controls and offers all ten patterns and real car chooser',()=>{
- const html=readFileSync('dist/index.html','utf8'),main=readFileSync('src/main.js','utf8');
+ const html=readFileSync('dist/game.html','utf8'),main=readFileSync('src/main.js','utf8');
  for(const id of ['garageOpen','garageModel','garagePresets','garageApply','garageThumb','garageSelection','advancedSettings','advancedOpen','garageLiveryBadge'])assert.ok(html.includes('id="'+id+'"'),id);
  assert.equal(LIVERY_PRESETS.length,10);assert.match(main,/show\('garagePanel'\)/);
  assert.match(main,/garageConfig\.model/);

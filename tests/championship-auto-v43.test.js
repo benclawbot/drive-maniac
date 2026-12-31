@@ -39,7 +39,7 @@ test('manual next, exit, save failure, final result and duplicate events cannot 
  assert.deepEqual(championshipWinner({ok:true,completed:true,standings:[{id:0,name:'You · Scarlet GT3',points:75}]}),{id:0,name:'You',points:75});
 });
 test('menu is a five-mode group; unnecessary car/roster removed and original tools retained',()=>{
- const html=readFileSync(new URL('../dist/index.html',import.meta.url),'utf8'),main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../dist/game.html',import.meta.url),'utf8'),main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
  const block=html.match(/<div id="raceMode"[\s\S]*?<\/div>/)[0];
  for(const id of ['classicMode','battleMode','timeTrialMode','championshipButton','trackEditor'])assert.ok(block.includes('id="'+id+'"'));
  assert.doesNotMatch(html,/<label>Your car|id="driverRoster"|Rival driver roster/);

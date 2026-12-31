@@ -13,7 +13,7 @@ function setup(){
    send:(e,args)=>handlers.get(e)(args),
    querySelector(n){if(!children.has(n))children.set(n,node());return children.get(n);}};
  }
- const html=fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
+ const html=fs.readFileSync(new URL('../dist/game.html',import.meta.url),'utf8');
  for(const [,id] of html.matchAll(/\sid="([^"]+)"/g))elements.set(id,{...node(),id});
  const get=id=>elements.get(id);
  let ready=true;

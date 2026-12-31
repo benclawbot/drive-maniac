@@ -33,5 +33,5 @@ test('hosted authorized audio has exact hash; public source permits fallback wit
  const path=new URL('../assets/audio/'+SOUNDTRACK_FILE,import.meta.url);
  if(existsSync(path)){const b=readFileSync(path);assert.equal(b.length,4056453);assert.equal(createHash('sha256').update(b).digest('hex'),'c56d31885f840a90a0a0fee5a05460b73bcd02069ff827c6cb88e5ba2ce1c008');}
  assert.equal(SOUNDTRACK_NAME,'Roll With the Tide');
- const html=readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');assert.ok(html.includes('id="gameSoundtrack" preload="none" loop'));assert.ok(!html.includes('personalMusic')&&!html.includes('Personal radio'));assert.ok(html.includes('id="music"'));
+ const html=readFileSync(new URL('../dist/game.html',import.meta.url),'utf8');assert.ok(html.includes('id="gameSoundtrack" preload="none" loop'));assert.ok(!html.includes('personalMusic')&&!html.includes('Personal radio'));assert.ok(html.includes('id="music"'));
 });

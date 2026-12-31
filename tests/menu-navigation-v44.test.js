@@ -66,7 +66,7 @@ test('new overlay requires release, back closes one layer, playing input has no 
  r.nav.poll(pad('',0),.016,null);assert.equal(x.clicks,2);
 });
 test('production registers controller on every live overlay and retains native keyboard events',()=>{
- const s=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),html=fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
+ const s=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),html=fs.readFileSync(new URL('../dist/game.html',import.meta.url),'utf8');
  for(const id of ['menu','editorContainer','championshipContainer','replayHud','tiltPanel','advancedSettings'])assert.ok(s.includes("show('"+id+"')"),id);
  assert.match(s,/firstGamepad\(navigator\.getGamepads\?\.\(\)\)/);
  assert.match(s,/menuNavigation\.poll\(gamepad,raw,menuScope\)/);

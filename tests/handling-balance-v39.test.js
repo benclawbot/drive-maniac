@@ -57,7 +57,7 @@ test('actual race input uses balance only for the human, not the AI difficulty',
  assert.deepEqual(aiA.cars,aiB.cars);
 });
 test('menu exposes signed range separately and both touch/desktop input carry the saved value',()=>{
- const html=fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8'),main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ const html=fs.readFileSync(new URL('../dist/game.html',import.meta.url),'utf8'),main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
  assert.match(html,/id="handlingBalance" type="range" min="-100" max="100" step="5" value="0"/);
  assert.match(html,/id="steeringSensitivity" type="range" min="75" max="150"/);
  assert.match(main,/steeringSensitivity,handlingBalance\};/);assert.match(main,/return\{steer,steeringSensitivity,handlingBalance,throttle:/);

@@ -43,7 +43,7 @@ test('a live full race simulation produces real classified results',()=>{
  assert.equal(m.rows.length,5);assert.equal(m.rows.filter(a=>a.you).length,1);assert.ok(m.rows.find(a=>a.you).complete);assert.deepEqual(m.rows.map(a=>a.rank),[1,2,3,4,5]);
 });
 test('production overlay has semantic table and fixed footer, with no global huge row fonts or clipped cap',()=>{
- const html=fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8'),main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),replay=fs.readFileSync(new URL('../src/replay.js',import.meta.url),'utf8');
+ const html=fs.readFileSync(new URL('../dist/game.html',import.meta.url),'utf8'),main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),replay=fs.readFileSync(new URL('../src/replay.js',import.meta.url),'utf8');
  assert.match(html,/<table class="race-standings"/);assert.match(html,/<tbody id="raceStandings"><\/tbody>/);assert.match(html,/<footer class="result-actions">/);assert.match(html,/\.result-body\{[^}]*overflow-y:auto/);assert.match(html,/\.result-actions\{[^}]*flex:none/);
  assert.doesNotMatch(html,/\.result-card strong\{[^}]*font-size:62px/);
  assert.doesNotMatch(html,/\.race-standings\{[^}]*max-height:22vh/);

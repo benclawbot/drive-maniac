@@ -24,7 +24,7 @@ export async function enforceFullscreenPolicy(doc,screen,handheld,request=false)
  }
  releaseOrientation(screen);
 }
-const FULLSCREEN_KEY='drive-maniac-fullscreen-preference-v37';
+const FULLSCREEN_KEY='drive-maniac-fullscreen-preference-v55';
 // Native fullscreen ends when a page navigates. Preserve intent per tab,
 // re-arm on the next track page's trusted gesture, not on a timer or fake click.
 export function createFullscreenController(doc,win,handheld){
@@ -32,13 +32,14 @@ export function createFullscreenController(doc,win,handheld){
  let storage;try{storage=win.sessionStorage;}catch{}
  let preferred=true;try{preferred=storage?.getItem(FULLSCREEN_KEY)!=='off';}catch{}
  let attempted=false,closed=false,pending=null,navigating=false;
- const supported=supportsFullscreen(doc),listeners=new Set();
+ const supported=supportsFullscreen(doc),listeners=new Set(),inputDocuments=new Set([doc]);
  const isFull=()=>!!(doc.fullscreenElement||doc.webkitFullscreenElement);
  let wasFull=isFull();
  const persist=flag=>{preferred=flag;try{storage?.setItem(FULLSCREEN_KEY,flag?'on':'off');}catch{}};
  const snapshot=()=>({fullscreen:isFull(),supported,preferred,attempted,pending:!!pending});
  const notify=()=>{const state=snapshot();for(const listener of listeners)listener(state);};
- const disarm=()=>{for(const name of events)doc.removeEventListener?.(name,onGesture,true);};
+ const disarm=()=>{for(const input of inputDocuments)for(const name of events)input.removeEventListener?.(name,onGesture,true);};
+ const arm=input=>{if(supported&&preferred&&!handheld&&!attempted&&!isFull())for(const name of events)input.addEventListener?.(name,onGesture,{capture:true,passive:true});};
  function onChange(){
   const full=isFull();
   // Escape or browser fullscreen exit while the game is visible is respected.
@@ -84,10 +85,12 @@ export function createFullscreenController(doc,win,handheld){
   if(win.navigator?.userActivation?.isActive===false)return;
   void request();
  }
- if(supported&&preferred&&!handheld&&!isFull())for(const name of events)doc.addEventListener?.(name,onGesture,{capture:true,passive:true});
+ if(supported&&preferred&&!handheld&&!isFull())arm(doc);
  else attempted=true;
  for(const name of changes)doc.addEventListener?.(name,onChange,{capture:true,passive:true});
  return {request,exit,toggle,subscribe(listener){listeners.add(listener);listener(snapshot());return()=>listeners.delete(listener);},
+  // The persistent shell owns fullscreen; child documents only supply trusted gestures.
+  connectDocument(input){inputDocuments.add(input);arm(input);return()=>{for(const name of events)input.removeEventListener?.(name,onGesture,true);inputDocuments.delete(input);};},
   prepareNavigation(){navigating=true;},
   dispose(){closed=true;disarm();for(const name of changes)doc.removeEventListener?.(name,onChange,true);listeners.clear();},
   get attempted(){return attempted;},get supported(){return supported;},get preferred(){return preferred;},get fullscreen(){return isFull();}};
