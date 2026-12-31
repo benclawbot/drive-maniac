@@ -1,6 +1,6 @@
 // Driver instruments layered over the 3D view: tachometer with gear, live
 // minimap and short race banners. Pointer events stay with the joystick.
-import {createDrivetrain,stepDrivetrain,REDLINE_RPM,IDLE_RPM} from './engine-model.js';
+import {createDrivetrain,stepDrivetrain,REDLINE_RPM,IDLE_RPM,gearLabel} from './engine-model.js';
 import {drawLayeredRoute} from './circuit-map.js';
 const hex=n=>'#'+n.toString(16).padStart(6,'0');
 export function mapTransform(samples,size,pad=9){
@@ -16,13 +16,13 @@ export function createRaceHud(document,track,colors){
   map.width=map.height=size;project=mapTransform(track.samples,size,16);bg=document.createElement('canvas');bg.width=bg.height=size;const g=bg.getContext('2d');g.lineCap=g.lineJoin='round';
   drawLayeredRoute(g,track,project,{width:9,road:'#e9f4f4',center:true,dashSize:3});
  }
- function drawTach(speed){
+ function drawTach(speed,reverse){
   if(!tctx)return;const w=tach.width,cx=w/2,cy=w/2,r=w*.42,a0=Math.PI*.75,span=Math.PI*1.5,n=(drivetrain.rpm-IDLE_RPM)/(REDLINE_RPM-IDLE_RPM);
   tctx.clearRect(0,0,w,w);tctx.beginPath();tctx.arc(cx,cy,w*.49,0,Math.PI*2);tctx.fillStyle='#07182399';tctx.fill();
   const segments=30;for(let i=0;i<segments;i++){const f=i/segments;tctx.beginPath();tctx.arc(cx,cy,r,a0+span*f,a0+span*(f+1/segments*.72));tctx.lineWidth=w*.075;tctx.strokeStyle=f<n?(f>.82?'#ff4a35':f>.6?'#ffcf40':'#5ff0d4'):(f>.82?'#ff4a3544':'#ffffff22');tctx.stroke();}
   tctx.textAlign='center';tctx.textBaseline='middle';tctx.fillStyle='#fff';tctx.font=`italic 900 ${w*.29}px system-ui,sans-serif`;tctx.fillText(Math.round(speed*3.6),cx,cy-w*.04);
   tctx.font=`800 ${w*.085}px system-ui,sans-serif`;tctx.fillStyle='#b9d9df';tctx.fillText('KM/H',cx,cy+w*.15);
-  tctx.font=`italic 900 ${w*.14}px system-ui,sans-serif`;tctx.fillStyle=n>.85?'#ff6a4d':'#ffce42';tctx.fillText(speed<.3?'N':String(drivetrain.gear+1),cx,cy+w*.33);
+  tctx.font=`italic 900 ${w*.14}px system-ui,sans-serif`;tctx.fillStyle=n>.85?'#ff6a4d':'#ffce42';tctx.fillText(gearLabel(drivetrain,reverse),cx,cy+w*.33);
  }
  function show(text,tone='',seconds=1.8){if(!banner)return;banner.textContent=text;banner.className='banner '+tone;banner.hidden=false;void banner.offsetWidth;banner.classList.add('go');bannerTimer=seconds;}
  return{
@@ -35,13 +35,15 @@ export function createRaceHud(document,track,colors){
    else if(e.kind==='landing'&&e.id===race.playerIndex&&e.speed>1)show('Nice air!','cool',1.1);
   },
   // Returns the audio-like rev state so exhaust effects stay in step.
-  update(dt,race,{throttle=0,countdown=0,racing=false,ghost=null}={}){
+  update(dt,race,{throttle=0,brake=0,noReverse=false,countdown=0,racing=false,ghost=null}={}){
    const c=race.cars[race.playerIndex],speed=Math.hypot(c.vx,c.vz),shift=stepDrivetrain(drivetrain,{speed,throttle,neutral:countdown>0,air:c.air},dt);
+   const forward=c.vx*Math.sin(c.yaw)+c.vz*Math.cos(c.yaw),side=c.vx*Math.cos(c.yaw)-c.vz*Math.sin(c.yaw);
+   const reverse=!noReverse&&brake>.05&&throttle<.05&&(speed<.2||(forward<-.1&&Math.abs(side)<Math.max(1.4,-forward*.75)));
    if(lastThrottle>.6&&throttle<.2&&drivetrain.rpm>4800)overrun=.5;lastThrottle=throttle;overrun=Math.max(0,overrun-dt);
    if(bannerTimer>0){bannerTimer-=dt;if(bannerTimer<=0&&banner)banner.hidden=true;}
    if(racing&&countdown<=0&&race.time>6&&race.cars.length>1){rankHold+=dt;if(bestRank===null)bestRank=c.rank;else if(c.rank!==bestRank&&rankHold>2){if(c.rank<bestRank&&bannerTimer<=0)show(c.rank===1?'Into the lead!':'P'+c.rank,'cool',1.2);bestRank=c.rank;rankHold=0;}}
    clock+=dt;
-   if(clock>1/30){clock=0;drawTach(speed);
+   if(clock>1/30){clock=0;drawTach(speed,reverse);
     if(ctx&&bg){ctx.clearRect(0,0,size,size);ctx.drawImage(bg,0,0);
      for(const b of race.battle?.boxes[c.lap]||[]){
       if(b.takenBy!==null)continue;

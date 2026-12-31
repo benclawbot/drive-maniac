@@ -40,6 +40,42 @@ export function worldHeading(x,y,azimuth,elevation=Math.PI/2){
 export function conventionalSteer(stick,exponent=STEERING_EXPONENT){
  const x=clamp(stick||0,-1,1);return -Math.sign(x)*Math.pow(Math.abs(x),exponent);
 }
+// Driving input stays level-triggered (held gas), separate from the
+// menu's edge-triggered A/Start actions. Some controllers report the
+// trigger as a digital button and may return 0/undefined for its value.
+export function driveButton(button,deadZone=.06){
+ const raw=Number(button?.value);
+ if(button?.pressed&&(!Number.isFinite(raw)||raw<=deadZone))return 1;
+ return Number.isFinite(raw)&&raw>deadZone?clamp(raw,0,1):0;
+}
+export function selectDrivingGamepad(pads,preferred=null){
+ const available=Array.from(pads||[]).filter(p=>p&&p.connected!==false);
+ const current=available.find(p=>p===preferred||(Number.isInteger(preferred?.index)&&p.index===preferred.index))||null;
+ const active=p=>driveButton(p?.buttons?.[7])>.12||driveButton(p?.buttons?.[6])>.12||Math.abs(Number(p?.axes?.[0])||0)>.2;
+ // Do not let a connected but idle controller mask the pedal on the
+ // controller the driver is actually holding. Maintain the current pad
+ // when all are idle (or both are active), rather than flipping every frame.
+ if(current&&active(current))return current;
+ return available.find(active)||current||available.find(p=>p.mapping==='standard')||available[0]||null;
+}
+export function primaryDriveControls(pad,keys={},handbrake=0){
+ const keySteer=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
+ return {stick:Number(pad?.axes?.[0])||0,keySteer,
+  gas:Math.max(driveButton(pad?.buttons?.[7]),keys.ArrowUp||keys.KeyW?1:0),
+  brake:Math.max(driveButton(pad?.buttons?.[6]),keys.ArrowDown||keys.KeyS?1:0),
+  hb:Math.max(handbrake,keys.Space?1:0)};
+}
+// Retain an accelerator held before the countdown starts without treating
+// Space-to-activate a menu button as a held handbrake. Do not steal typing
+// or arrow navigation from editable menu controls.
+export function prelaunchDriveKey(e){
+ return !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.isContentEditable&&
+ !['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)&&
+ ['KeyW','ArrowUp','KeyS','ArrowDown','KeyA','ArrowLeft','KeyD','ArrowRight'].includes(e.code);
+}
+export function useDirectionalTouch({mobile,playing,direct,gas,brake,hb,autoThrottle,active}){
+ return mobile&&playing&&!direct&&!gas&&!brake&&!hb&&(!autoThrottle||active);
+}
 export function directionalInput(vector,car,azimuth,elevation,grip=1,cornerLimit=Infinity,calibration=null){
  const deadZone=calibration?clamp(calibration.deadZone*.5,0,.15):DEADZONE;
  const steeringExponent=calibration?clamp(calibration.response,.65,2.75):STEERING_EXPONENT;

@@ -2,9 +2,13 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V60**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V61**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
+
+### V61: reliable race launch
+
+Held accelerator input survives the countdown; active gamepads take priority over idle ones. At GO, first gear is shown even at standstill, and reverse is displayed only for actual reverse. Launch timing, mobile auto-throttle and keyboard input are tested without changing physics. [Regression notes](docs/qa-v61/README.md).
 
 ### V60: living weather, erosion and scenic reflections
 Consistent seasonal shading across the ten circuits; retained car rainwater, snow and dirt; pooled physical rain/snow trajectories; road-film/puddle drainage and wheel wakes; offline hydraulic, wind and thermal terrain relief with baked light/water updates; and 1,035 local directional reflection probes derived from actual scenery. Original layouts, jumps, bridge clearances, car liveries and V59 antialiasing stay intact. [Implementation notes and native diagnostics](docs/qa-v60/README.md).

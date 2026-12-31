@@ -1,0 +1,3 @@
+# V61 race-start regression
+The previous HUD inferred neutral from near-zero speed, which was not the actual automatic drivetrain state. Input could also be lost before GO or masked by an idle controller. V61 preserves pre-held keyboard input, recognizes digital and analogue gamepad triggers, selects the active pad, preserves mobile auto-throttle, and integrates the remaining countdown frame after GO. The HUD shows neutral during countdown and first gear at standstill after launch or respawn. Braking/reverse and car physics are unchanged.
+Focused tests cover 100 starts (ten circuits × ten grid sizes), 30 keyboard/auto/touch launches and recoveries, held triggers, multiple gamepads, reverse and stale gear reset. Physical controller/browser testing remains pending.
