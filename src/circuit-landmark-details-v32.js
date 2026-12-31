@@ -45,7 +45,7 @@ export function addMiniatureLandmarkDetail(p,theme,{box,cyl,roof,shape,bar,heigh
  };
  const bench=(u,v,color=wood)=>{
    const Y=Math.max(at(u-.8,v),at(u+.8,v),at(u,v))+.08;
-   for(let s of [-1,1]){let h=Y-at(u+s*.78,v)+.47;box('metal',u+s*.78,Y+.24-h*.15,v,.16,h,.50,metal);box('metal',u+s*.78,Y+.72,v+.20,.12,.75,.11,metal);}
+   for(let s of [-1,1]){let h=Y-at(u+s*.78,v)+.47;box('metal',u+s*.78,Y+.47-h*.5,v,.16,h,.50,metal);box('metal',u+s*.78,Y+.72,v+.20,.12,.75,.11,metal);}
    for(let k=0;k<3;k++)box('wood',u,Y+.46,v+(k-1)*.18,2.05,.10,.15,color);
    for(let k=0;k<2;k++)box('wood',u,Y+.74+k*.20,v+.27,2.05,.14,.1,color);
  };
@@ -100,7 +100,7 @@ export function addMiniatureLandmarkDetail(p,theme,{box,cyl,roof,shape,bar,heigh
   label(p.type==='chalet'?'LODGE':'REST',0,y+2.48,p.type==='chalet'?-2.51:-2.01,1.8,.43,0x315b73);
   break;
  case 'stone-lookout':
-  patio(0,1.9,5.4,2.3);bench(-2,2.4);bench(2,2.4);lamp(0,-2.55);
+  bench(-2.46,2.5);bench(2.46,2.5);lamp(-3.86,-1.08);lamp(3.86,-1.08);
   lowWall(-4.1,3.9,4.1,3.9);
   break;
  case 'storefront':case 'arcade':case 'station':{
@@ -149,7 +149,7 @@ export function addMiniatureLandmarkDetail(p,theme,{box,cyl,roof,shape,bar,heigh
   patio(0,-3.9,4.8,2.2);bench(-2.6,-4.2);planter(2.6,-4.2);for(let u of [-1.9,1.9]){let Y=at(u,-1.10);box('wood',u,Y+.75,-1.1,.15,1.35,2.15,0x9c6940);}break;
  case 'beach-hut':
   patio(0,-3.9,3.5,2.0);umbrella(3.4,-2.95,accent);umbrella(-3.4,-2.95,variant%2?0xf2ca4d:0x3caec4);
-  for(let u of [-3.4,3.4]){let v=-1.8,Y=at(u,v);box('wood',u,Y+.30,v,.93,.12,1.75,0xbc9061);box('paint',u,Y+.39,v,.78,.12,1.58,variant%2?0x4facca:0xe75742);}
+  for(let u of [-3.4,3.4]){let v=-1.8,Y=at(u,v);for(const z of [-.65,.65]){const floor=at(u,v+z)-.12,top=Y+.30;if(top>floor)box('wood',u,(floor+top)/2,v+z,.73,top-floor,.15,wood);}box('wood',u,Y+.30,v,.93,.12,1.75,0xbc9061);box('paint',u,Y+.39,v,.78,.12,1.58,variant%2?0x4facca:0xe75742);}
   label('SURF',0,y+2.31,-2.14,1.65,.43,0x277a87);break;
  }
 }

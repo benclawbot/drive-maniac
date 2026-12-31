@@ -8,18 +8,21 @@ import {tuftSource,bloomSource} from './track-dressing.js';
 export {planVegetationCorridor,createRoadsideVegetation} from './roadside-corridor.js';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),TAU=Math.PI*2;
 const rand=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-const speciesByBiome={alpine:[5,5,5,0],neon:[0,1,2],vineyard:[0,1,1,6],rainforest:[0,0,1,6],canyon:[5,6,1],docks:[0,1],zen:[2,3,4,0],autumn:[2,2,3,4,3,0],island:[6,6,0,1]};
+const speciesByBiome={alpine:[5,5,5,0],neon:[0,1,2],vineyard:[0,1,1,5],rainforest:[0,0,1,6],canyon:[0,1,1],docks:[0,1],zen:[2,3,4,0],autumn:[2,2,3,4,3,0],island:[6,6,0,1]};
 const colors={
  alpine:{0:0x648578,5:0x577c70},neon:{0:0x355f54,1:0x567e68,2:0x779e6b},
- vineyard:{0:0x68ab32,1:0xaacb48,5:0x4c8734,6:0x83b444},rainforest:{0:0x2baf45,1:0x82c24b,6:0x50b758},
- canyon:{1:0x75995c,5:0x638850,6:0x799a53},docks:{0:0x527f69,1:0x688e65},
- zen:{0:0x80ba4e,2:0xff8fc0,3:0xffcddd,4:0xee428d},
+ vineyard:{0:0x66933a,1:0x98b64d,5:0x4c8734,6:0x83b444},rainforest:{0:0x26774a,1:0x75aa42,6:0x39a35e},
+ canyon:{0:0x84925a,1:0x75995c,5:0x638850,6:0x799a53},docks:{0:0x527f69,1:0x688e65},
+ zen:{0:0x80ba4e,2:0xe9829a,3:0xffc8cc,4:0xd86380},
  autumn:{0:0x78a43c,2:0xf77820,3:0xffc224,4:0xd74a1b,5:0x4c8a44},
  island:{0:0x71c73b,1:0x8ac944,6:0x54b837}
 };
 function atlasPalette(m,leafTex,biome,k,time){
  leafMaterial(m,leafTex);
  m.color.setHex(colors[biome]?.[k]??0x7ab04b);
+ // Generated themes already have their own seasonal palette. A rain shower
+ // should wet a tropical canopy without turning it into an autumn forest.
+ m.userData.preserveRainPigment=true;
  const old=m.onBeforeCompile,key=m.customProgramCacheKey();
  m.onBeforeCompile=function(s,r){old.call(this,s,r);
   // The original atlas contains real leaf pigment/alpha detail. Desaturating

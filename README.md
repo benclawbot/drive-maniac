@@ -2,11 +2,11 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V50**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V51**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
-A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspired cars by default, with 1–10 entrants selectable across five laps of Cascade Cove: a 431 m, grade-separated course with hairpins, a launch ramp, a waterfall, coastal cliffs and bright animated scenery. V24 adds baked ambient/contact and soft sunlight visibility, weather-calibrated foliage, and a cleaner cinematic finish; V23 rounded, glossy 3D kerbs remain intact; physical-device handling and FPS require player testing.
+A miniature drift racer for desktop and mobile with ten built-in courses and a circuit editor. The default race puts five Porsche 911 GT3-inspired cars on the grid. Choose 1–10 entrants, change the lap count, or run a solo time trial.
 
 - Fixed-step race simulation, real forward/backward lap accounting, grade-separated projection, AI rivals, drift, collisions, launches and landings.
 - Authentic provided GT3 source shape at close range; independent wheel pivots and distance-only LOD.
@@ -14,6 +14,29 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V51 — scenery and architecture across all ten tracks
+
+The camera can orbit each building. Cabins, shops and other landmarks now have finished side and rear elevations, framed windows, roof details and foundations fitted to the surrounding ground. Trackside spectators, marshals and hikers have been removed. Flags, wildlife, boats and working machinery still move.
+
+| Track | Scenery |
+| --- | --- |
+| Red Rock Rally | Solid sandstone outcrops, softer ridges, desert planting and a timber lookout with stairs |
+| Glacier Pass | Snow-capped chalet roofs, mountain terraces, pine groves and a sheltered lookout |
+| Neon Midnight | Lit window grids, street-level glazing, shopfronts and rooftop fittings |
+| Golden Harvest | Trained vines, wheat, orchard edges and working farm buildings |
+| Rainforest Run | Dense wet greenery, tropical lodges and streamside details |
+| Harbour Rush | Warehouse doors, corrugated containers, quay railings and reflective wheel stops |
+| Sakura Gardens | Tiered roofs, timber latticework, lanterns and garden planting |
+| Maple Ridge | Detailed hillside cottages, leaf litter and autumn woodland |
+| Lagoon Sprint | Beach huts, boardwalks, palms and coastal craft |
+| Cascade Cove | Lighthouse gallery, lantern room, sailing boats and deck fittings |
+
+![Red Rock Rally at the same camera angle before and after the scenery update](docs/qa-v51/red-rock-rally.jpg)
+
+[View gameplay captures from all ten tracks](docs/qa-v51/environments.jpg)
+
+The check against V50 compared the generated routes, surface plans and road, shoulder and bridge mesh buffers on desktop and mobile presets. Cascade Cove retains its original route and course models. The lighting fields for the nine generated environments were rebuilt with `node tools/bake-circuit-light-fields-v37.mjs`. Captures use desktop WebGL. Physical phone performance remains unverified.
 
 ## V50 — tactile racing, camera studio and personal-best challenge
 

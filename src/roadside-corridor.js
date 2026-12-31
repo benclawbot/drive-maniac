@@ -83,10 +83,18 @@ export function planVegetationCorridor(track,spec,near,ground,{mobile=false,bloc
   for(let j=.25;j<step-.15;j+=gap){
    const station=i+j+(rng()-.5)*gap*.30;
    if(noGreen){
-    if((Math.floor(j/gap)+sec.id)%4===0){
-     detail(sec,'planter',station,h+2.75,.78+rng()*.28,b==='neon'?0x90a6b0:0x84958e,null,.69);
-     detail(sec,'hedge',station,h+2.75,.72+rng()*.18,pick(p.shrub),null,.65);
-    }else if((Math.floor(j/gap)+sec.id)%3===0)detail(sec,'gravel',station,h+2.15,.52+rng()*.25,pick(p.rock),null,.43);
+    if((Math.floor(j/gap)+sec.id)%3===0){
+     const size=.85+rng()*.16;
+    // Keep the working quay open between short groups of wheel stops.
+    // Align fittings with the kerb and reserve the whole assembly once.
+    const dock=b==='docks'&&sec.id%5!==0;
+    const color=dock?0x343d45:b==='neon'?0x8294a8:0x71868b;
+    if(detail(sec,dock?'stop':'planter',station,h+2.75,size,color,null,1.02)){
+     const base=details.at(-1);
+     base.yaw=pose(track,base.station,0).yaw+Math.PI*.5;
+     details.push({...base,kind:dock?'reflector':'hedge',c:dock?0xf2b42b:pick(p.shrub)});sec.details++;
+    }
+    }
     continue;
    }
    let kind='grass';
@@ -142,12 +150,12 @@ export function planVegetationCorridor(track,spec,near,ground,{mobile=false,bloc
   // Per-section botanical banks: clusters have their own sculpted
   // flowers, stems and leaf meshes, not colored triangles on plain grass.
   if(!noGreen){
-   const k=b==='canyon'?'agave':b==='rainforest'||b==='island'?'reedbank':'flowerbank';
+   const k=b==='canyon'?'agave':b==='alpine'?'grass':b==='rainforest'||b==='island'?'reedbank':'flowerbank';
    for(let j=0;j<2;j++){
     const station=sec.index+step*(.31+j*.38),off=h+3.4+(j%2)*1.15;
-    detail(sec,k,station,off,(b==='vineyard'?1.75:1.50)+rng()*.46,0xffffff,null,.85);
+    detail(sec,k,station,off,(b==='vineyard'?1.75:1.50)+rng()*.46,b==='alpine'?pick(p.grass):0xffffff,null,.85);
    }
-  }else if(sec.id%3===0)detail(sec,'flowerbank',sec.index+step*.5,h+4.2,1.3,0xffffff,null,.74);
+  }
  }
  // Mid-distance parcels carry the composition above the racing line. They
  // are in world space (not repeated offsets from the road), so rows terminate
@@ -231,27 +239,75 @@ function fernGeometry(high=true){
  }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(idx);g.computeVertexNormals();return g;
 }
-function stoneGeometry(high=true){
- const sides=high?9:6,rings=high?5:3,p=[],uv=[],idx=[],R=rand(8314);
- for(let j=0;j<rings;j++){const t=j/(rings-1),scale=.44+.15*Math.sin(Math.PI*t)+(j===0||j===rings-1?-.16:0);
-  for(let i=0;i<sides;i++){const a=i*tau/sides,r=scale*(.82+.23*R());p.push(Math.cos(a)*r,t*.68+.055*(R()-.5),Math.sin(a)*r);uv.push(i/sides,t);}
+// Counter-clockwise from outside. Both LODs share the same asymmetric
+// silhouette, with a buried foot, chipped shoulders and a sloping cap.
+export function stoneGeometry(high=true){
+ const sides=high?9:6,levels=high?[-.24,.08,.32,.53,.62]:[-.24,.24,.58];
+ const widths=high?[.40,.54,.51,.39,.22]:[.42,.54,.29],p=[],uv=[],idx=[];
+ for(let j=0;j<levels.length;j++){
+  const t=j/(levels.length-1);
+  for(let i=0;i<sides;i++){
+   const a=i*tau/sides,x=Math.cos(a),z=Math.sin(a);
+   const r=widths[j]*(.94+.10*Math.sin(3*a+.7)+.07*Math.cos(5*a+t));
+   p.push(x*r+t*.095,levels[j]+t*(.085*x-.048*z+.032*Math.sin(a*3+j)),z*r);
+   uv.push(.5+x*r,.5+z*r+.32*t);
+  }
  }
- for(let j=0;j<rings-1;j++)for(let i=0;i<sides;i++){const a=j*sides+i,b=j*sides+(i+1)%sides,c=(j+1)*sides+(i+1)%sides,d=(j+1)*sides+i;idx.push(a,b,c,a,c,d);}
- const bottom=p.length/3;p.push(0,.0,0);uv.push(.5,0);const top=bottom+1;p.push(0,.70,0);uv.push(.5,1);for(let i=0;i<sides;i++){idx.push(bottom,(i+1)%sides,i,top,(rings-1)*sides+i,(rings-1)*sides+(i+1)%sides);}
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
+ const bottom=p.length/3,top=bottom+1,last=bottom-sides;
+ p.push(0,-.27,0,.09,.66,0);uv.push(.5,.5,.5,.82);
+ for(let i=0;i<sides;i++){
+  const next=(i+1)%sides;
+  for(let j=0;j<last;j+=sides){
+   const a=j+i,b=j+next;
+   idx.push(a,a+sides,b, b,a+sides,b+sides);
+  }
+  idx.push(bottom,i,next,top,last+next,last+i);
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ g.setIndex(idx);g.computeVertexNormals();
+ // A shaded mineral foot and a lighter weathered cap avoid uniform blobs.
+ const shade=[];
+ for(let i=0;i<p.length;i+=3){
+  const value=.53+.50*clamp((p[i+1]+.06)*1.72,0,1)+.08*Math.sin(p[i]*17+p[i+2]*12);
+  shade.push(value,value,value);
+ }
+ g.setAttribute('color',new T.Float32BufferAttribute(shade,3));
+ return g;
 }
 function cactusGeometry(high=true){
  return geoMerge([gTransform(new T.CapsuleGeometry(.10,.68,high?4:2,high?10:7),0,.43,0),
   ...[-1,1].flatMap(s=>[gTransform(new T.CapsuleGeometry(.075,.21,high?3:2,7),s*.20,.47,0),gTransform(new T.CylinderGeometry(.074,.078,.22,7).rotateZ(Math.PI*.5),s*.13,.35,0)])]);
 }
-function planterGeometry(){return geoMerge([gTransform(new T.BoxGeometry(1.54,.34,.88),0,.17,0),gTransform(new T.BoxGeometry(1.65,.10,.96),0,.38,0),...[-1,1].map(s=>gTransform(new T.BoxGeometry(1.66,.08,.06),0,.45,s*.43))]);}
+function quayStop(reflectors){
+ const pieces=[];
+ for(const sign of [-1,1]){
+  const x=sign*.58;
+  if(reflectors){
+   pieces.push(gTransform(new T.BoxGeometry(.35,.26,.46),x,.18,0));
+  }else{
+   pieces.push(gTransform(new T.BoxGeometry(.41,.22,.55),x,-.012,0),
+    gTransform(new T.CylinderGeometry(.053,.065,.055,6),x,.323,0));
+  }
+ }
+ if(!reflectors)pieces.push(gTransform(new T.BoxGeometry(1.88,.24,.44),0,.18,0));
+ return geoMerge(pieces);
+}
+function planterGeometry(){
+ return geoMerge([
+  gTransform(new T.BoxGeometry(1.54,.46,.88),0,.10,0),
+  ...[-1,1].flatMap(s=>[gTransform(new T.BoxGeometry(1.66,.13,.09),0,.38,s*.43),
+                        gTransform(new T.BoxGeometry(.09,.13,.80),s*.78,.38,0)])
+ ]);
+}
 // A cordon-trained grapevine segment: a narrow elevated foliage wall,
 // visible woody trunks, upright trellis and a connecting wire. The long
 // local Z axis is the cultivation row. No opaque leaf card or soil panel.
 export function vineRowGeometry(high=true){
  const pos=[],col=[],uv=[],idx=[],rng=rand(92017),color=new T.Color(),rings=high?7:4,sides=high?7:5;
  const push=(x,y,z,c,u=-1,v=0)=>{pos.push(x,y,z);uv.push(u,v);color.setHex(c);col.push(color.r,color.g,color.b);return pos.length/3-1;};
- const greens=[0x42691c,0x659027,0x8eaa39,0xc0c958,0x587d28];
+ const greens=[0x30561a,0x456d22,0x709737,0x92a548,0x406626];
  for(let i=0;i<rings;i++){
   const z=-1.43+2.86*i/(rings-1),end=i===0||i===rings-1,shift=(rng()-.5)*.19,base=.94+(rng()-.5)*.20;
   for(let j=0;j<sides;j++){
@@ -323,6 +379,10 @@ function tintMaterial(tex,vertexColors=false,alpha=false){
 export function createRoadsideVegetation(group,track,spec,near,ground,plan,{mobile=false,leafTex,landTextures={}}={}){
  const root=new T.Group();root.name='Continuous biome-specific roadside landscape';group.add(root);
  const atlas=!!leafTex?.isTexture,plantMat=tintMaterial(null,true,true),gravelMat=tintMaterial(landTextures.rock),leafMat=tintMaterial(atlas?leafTex:null,true,atlas),vineMat=vineSurfaceMaterial(atlas?leafTex:null),hardMat=tintMaterial(landTextures.rock);
+ gravelMat.vertexColors=true;
+ // Keep single-sided rocks. Relief in the texture and flatter normals
+ // distinguish the broken stone faces from the foliage beside them.
+ gravelMat.flatShading=spec.biome==='canyon';
  const defaults={
   grass:[tuftSource(7812),tuftSource(12),plantMat,42],wheat:[tuftSource(7841),tuftSource(71),plantMat,58],
   fern:[fernKit(true),fernKit(false),plantMat,48],flower:[bloomSource(),bloomSource(),plantMat,37],
@@ -336,13 +396,20 @@ export function createRoadsideVegetation(group,track,spec,near,ground,plan,{mobi
   fieldvine:[vineRowGeometry(true),vineRowGeometry(false),vineMat,150],
   vineleaves:[vineLeafSprays(atlas,true),vineLeafSprays(atlas,false),leafMat,48],
   fieldwheat:[tuftSource(7841),tuftSource(71),plantMat,150],
-  fieldcrown:[stoneGeometry(false),stoneGeometry(false),tintMaterial(landTextures.grass),150],
+  fieldcrown:[tuftSource(430),tuftSource(271),plantMat,108],
   grove:[leafCluster(atlas,1),leafCluster(atlas,0),leafMat,106],
   outcrop:[stoneGeometry(true),stoneGeometry(false),gravelMat,106],
+  stop:[quayStop(false),quayStop(false),hardMat,72],
+  reflector:[quayStop(true),quayStop(true),hardMat,72],
   planter:[planterGeometry(),planterGeometry(),hardMat,85]
  };
  const records=new Map(),d=new T.Object3D(),tint=new T.Color(),R=rand((spec.seed||171)+720),bins=[];
  for(const q of [...plan.details,...(plan.midground||[])]){const e={...q,sx:q.s,sy:q.s,sz:q.s};
+  if(q.kind==='stop'||q.kind==='reflector'){
+   const run=.6*q.s,dx=Math.cos(q.yaw)*run,dz=-Math.sin(q.yaw)*run;
+   const rise=ground(q.x+dx,q.z+dz)-ground(q.x-dx,q.z-dz);
+   e.roll=Number.isFinite(rise)?Math.atan2(rise,2*run):0;
+  }
   if(q.kind==='fieldvine'||q.kind==='vine'){
    e.sx=q.kind==='fieldvine'?.96:.83;e.sy=q.s;e.sz=q.kind==='fieldvine'?.99:.93;
    if(q.kind==='vine')e.c=0xffffff;
@@ -351,21 +418,30 @@ export function createRoadsideVegetation(group,track,spec,near,ground,plan,{mobi
   }
   if(q.kind==='fieldwheat'){e.sx=q.s*2.3;e.sy=q.s*2.15;e.sz=q.s*3.1;}
   if(q.kind==='grove'){e.sx=q.s*1.45;e.sy=q.s*.79;e.sz=q.s*1.29;}
-  if(q.kind==='outcrop'){e.sx=q.s*1.58;e.sy=q.s*.96;e.sz=q.s*1.28;}
-  if(q.kind==='hedge'){e.sx=q.s*1.06;e.sy=q.s*.88;e.sz=q.s*1.25;if(spec.biome==='neon'||spec.biome==='docks')e.y+=.38;}
+  if(q.kind==='outcrop'){e.sx=q.s*1.54;e.sy=q.s*(spec.biome==='canyon'?.84:1.02);e.sz=q.s*1.21;}
+  if(q.kind==='hedge'){
+   const potted=spec.biome==='neon'||spec.biome==='docks';
+   e.sx=q.s*(potted?1.75:1.06);e.sy=q.s*(potted?1.12:.88);e.sz=q.s*(potted?.98:1.25);
+   if(potted)e.y+=q.s*.28;
+  }
   if(q.kind==='wheat'){e.sx=q.s*.71;e.sy=q.s*2.05;e.sz=q.s*.94;}
   if(q.kind==='grass'){e.sx=q.s*.85;e.sy=q.s*.94;e.sz=q.s*.85;}
   if(q.kind==='litter'){e.sx=q.s;e.sy=q.s*.15;e.sz=q.s;}
-  if(q.kind==='rock'){e.sx=q.s*(1.25+R()*.52);e.sy=q.s*(.78+R()*.38);e.sz=q.s*(1.05+R()*.45);}
+  if(q.kind==='rock'){e.sx=q.s*(1.10+R()*.51);e.sy=q.s*(.55+R()*.39);e.sz=q.s*(.83+R()*.44);}
+  if(q.kind==='rock'||q.kind==='outcrop'){
+   // A bank can fall away beneath the downhill lip. Sink a little extra
+   // into steep ground and break the regular road-aligned repetitions.
+   const r=.44*Math.max(e.sx,e.sz);
+   const low=Math.min(ground(e.x-r,e.z),ground(e.x+r,e.z),ground(e.x,e.z-r),ground(e.x,e.z+r));
+   e.y-=Math.min(.24*e.sy,Math.max(0,e.y-low)*.52);
+   e.yaw+=Math.sin(q.x*2.7+q.z*3.1)*1.35;
+  }
   if(!records.has(e.kind))records.set(e.kind,[]);records.get(e.kind).push(e);
   if(atlas&&(q.kind==='vine'||q.kind==='fieldvine')){if(!records.has('vineleaves'))records.set('vineleaves',[]);records.get('vineleaves').push({...e,kind:'vineleaves',c:0xb8d65b});}
-  // Low rounded inner volume remains behind each detailed leaf cluster at
-  // distance. This is real vegetation volume, not an alpha billboard: the
-  // cultivated slope stays readable when its fine leaves become subpixel.
+  // Cross the wheat tufts to fill gaps without solid yellow mounds.
   if(q.kind==='fieldwheat'){
    if(!records.has('fieldcrown'))records.set('fieldcrown',[]);
-   const wheat=q.kind==='fieldwheat';
-   records.get('fieldcrown').push({...q,kind:'fieldcrown',c:wheat?0xb69c48:q.c,sx:q.s*(wheat?1.85:1.60),sy:q.s*(wheat?.78:.88),sz:q.s*3.05});
+   records.get('fieldcrown').push({...q,kind:'fieldcrown',yaw:q.yaw+1.45,c:0xd6a744,sx:q.s*3.15,sy:q.s*1.78,sz:q.s*2.2});
   }
  }
  // V33: Ground color, soil scans and continuous furrows belong to the terrain shader.
@@ -386,7 +462,7 @@ export function createRoadsideVegetation(group,track,spec,near,ground,plan,{mobi
    installVertexWind(m,{gain,weighted});
   }
   const compiled=items.map(e=>{
-   d.position.set(e.x,e.y-.012,e.z);d.rotation.set(e.pitch||0,e.yaw,0,'YXZ');d.scale.set(e.sx,e.sy,e.sz);d.updateMatrix();
+   d.position.set(e.x,e.y-.012,e.z);d.rotation.set(e.pitch||0,e.yaw,e.roll||0,'YXZ');d.scale.set(e.sx,e.sy,e.sz);d.updateMatrix();
    return {matrix:d.matrix.clone(),color:new T.Color(e.c),center:V(e.x,e.y+e.sy*.35,e.z),r:Math.max(e.sx,e.sy,e.sz)*.70+.14,range,station:e.station,side:e.side,kind};
   });
   for(let l=0;l<2;l++){const g=l?lo:hi,o=new T.InstancedMesh(g,m,compiled.length);o.name='Roadside '+kind+' LOD'+l;o.instanceMatrix.setUsage(T.DynamicDrawUsage);o.receiveShadow=true;o.castShadow=false;o.frustumCulled=false;o.count=0;o.visible=false;root.add(o);meshes.push(o);}

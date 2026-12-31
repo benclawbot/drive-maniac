@@ -60,10 +60,8 @@ export function planCircuitActivity(track,spec,{near,ground,mobile=false,reserve
  }
  return out;
 }
-// Compact viewing stations are closer to the road than a scenic service lane,
-// but their complete footprint remains outside both kerbs and servicing tracks.
-// They are distributed independently of landmark districts, then reserved for
-// the subsequent static scenery/foliage pass.
+// Reserve a compact, level site for a local building or equipment shelter.
+// The whole footprint stays off the road and clear of other scenery.
 export function planActivityHubs(track,spec,{near,ground,mobile=false,reserved=[],waterY=null}={}){
  if(!track||!ground||track.stuntGap)return [];
  near??=((x,z)=>nearestRoute(track,x,z));const half=track.width*.5,step=track.length/track.n,n=track.n,occupied=reserved.slice(),out=[],count=mobile?12:18;
@@ -100,16 +98,6 @@ function coloredGeometry(parts){
  }
  return mergeGeometries(geoms,false);
 }
-function fanLowerGeometry(){
- const parts=[];
- for(const s of [-1,1]){
-  parts.push([new T.CapsuleGeometry(.085,.28,2,6),[s*.105,.35,0],[1,1,1],0x35455d]);
-  parts.push([new T.BoxGeometry(.19,.12,.26),[s*.105,.09,.04],[1,1,1],0x263039]);
- }
- parts.push([new T.SphereGeometry(.158,8,6),[0,1.37,0],[1,1.1,1],0xd4a27c]);
- parts.push([new T.SphereGeometry(.162,8,5,0,TAU,0,Math.PI*.57),[0,1.42,0],[1,1,1],0x553c29]);
- return coloredGeometry(parts);
-}
 function pennantGeometry(){
  // The flag is only 35–44 cm wide and 34–51 cm tall. A 6×4 grid
  // resolves the gust curvature at race-camera distance with half the triangles.
@@ -131,14 +119,14 @@ function createBatcher(root,textures={}){
  const tex=(...keys)=>{for(const k of keys)if(textures[k]?.isTexture)return textures[k];return null;};
  const shapes={
   box:new T.BoxGeometry(1,1,1),round:new RoundedBoxGeometry(1,1,1,1,.095),cyl:new T.CylinderGeometry(.5,.5,1,10),
-  ball:new T.SphereGeometry(.5,10,6),capsule:new T.CapsuleGeometry(.5,1,2,8),
-  torus:new T.TorusGeometry(.4,.1,6,20),cone:new T.ConeGeometry(.5,1,8),fanLower:fanLowerGeometry(),balloon:balloonGeometry(),pennant:pennantGeometry()
+  ball:new T.SphereGeometry(.5,10,6),
+  torus:new T.TorusGeometry(.4,.1,6,20),cone:new T.ConeGeometry(.5,1,8),balloon:balloonGeometry(),pennant:pennantGeometry()
  },mats={
   paint:material(0xffffff,{roughness:.42,metalness:.08}),rubber:material(0x23272b,{roughness:.95}),
   metal:material(0xb8c6cc,{metalness:.48,roughness:.52,map:tex('metal')}),glass:material(0x3a6579,{roughness:.19,metalness:.25}),
-  cloth:material(0xffffff,{roughness:.9}),flagCloth:installVertexWind(material(0xffffff,{roughness:.9,side:T.DoubleSide}),{gain:.34,weighted:true,cloth:true}),face:material(0xb98765,{roughness:.8}),
+  cloth:material(0xffffff,{roughness:.9}),flagCloth:installVertexWind(material(0xffffff,{roughness:.9,side:T.DoubleSide}),{gain:.34,weighted:true,cloth:true}),
   ground:material(0xffffff,{roughness:.96,map:tex('gravel','sand','rock')}),stone:material(0xa5a79d,{roughness:.93,map:tex('stone','rock')}),
-  wood:material(0xffffff,{roughness:.86,map:tex('wood')}),fanBase:material(0xffffff,{roughness:.87,vertexColors:true}),balloonMat:material(0xffffff,{roughness:.48,vertexColors:true}),
+  wood:material(0xffffff,{roughness:.86,map:tex('wood')}),balloonMat:material(0xffffff,{roughness:.48,vertexColors:true}),
   ember:material(0xffffff,{emissive:0xffbe64,emissiveIntensity:.62,roughness:.4}),
   lamp:new T.MeshBasicMaterial({color:0xffe9c3,toneMapped:false}),
   redLamp:new T.MeshBasicMaterial({color:0xff5555,toneMapped:false}),
@@ -205,19 +193,21 @@ function pathPose(path,t){
  const cycle=t*path.speed+path.phase/TAU,f=((cycle%1)+1)%1;
  // Sinusoidal shuttle motion decelerates before changing direction. No jumps.
  const u=(1-Math.cos(f*TAU))*.5,dir=Math.sin(f*TAU)>=0?1:-1,pos=u*(path.points.length-1),i=Math.min(path.points.length-2,Math.floor(pos)),a=path.points[i],b=path.points[i+1],s=pos-i;
- return {x:T.MathUtils.lerp(a.x,b.x,s),y:T.MathUtils.lerp(a.y,b.y,s),z:T.MathUtils.lerp(a.z,b.z,s),yaw:Math.atan2((b.x-a.x)*dir,(b.z-a.z)*dir),speed:Math.abs(Math.sin(f*TAU))*path.length*Math.PI*path.speed};
+ return {x:T.MathUtils.lerp(a.x,b.x,s),y:T.MathUtils.lerp(a.y,b.y,s)+(path.water?0:path.theme==='canyon'?.241:.075),z:T.MathUtils.lerp(a.z,b.z,s),yaw:Math.atan2((b.x-a.x)*dir,(b.z-a.z)*dir),speed:Math.abs(Math.sin(f*TAU))*path.length*Math.PI*path.speed};
 }
 function pathStrip(batch,path,color,width=1.45,rail=false){
  const pts=path.points;
  for(let i=1;i<pts.length;i++){
   const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z,dy=b.y-a.y,len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz);
-  // Very thin surface detail; follows sampled terrain grades and doesn't float.
-  const pos=[(a.x+b.x)*.5,(a.y+b.y)*.5+.06,(a.z+b.z)*.5];
-  batch.add('box','ground',pos,[width,.075,len+.07],color,[-Math.atan2(dy,len),yaw,0]);
+  const pos=[(a.x+b.x)*.5,(a.y+b.y)*.5+.04,(a.z+b.z)*.5];
+  // The buried bed closes gaps under the sleepers on cross-slopes.
+  batch.add('box','ground',[pos[0],pos[1]-.17,pos[2]],[width,.41,len+.085],color,[-Math.atan2(dy,len),yaw,0]);
   if(!rail&&width>=1.7&&i%2===0){for(const side of [-1,1])batch.add('box','paint',[pos[0]+Math.cos(yaw)*side*(width*.46),pos[1]+.055,pos[2]-Math.sin(yaw)*side*(width*.46)],[.045,.012,len*.53],0xf2ddad,[-Math.atan2(dy,len),yaw,0]);}
   if(rail){
    for(const side of [-1,1])batch.add('box','metal',[pos[0]+Math.cos(yaw)*side*.46,pos[1]+.13,pos[2]-Math.sin(yaw)*side*.46],[.08,.12,len+.06],0xb8bdc1,[-Math.atan2(dy,len),yaw,0]);
-   batch.add('box','wood',[pos[0],pos[1]+.05,pos[2]],[1.27,.10,.19],0x997450,[0,yaw,0]);
+   for(const along of [-.41,.39]){
+    batch.add('box','wood',[pos[0]+dx*along,pos[1]+.06+along*dy,pos[2]+dz*along],[1.27,.10,.19],0x997450,[0,yaw,0]);
+   }
   }
  }
 }
@@ -271,18 +261,6 @@ function actorParts(batch,actor,kind,color){
   add('box','metal',[0,.20,-1.28],[.42,.48,.31]);
   add('box','paint',[0,.40,.87],[.55,.32,.68],color);
   for(const side of [-1,1]){add('box','paint',[side*.59,.34,0],[.045,.13,2.24],color);add('box','metal',[side*.45,.88,.06],[.06,.044,1.10]);}
- }else if(kind==='hiker'){
-  // Segmented walker, swinging boots and arms rather than a sliding statue.
-  add('capsule','cloth',[0,.99,0],[.39,.41,.33],color);
-  add('ball','face',[0,1.48,.025],[.32,.36,.31]);
-  add('ball','cloth',[0,1.58,0],[.33,.17,.34],0x605141);
-  add('box','cloth',[0,1.04,-.24],[.32,.44,.28],0x465961);
-  for(const s of [-1,1]){
-   const walk=(t,p,r)=>{const a=Math.sin(t*4+actor.phase+s*Math.PI*.5)*.31;r[0]=a;p[2]+=Math.sin(a)*.16;};
-   add('capsule','cloth',[s*.115,.43,0],[.17,.34,.17],0x3b4c59,[0,0,0],walk);
-   add('box','rubber',[s*.115,.10,.05],[.18,.16,.29],0xffffff,[0,0,0],walk);
-   add('capsule','cloth',[s*.24,1.03,0],[.13,.26,.13],color,[0,0,s*.10],walk);
-  }
  }else if(kind==='bird'){
   add('ball','cloth',[0,0,0],[.17,.18,.37],0xf7f3df);
   for(const side of [-1,1])add('box','cloth',[side*.26,0,-.04],[.48,.035,.27],0xf4f1df,[0,0,0],(t,p,e)=>{e[2]=side*Math.sin(t*7+actor.phase)*.62;});
@@ -307,56 +285,102 @@ function buildHub(batch,site,k,mobile,actors){
  const colors=HUB_COLORS[site.theme]||HUB_COLORS.vineyard,main=colors[k%3],accent=colors[(k+1)%3],yaw=site.yaw,cs=Math.cos(yaw),sn=Math.sin(yaw);
  const local=(x,y,z)=>[site.x+x*cs+z*sn,site.y+y,site.z-x*sn+z*cs];
  const fixed=(shape,mat,p,sc,col=0xffffff,r=[0,0,0])=>batch.add(shape,mat,local(...p),sc,col,[r[0],yaw+r[1],r[2]]);
- const H=Math.max(.16,site.y-site.baseY+.17);
- fixed('box','stone',[0,-H*.5+.03,0],[3.30,H,2.50],0xc9c0aa);
- fixed('box','wood',[0,.09,0],[3.32,.17,2.51],0xd0a573);
- // Kiosk variants make an opening, actual roof, side frames, counter and trim,
- // rather than a single featureless rectangle under a colored lid.
- if(site.style===0||site.style===1){
-  fixed('box','wood',[0,.72,-.62],[2.72,1.17,1.02],0xf0d9ad);
-  fixed('box','paint',[0,.65,-.08],[2.75,.76,.22],main);
-  fixed('box','wood',[0,1.09,.06],[2.84,.13,.47],0xf4d5a1);
-  for(const x of [-1.29,1.29]){
-   fixed('box','paint',[x,1.56,-.57],[.12,1.04,.12],accent);
-   fixed('box','paint',[x,1.56,.14],[.12,1.04,.12],main);
-  }
-  if(site.style===0){
-   for(let i=0;i<6;i++){const x=(i-2.5)*.47;fixed('box','cloth',[x,2.12,-.23],[.48,.10,1.70],i%2?0xffedc8:main,[-.12,0,0]);}
-   fixed('box','paint',[0,1.95,.66],[2.95,.17,.11],accent);
+ // Shared structural frame. The kit is baked by material with the other
+ // static scenery, so rafters and trim don't incur individual draw calls.
+ const theme=site.theme,h=site.y-site.baseY+.18,industrial=theme==='docks'||theme==='neon';
+ const wood=theme==='zen'?0xac3e27:theme==='island'?0xe3b675:0x946744;
+ const beam=industrial?'paint':'wood',trim=industrial?0x354451:wood;
+ const box=(m,x,y,z,w,d,l,c,r)=>fixed('box',m,[x,y,z],[w,d,l],c,r);
+ const post=(x,z,top)=>box(beam,x,(top+.13)*.5,z,.12,top-.13,.12,trim);
+for(let i=0;i<2;i++){
+ const top=.14-(i+1)*Math.min(.18,(h+.08)/3);
+ box(beam,0,(top-h)*.5,1.38+i*.27,1.68+.12*i,top+h,.29,trim);
+}
+ box('stone',0,-h*.5+.025,0,3.26,h,2.48,0xc6bca6);
+ for(let j=0;j<9;j++)box(beam,0,.083,(j-4)*.28,3.30,.13,.274,industrial?0x747f81:0xc39469);
+ const eave=2.32;
+ for(const s of [-1,1]){
+  for(const z of [-1.03,.51])post(s*1.34,z,eave);
+  box(beam,0,eave-.10,s*.77-.26,2.94,.20,.16,trim);
+  box(beam,s*1.34,eave-.12,-.26,.16,.14,1.98,trim);
+  box(beam,s*1.12,1.96,.51,.10,.63,.11,trim,[0,0,-s*.80]);
+ }
+ if(industrial){
+  const steel=theme==='neon'?0x315273:0x426165;
+  box('paint',0,2.39,-.23,3.24,.22,2.05,steel);
+  box('paint',0,1.19,-1.04,2.77,2.12,.15,steel);
+  for(let j=-5;j<=5;j++)box('metal',j*.28,2.515,-.23,.052,.045,2.01,0x71848f);
+  if(theme==='neon'){
+   box('neon',0,2.36,.81,3.17,.08,.045,accent);
+   for(const s of [-1,1])box('neon',s*1.59,2.36,-.22,.06,.08,2.04,accent);
+   for(const x of [-.76,0,.76]){
+    box('paint',x,1.23,-.91,.70,1.56,.13,0x192942);
+    for(let i=-2;i<=2;i++)box('neon',x,1.26+i*.19,-.824,.54-.054*Math.abs(i),.055,.04,i===2?main:0x7dcbf0);
+   }
+   box('metal',0,.59,-.12,2.51,.14,.61,0xa0b3c9);
+   for(const s of [-1,1])box('metal',s*.99,.36,-.12,.13,.46,.52,0x728597);
   }else{
-   fixed('cone','cloth',[0,2.30,-.24],[3.20,.72,2.60],main);
-   fixed('box','paint',[0,2.03,.68],[2.60,.14,.12],accent);
+   // Quayside supply cage with drums, reflective posts and a life ring.
+   for(let j=-5;j<=5;j++)box('metal',j*.22,1.20,-.92,.085,1.99,.12,0x728796);
+   for(const x of [-.82,0,.82]){
+    fixed('cyl','paint',[x,.65,-.32],[.71,1,.71],x===0?0xdf823d:0x3e7987);
+    for(const y of [.31,.94,1.15])fixed('cyl','metal',[x,y,-.32],[.75,.063,.75],0x909da0);
+   }
+   fixed('torus','paint',[.97,1.65,.57],[.86,.86,.70],0xf27635);
+   for(const s of [-1,1])for(let j=0;j<3;j++)box('paint',s*1.35,.36+.25*j,.59,.14,.13,.055,0xf5bb44);
   }
-  for(let i=0;i<3;i++){fixed('box','paint',[(i-1)*.46,1.29,-.08],[.30,.27,.12],colors[i]);}
  }else{
-  // Open viewing deck, benches and striped route noticeboard.
-  for(const x of [-1.15,1.15])fixed('box','wood',[x,.44,-.50],[.65,.63,.42],main);
-  fixed('box','wood',[0,.69,-.48],[2.70,.18,.55],0xd5b36f);
-  fixed('box','paint',[0,1.46,-.94],[2.58,.63,.13],accent);
-  for(let i=-1;i<=1;i++){fixed('box','paint',[i*.58,1.46,-.855],[.32,.12,.045],0xfff4d6,[0,0,.25]);}
+  const snow=theme==='alpine',tropical=theme==='island'||theme==='rainforest';
+  const pitch=snow?.53:theme==='canyon'?.17:tropical?.39:.31;
+  const cap={alpine:0x405767,zen:0x305451,canyon:0x84583e,island:0xc29b59,rainforest:0x395e4c,autumn:0x863f29,vineyard:0xa65330}[theme];
+  for(const s of [-1,1]){
+   const rot=[s*pitch,0,0],Y=eave+.51*Math.tan(pitch);
+   box('paint',0,Y,-.19+s*.51,3.24,.15,1.09/Math.cos(pitch),cap,rot);
+   if(snow)box('paint',0,Y+.105,-.19+s*.51,3.27,.14,1.14/Math.cos(pitch),0xe8f4ff,rot);
+   for(let i=-3;i<=3;i++)box(beam,i*.46,Y-.062,-.19+s*.51,.075,.097,1.15/Math.cos(pitch),wood,rot);
+   if(theme==='zen')box('paint',s*1.51,eave+.08,-.19,.28,.13,2.21,cap,[0,0,s*.27]);
+  }
+  box(beam,0,eave+1.02*Math.tan(pitch)+.06,-.19,3.34,.16,.19,snow?0xeaf4ff:cap);
+  if(theme==='vineyard'||theme==='island'||theme==='autumn'){
+   // A produce counter with recessed shelves and slatted crates.
+   box('wood',0,.61,-.10,2.46,.94,.85,wood);
+   box('wood',0,1.08,-.10,2.62,.12,.99,0xe4bf88);
+   for(let i=-4;i<=4;i++)box('wood',i*.28,.58,.34,.065,.84,.06,0xba865a);
+   for(const x of [-.8,0,.8]){
+    box('wood',x,1.21,-.1,.72,.18,.68,0xa87647);
+    for(const side of [-1,1])fixed('ball','paint',[x+.145*side,1.34,.02],[.26,.24,.27],theme==='island'?0x9db53e:x===0?0xd88822:0x883e42);
+   }
+   for(let j=0;j<7;j++)box('paint',(j-3)*.454,2.20,.79,.456,.23,.09,j%2?0xffeed5:main);
+  }else{
+   // Timber backrest and bench. The alpine shelter gets crossed skis,
+   // the other huts get framed shutters or a shaded wall of slats.
+   for(let j=0;j<6;j++)box('wood',0,.47+j*.26,-1.03,2.68,.22,.10,wood);
+   for(const u of [-1,1])box('wood',u,.37,-.45,.14,.48,.60,wood);
+   box('wood',0,.60,-.45,2.46,.11,.61,0xd7a875);
+   if(snow)for(const s of [-1,1]){
+    box('paint',s*.84,1.10,.39,.135,1.95,.09,main,[0,0,s*.18]);
+    box('metal',s*.84,1.09,.47,.15,.31,.10,0x585b65);
+   }
+   if(theme==='zen'){
+    for(const s of [-1,1]){
+     fixed('ball','paint',[s*.93,1.89,.56],[.36,.48,.36],0xe24a30);
+     for(const y of [1.66,2.13])box('paint',s*.93,y,.56,.23,.075,.20,0x332c28);
+    }
+   }
+   if(theme==='canyon'||theme==='rainforest'){
+    box('wood',0,1.52,-.91,1.71,.98,.14,0x473528);
+    box('paint',0,1.52,-.81,1.53,.83,.08,theme==='canyon'?0x97542e:0x45775b);
+    for(const s of [-1,1])box('paint',.16,1.52+s*.115,-.75,.38,.08,.06,0xf6e6bf,[0,0,-s*.71]);
+    box('paint',-.10,1.52,-.75,.69,.081,.06,0xf6e6bf);
+   }
+  }
  }
- // Front-facing visual pennants, their own batched animation, and a side sign.
- const signX=1.49;fixed('cyl','metal',[signX,.88,.38],[.055,1.62,.055]);
- fixed('box','paint',[signX,1.51,.40],[.56,.39,.09],accent);
- fixed('box','paint',[signX,1.55,.46],[.28,.065,.035],0xfff2d0,[0,0,.39]);
- fixed('box','paint',[signX,1.44,.46],[.28,.065,.035],0xfff2d0,[0,0,-.39]);
- // Poles and a high string of flags remain completely inside the stand footprint.
- for(const side of [-1,1])fixed('cyl','metal',[side*1.43,1.50,.65],[.055,2.85,.055]);
- fixed('box','metal',[0,2.76,.65],[2.86,.035,.04]);
+ // Keep the moving pennants tied to the header at both ends.
+ for(const side of [-1,1])fixed('cyl','metal',[side*1.43,1.45,.93],[.055,2.70,.055]);
+ fixed('box','metal',[0,2.76,.93],[2.86,.035,.04]);
  const pennants={path:{center:site},static:true,phase:site.phase,pose:{x:site.x,y:site.y,z:site.z,yaw}};
- for(let j=0;j<5;j++)batch.add('pennant','flagCloth',[(j-2)*.53,2.59,.65],[.35,.34,.8],colors[j%3],[0,0,0],pennants);
+ for(let j=0;j<5;j++)batch.add('pennant','flagCloth',[(j-2)*.53,2.59,.93],[.35,.34,.8],colors[j%3],[0,0,0],pennants);
  actors.push(pennants);
- // Friendly fans on the spectator platform in bright outfits. Legs/faces
- // share one baked vertex-colored model, shirts/cheering arms stay animated.
- const spectators=mobile?2:site.style===2?3:2;
- for(let j=0;j<spectators;j++){
-  const x=(j-(spectators-1)*.5)*.91,z=site.style===2?.63:.97,pos=local(x,.19,z),fan={path:{center:site},static:true,phase:site.phase+j*1.47,pose:{x:pos[0],y:pos[1],z:pos[2],yaw}};
-  batch.add('fanLower','fanBase',pos,[1,1,1],0xffffff,[0,yaw,0]);
-  batch.add('box','cloth',[0,.94,0],[.37,.48,.27],colors[(k+j)%3],[0,0,0],fan);
-  for(const side of [-1,1])batch.add('box','cloth',[side*.23,1.11,0],[.12,.25,.12],colors[(k+j)%3],[0,0,side*.19],fan,(t,p,r)=>{const a=.85+.59*Math.sin(t*4.0+fan.phase+side);p[0]=side*.22+side*Math.sin(a)*.15;p[1]=1.15+Math.cos(a)*.12;r[2]=-side*a;});
-  actors.push(fan);
- }
- return spectators;
 }
 function addBalloon(batch,site,actors,k,color){
  const a={path:{center:site},phase:site.phase+k*.74,balloon:true,base:site};
@@ -390,26 +414,37 @@ export function createCircuitActivity(group,track,spec,{near,ground,mobile=false
  for(const [k,path] of paths.entries()){
   for(let i=0;i<path.points.length;i+=3){const p=path.points[i];reservations.push({x:p.x,z:p.z,r:3.1,kind:'activity'});}
   const last=path.points.at(-1);reservations.push({x:last.x,z:last.z,r:3.1,kind:'activity'});
-  const kind=path.water?'boat':theme==='vineyard'?'tractor':theme==='alpine'?'hiker':theme==='neon'?'car':theme==='docks'?'forklift':theme==='canyon'?'cart':theme==='rainforest'?(k%3===0?'hiker':'creek'):theme==='zen'?(k%2===0?'koi':'hiker'):theme==='autumn'?(k%2===0?'wheel':'hiker'):'car';
+  const kind=path.water?'boat':theme==='vineyard'?'tractor':theme==='neon'?'car':
+   theme==='docks'?'forklift':theme==='canyon'?'cart':theme==='rainforest'&&k%3?'creek':
+   theme==='zen'&&k%2===0?'koi':theme==='autumn'&&k%2===0?'wheel':'bird';
+  if(kind==='bird'){
+   const bird={path,phase:path.phase,flight:true,kind};
+   actorParts(batch,bird,kind,0xf9ebcd);actors.push(bird);birds++;continue;
+  }
   if(kind==='creek'||kind==='wheel'){
    creek(batch,path,root,flow);creekCount++;
    if(kind==='wheel'){
-    const p=path.points[6],actor={path,phase:path.phase,static:true,pose:{x:p.x,y:p.y,z:p.z,yaw:Math.atan2(path.tx,path.tz)}};
+    const p=path.points[6],actor={path,phase:path.phase,static:true,pose:{x:p.x,y:p.y,z:p.z,yaw:Math.atan2(-path.tz,path.tx)}};
     const spin=(t,pos,r)=>{r[2]+=t*1.1;const x=pos[0],y=pos[1]-1.2,a=t*1.1;pos[0]=x*Math.cos(a)-y*Math.sin(a);pos[1]=1.2+x*Math.sin(a)+y*Math.cos(a);};
     for(let j=0;j<8;j++){const a=j*TAU/8;batch.add('box','wood',[Math.cos(a)*.94,1.2+Math.sin(a)*.94,0],[.10,.72,.30],0x795a40,[0,0,a-Math.PI/2],actor,spin);}
+    for(let j=0;j<4;j++)batch.add('box','wood',[0,1.2,0],[2.14,.095,.12],0x946a3f,[0,0,j*TAU/8],actor,spin);
     batch.add('torus','wood',[0,1.2,0],[2.54,2.54,2.0],0x8b6b4d,[0,0,0],actor,(t,p,r)=>r[2]=t*1.1);
-    batch.add('cyl','metal',[p.x,p.y+1.15,p.z],[.23,1.2,.23],0xffffff,[Math.PI/2,0,0]);actors.push(actor);waterwheels++;
+    for(const side of [-1,1]){
+     const x=p.x+side*path.tz*.73,z=p.z-side*path.tx*.73,base=ground(x,z)-.25,top=p.y+1.34;
+     batch.add('box','stone',[x,(base+top)*.5,z],[.44,top-base,.53],0xbbac91,[0,actor.pose.yaw,0]);
+    }
+    batch.add('cyl','metal',[p.x,p.y+1.20,p.z],[.23,1.99,.23],0xffffff,[Math.PI/2,actor.pose.yaw,0]);
+    actors.push(actor);waterwheels++;
    }
   }else if(kind==='koi'){
    const p=path.points[6];batch.add('cyl','stone',[p.x,p.y+.20,p.z],[3.40,.43,3.40],0xffffff);batch.add('cyl','water',[p.x,p.y+.43,p.z],[3.05,.07,3.05],0xffffff);const actor={path,phase:path.phase,pool:p,fish:true};actorParts(batch,actor,'koi',0xe36b35);actors.push(actor);
    const actor2={path,phase:path.phase+2.8,pool:p,fish:true};actorParts(batch,actor2,'koi',0xe6d4a1);actors.push(actor2);
   }else{
-   const rail=kind==='cart';if(!path.water){pathStrip(batch,path,theme==='neon'||theme==='docks'?0x4b5960:theme==='alpine'?0xabb6b8:theme==='canyon'?0xa9784a:0xb8a280,rail?1.38:kind==='hiker'?1.1:1.75,rail);}
+   const rail=kind==='cart';if(!path.water){pathStrip(batch,path,theme==='neon'||theme==='docks'?0x4b5960:theme==='canyon'?0xa9784a:0xb8a280,rail?1.38:1.75,rail);}
    const actor={path,phase:path.phase,kind};actorParts(batch,actor,kind,path.color);actors.push(actor);if(kind==='boat')boats++;if(kind==='cart'){
     trains++;const p=path.points[0],yaw=Math.atan2(path.tx,path.tz),sx=Math.cos(yaw),sz=-Math.sin(yaw),px=p.x+sx*1.15,pz=p.z+sz*1.15,py=ground(px,pz);
     if(Number.isFinite(py)){batch.add('cyl','metal',[px,py+.77,pz],[.06,1.54,.06]);for(const sign of [-1,1])batch.add('box','paint',[px,py+1.53,pz],[.75,.13,.075],0xf7e4ae,[0,yaw,sign*.77]);batch.add('ball','redLamp',[px,py+1.19,pz],[.15,.15,.15]);}
    }
-   if(kind==='hiker'&&!mobile&&k%2===0){const other={path,phase:path.phase+1.6,kind,walkCompanion:true};actorParts(batch,other,kind,0xf8ad42);actors.push(other);}
   }
   if(theme==='island'&&k%3===0){
    const bird={path,phase:path.phase,flight:true,kind:'bird'};actorParts(batch,bird,'bird',0xf9ebcd);actors.push(bird);birds++;
@@ -429,9 +464,9 @@ export function createCircuitActivity(group,track,spec,{near,ground,mobile=false
   }
  }
  const hubs=planActivityHubs(track,spec,{near,ground,mobile,reserved:[...reserved,...reservations],waterY});
- let spectators=0,balloons=0;
+ let balloons=0;
  for(let i=0;i<hubs.length;i++){
-  const h=hubs[i];reservations.push({...h,kind:'activity-hub'});spectators+=buildHub(batch,h,i,mobile,actors);
+  const h=hubs[i];reservations.push({...h,kind:'activity-hub'});buildHub(batch,h,i,mobile,actors);
   if(['vineyard','autumn','island','alpine'].includes(theme)&&i%(mobile?12:8)===0){addBalloon(batch,h,actors,i,(HUB_COLORS[theme]||HUB_COLORS.vineyard)[i%3]);balloons++;}
  }
  batch.finish();const particles=pointParticles(root,mobile?88:160,theme),poses=new Map();let weather=spec.weather||'sun',visible=0,movingParts=0,particleCount=0,last=-Infinity;
@@ -439,7 +474,7 @@ export function createCircuitActivity(group,track,spec,{near,ground,mobile=false
   flow.value=t;if(t-last<1/30&&t>=last)return;last=t;poses.clear();const cameraPos=camera?.position,fx=[];visible=0;
   for(const a of actors){
    const center=a.path.center;if(cameraPos&&Math.hypot(cameraPos.x-center.x,cameraPos.z-center.z)>(mobile?115:168))continue;
-   let pose=a.static?a.pose:a.balloon?null:pathPose(a.path,t+(a.walkCompanion?1.8:0));
+   let pose=a.static?a.pose:a.balloon?null:pathPose(a.path,t);
    if(!a.static&&['tractor','forklift','cart'].includes(a.kind))pose.yaw=Math.atan2(a.path.tx,a.path.tz);
    if(a.flight){if(weather==='snow'||weather==='night')continue;const p=a.path.points[6],f=t*.45+a.phase;pose={x:p.x+Math.cos(f)*2.0,y:p.y+4.2+.44*Math.sin(f*2),z:p.z+Math.sin(f)*2.0,yaw:-f,speed:.9};}
    if(a.balloon){if(weather==='snow'||weather==='rain')continue;const f=t*.08+a.phase;pose={x:a.base.x+Math.sin(f)*2.2,y:a.base.y+10.3+Math.cos(f*.73)*1.35,z:a.base.z+Math.cos(f)*2.2,yaw:f,speed:.2};}
@@ -454,5 +489,5 @@ export function createCircuitActivity(group,track,spec,{near,ground,mobile=false
   }
   movingParts=batch.update(t,poses);particleCount=particles.set(fx);
  }
- update(0);return {root,paths,hubs,reservations,update,setWeather(w){weather=w;},get stats(){return {activityBays:paths.length,actors:actors.length,visibleActors:visible,movingParts,particles:particleCount,creeks:creekCount,waterwheels,flags,boats,trains,signs,birds,hubs:hubs.length,spectators,balloons,...batch.stats};}};
+ update(0);return {root,paths,hubs,reservations,update,setWeather(w){weather=w;},get stats(){return {activityBays:paths.length,actors:actors.length,visibleActors:visible,movingParts,particles:particleCount,creeks:creekCount,waterwheels,flags,boats,trains,signs,birds,hubs:hubs.length,spectators:0,balloons,...batch.stats};}};
 }

@@ -32,7 +32,10 @@ export function planScannedProps(track,spec,{kit,near=nearest(track),ground,rese
  const cap={bench:mobile?5:8,barrel:mobile?2:3,crate:mobile?2:3},counts={bench:0,barrel:0,crate:0};
  const seeds=landmarks.length?landmarks:Array.from({length:14},(_,i)=>({station:Math.round((i+.25)*track.n/14),side:i%2?1:-1}));
  for(let k=0;k<seeds.length;k++){
-  const site=seeds[k],type=types[k%types.length];if(counts[type]>=cap[type])continue;
+  const site=seeds[k];
+  // Keep industrial supplies beside loading areas and mine buildings.
+  if(spec.biome==='canyon'&&site.type&&site.type!=='mine')continue;
+  const type=types[k%types.length];if(counts[type]>=cap[type])continue;
   const model=kit[type],scale=type==='bench'?1.42:type==='crate'?1.55:1.32,r=model.radius*scale+.16;
   // Two possible pockets beside a district's edge and progressively near
   // the road, but never inside it, in water, on steep terrain or another prop.

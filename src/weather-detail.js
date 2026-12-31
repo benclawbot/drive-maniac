@@ -29,6 +29,7 @@ export function approximateSnowCap(kind,up,altitude,exposure=.5){
 }
 function installSeason(material,kind,uniform){
   const old=material.onBeforeCompile,key=material.customProgramCacheKey.bind(material);
+  const fallLeaves=kind==='canopy'&&!material.userData.preserveRainPigment;
   const [lo,hi,gain]=slopeBands[kind],limits=x=>Number(x).toFixed(3);
   material.onBeforeCompile=function(s,renderer){
     old.call(this,s,renderer);s.uniforms.wxSeason=uniform;
@@ -61,7 +62,7 @@ function installSeason(material,kind,uniform){
         diffuseColor.rgb=mix(diffuseColor.rgb,wxSnow,wxCoverage);
       }else if(wxSeason>.5){
         diffuseColor.rgb*=vec3(.88,.92,.94);
-        ${kind==='canopy'?`float wxLeaf=dot(diffuseColor.rgb,vec3(.25,.61,.14));
+        ${fallLeaves?`float wxLeaf=dot(diffuseColor.rgb,vec3(.25,.61,.14));
           float wxWarm=.5+.20*sin(wxWorld.x*.39+wxWorld.z*.18)+.19*sin(wxWorld.z*.42-wxWorld.x*.23)+.11*sin(dot(wxWorld,vec3(1.12,.76,.58)));
           vec3 wxFall=mix(vec3(.86,.071,.012),vec3(1.04,.48,.022),clamp((wxWarm-.16)*1.32,0.,1.));
           diffuseColor.rgb=wxFall*clamp(.36+wxLeaf*.95,.32,1.06);`:''}
@@ -76,9 +77,9 @@ function installSeason(material,kind,uniform){
       #include <normal_fragment_begin>`);
     s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
       if(wxSeason>1.5)totalEmissiveRadiance*=${canopy?'.035':'1.-wxCoverage*.94'};
-      ${kind==='canopy'?'else if(wxSeason>.5)totalEmissiveRadiance=vec3(.039,.009,.0015);':''}`);
+      ${fallLeaves?'else if(wxSeason>.5)totalEmissiveRadiance=vec3(.039,.009,.0015);':''}`);
   };
-  material.customProgramCacheKey=()=>key()+'-sheltered-season-v10-'+kind;material.needsUpdate=true;
+  material.customProgramCacheKey=()=>key()+'-sheltered-season-v10-'+kind+(fallLeaves?'-fall':'');material.needsUpdate=true;
 }
 
 export function createSeasonResponse(scene){

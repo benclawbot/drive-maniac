@@ -24,10 +24,13 @@ for(const spec of CIRCUITS.slice(1))test(spec.id+' frequent moving activities co
  assert.ok(activity.stats.actors>=paths.length);
  // V32 adds the entire viewing-hub layer for just one extra draw group.
  assert.ok(activity.stats.batches<=18&&activity.stats.movingBatches<=11);
- assert.ok(activity.hubs.length>=8&&activity.stats.spectators>=16);
- assert.ok(w.stats.activity.hubs>=8&&w.stats.activity.spectators>=16,'integrated landmark reservations removed all viewing hubs');
+ assert.ok(activity.hubs.length>=8);assert.equal(activity.stats.spectators,0);
+ assert.ok(w.stats.activity.hubs>=8,'integrated landmark reservations removed all local buildings');
+ assert.equal(w.stats.activity.spectators,0);
+ group.traverse(o=>assert.doesNotMatch(o.name,/fanLower|fanBase|hiker|capsule|face\|moving/i));
  for(const h of activity.hubs){assert.ok(near(h.x,h.z).d>track.width*.5+h.r+.82);for(let j=0;j<8;j++){const a=j*Math.PI/4,x=h.x+Math.cos(a)*h.r,z=h.z+Math.sin(a)*h.r;assert.ok(near(x,z).d>track.width*.5+.49);assert.ok(ground(x,z)<=h.y+1e-6);}}
  const camera={position:new T.Vector3(paths[0].center.x,paths[0].points[0].y+10,paths[0].center.z)};
+ activity.setWeather('sun'); // Alpine birds shelter in snowfall.
  activity.update(1,camera);
  const moving=[];group.traverse(o=>{if(o.isInstancedMesh&&o.name.endsWith('|moving')&&o.count)moving.push(o);});
  assert.ok(moving.length&&activity.stats.visibleActors>0);

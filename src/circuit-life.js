@@ -3,7 +3,7 @@
 import * as T from 'three';
 import {installVertexWind,bakeWindWeights} from './nature-motion.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {START_LINE,inJumpGap,rampElevation} from './race-engine.js';
+import {START_LINE} from './race-engine.js';
 const TAU=Math.PI*2,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),clamp=T.MathUtils.clamp;
 const random=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const standard=(color,opts={})=>new T.MeshStandardMaterial({color,roughness:.78,...opts});
@@ -18,36 +18,19 @@ function nearest(track,x,z){let hit=null,score=Infinity,index=0;const n=track.n;
  for(let j=-7;j<=7;j++){const i=mod(index+j,n),a=track.samples[i],b=track.samples[(i+1)%n],dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1),d=(x-a.x-dx*t)**2+(z-a.z-dz*t)**2;if(d<score){score=d;hit={d:Math.sqrt(d),y:a.y+(b.y-a.y)*t,i};}}return hit;
 }
 function groundSampler(scene){
- // The generated terrain is a known regular triangulation. Match its actual
- // piecewise barycentric surface, without one raycast per spectator.
- let generated=null;const terrain=[];
- scene.updateMatrixWorld(true);
- scene.traverse(o=>{if(o.isMesh&&o.geometry?.attributes?.position){if(o.name.startsWith('Route-conforming '))generated=o;const mats=Array.isArray(o.material)?o.material:[o.material];if(mats.some(m=>m?.name?.includes('Hero terrain vertex color')))terrain.push(o);}});
+ let generated;
+ scene.traverse(o=>{if(o.isMesh&&o.name.startsWith('Route-conforming '))generated=o;});
  if(generated){
   const a=generated.geometry.attributes.position,N=Math.round(Math.sqrt(a.count))-1,row=N+1,x0=a.getX(0),z0=a.getZ(0),dx=(a.getX(N)-x0)/N,dz=(a.getZ(a.count-1)-z0)/N;
   return (x,z)=>{const u=(x-x0)/dx,v=(z-z0)/dz;if(u<0||u>=N||v<0||v>=N)return null;const i=Math.floor(u),j=Math.floor(v),f=u-i,g=v-j,k=j*row+i,y0=a.getY(k),y1=a.getY(k+1),y2=a.getY(k+row),y3=a.getY(k+row+1);return f+g<=1?y0+(y1-y0)*f+(y2-y0)*g:y3+(y2-y3)*(1-f)+(y1-y3)*(1-g);};
  }
- // Index authored terrain triangles in a planar grid once. This preserves
- // the topmost actual rendered surface for Cascade without 100+ full-mesh
- // downward raycasts at launch (or any frame-time queries).
- const cell=4,bins=new Map(),triangles=[],p=V();
- for(const object of terrain){
-  const a=object.geometry.attributes.position,idx=object.geometry.index,xyz=new Float32Array(a.count*3);
-  for(let i=0;i<a.count;i++){p.fromBufferAttribute(a,i).applyMatrix4(object.matrixWorld);xyz[i*3]=p.x;xyz[i*3+1]=p.y;xyz[i*3+2]=p.z;}
-  for(let i=0;i+2<(idx?.count??a.count);i+=3){
-   const A=(idx?idx.getX(i):i)*3,B=(idx?idx.getX(i+1):i+1)*3,C=(idx?idx.getX(i+2):i+2)*3;
-   const ax=xyz[A],az=xyz[A+2],bx=xyz[B],bz=xyz[B+2],cx=xyz[C],cz=xyz[C+2];
-   const det=(bx-ax)*(cz-az)-(bz-az)*(cx-ax);if(Math.abs(det)<1e-7)continue;
-   const row=triangles.length;triangles.push([ax,xyz[A+1],az,bx-ax,xyz[B+1]-xyz[A+1],bz-az,cx-ax,xyz[C+1]-xyz[A+1],cz-az,1/det]);
-   for(let u=Math.floor(Math.min(ax,bx,cx)/cell);u<=Math.floor(Math.max(ax,bx,cx)/cell);u++)for(let v=Math.floor(Math.min(az,bz,cz)/cell);v<=Math.floor(Math.max(az,bz,cz)/cell);v++){const k=u+','+v;if(!bins.has(k))bins.set(k,[]);bins.get(k).push(row);}
-  }
- }
- return (x,z)=>{let highest=null;for(const i of bins.get(Math.floor(x/cell)+','+Math.floor(z/cell))||[]){const a=triangles[i],xx=x-a[0],zz=z-a[2],u=(xx*a[8]-zz*a[6])*a[9],v=(a[3]*zz-a[5]*xx)*a[9];if(u<-.0001||v<-.0001||u+v>1.0001)continue;const y=a[1]+u*a[4]+v*a[7];highest=highest==null?y:Math.max(y,highest);}return highest;};
+ return ()=>null;
 }
 function sceneryAvoidance(scene){
+ scene.updateMatrixWorld(true);
  const cell=8,grid=new Map(),xform=new T.Matrix4(),center=V(),size=V(),scale=V();
  scene.traverse(o=>{
-  if(!o.isMesh||!o.isInstancedMesh||!/^Circuit details /.test(o.name)||!/box\|(?:tower|plaster|container|pagoda|silo)|roof\||(?:rock\|(?:mountain|mesaLayer|stone))|(?:cylinder\|(?:bark|cactus))/i.test(o.name))return;
+  if(!o.isMesh||!o.isInstancedMesh||!/^Circuit details /.test(o.name)||!/box\|(?:tower|plaster|container|pagoda|silo)|roof\||(?:(?:rock|butte)\|(?:mountain|mesaLayer|stone))|(?:cylinder\|(?:bark|cactus))/i.test(o.name))return;
   const geo=o.geometry;geo.computeBoundingBox();const c=geo.boundingBox.getCenter(V()),extent=geo.boundingBox.getSize(V());
   for(let i=0;i<o.count;i++){o.getMatrixAt(i,xform);xform.premultiply(o.matrixWorld);center.copy(c).applyMatrix4(xform);scale.setFromMatrixScale(xform);size.copy(extent).multiply(scale);const r=Math.max(size.x,size.z)*.54;if(r<.06)continue;const dd={x:center.x,z:center.z,r},cx=Math.floor(center.x/cell),cz=Math.floor(center.z/cell),span=Math.ceil((r+3)/cell);for(let u=-span;u<=span;u++)for(let v=-span;v<=span;v++){const k=(cx+u)+','+(cz+v);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(dd);}}
  });
@@ -60,64 +43,17 @@ function makeInstances(root,name,g,m,records,{dynamic=false}={}){
  o.computeBoundingSphere();if(dynamic){o.instanceMatrix.setUsage(T.DynamicDrawUsage);o.frustumCulled=false;}root.add(o);return o;
 }
 function shaderMotion(mat,time,name,code){mat.onBeforeCompile=s=>{s.uniforms.dmLifeTime=time;s.vertexShader='uniform float dmLifeTime;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+code);};mat.customProgramCacheKey=()=> 'dm-life-'+name;return mat;}
-function createCrowd(root,track,spec,ground,water,rng,time,mobile,blocked){
- // Real land and adequate setback. Do not position crowds under stacked roads,
- // on steep cliff faces, in water, or across the width of a different branch.
- const records=[],marshals=[],flagPoints=[];
- const half=track.width*.5,stations=track.stuntGap?[START_LINE-18,START_LINE+18,268,560,700,830]:[START_LINE-19,START_LINE+18,252,425,612,805,925];
- const shirts=[0xf14c36,0x39a8d5,0xeed256,0x6fa65c,0xf1f1ed,0x6357a6,0xe784ad,0x3f5570,0xf49f39],skin=[0xe3b58a,0xcc9772,0x976349,0xa97653,0xf0c8a2,0x7a513e];
- function candidate(i,side,l,checkOther=true){
-  const p=track.samples[mod(i,track.n)];
-  if(track.stuntGap&&inJumpGap(i,track))return null;
-  const x=p.x+p.nx*l*side,z=p.z+p.nz*l*side,y=ground(x,z),q=nearest(track,x,z);
-  if(y==null||!Number.isFinite(y)||blocked(x,z,.40)||q.d<half+1.05||(water!==null&&y<water+.20))return null;
-  const roadY=p.y+(track.stuntGap?rampElevation(i,track):0);
-  if(Math.abs(y-roadY)>3.1||Math.abs((ground(x+.35,z)??y)-y)>0.30||Math.abs((ground(x,z+.35)??y)-y)>0.30)return null;
-  if(checkOther&&records.some(s=>Math.hypot(s.x-x,s.z-z)<.57))return null;
-  return {x,y,z,yaw:Math.atan2(p.x-x,p.z-z)+(rng()-.5)*.32,i,side};
- }
- for(let k=0;k<stations.length;k++){
-  const side=k%2?-1:1;
-  for(let q=0;q<(mobile?6:11);q++){
-   const i=stations[k]+Math.floor(q/2)*3-8,l=half+2.1+(q%2)*.83+(.25*rng());
-   let p=candidate(i,side,l)||candidate(i,-side,l);if(!p)continue;
-   p.scale=.85+rng()*.23;p.color=shirts[(k*6+q)%shirts.length];p.skin=skin[Math.floor(rng()*skin.length)];p.hair=[0x593b2b,0x362d29,0x90704a,0x51443a][q%4];records.push(p);
+function createRaceFlags(root,track,ground,water,blocked){
+ const flagPoints=[],palette=[0xf14c36,0x39a8d5,0xeed256,0x6fa65c,0xf1f1ed];
+ const sites=[START_LINE-19,START_LINE+18,252,425,612,805,925];
+ for(const [k,station] of sites.entries()){
+  const p=track.samples[mod(station-12,track.n)];
+  for(const side of k%2?[-1,1]:[1,-1]){
+   const l=(track.width*.5+1.75)*side,x=p.x+p.nx*l,z=p.z+p.nz*l,y=ground(x,z);
+   if(y==null||!Number.isFinite(y)||blocked(x,z,.40)||nearest(track,x,z).d<track.width*.5+1.05)continue;
+   if((water!==null&&y<water+.20)||Math.abs(y-p.y)>3.1)continue;
+   flagPoints.push({x,y,z,yaw:Math.atan2(p.x-x,p.z-z)});break;
   }
-  const p=candidate(stations[k]+11,side,half+2.4)||candidate(stations[k]+11,-side,half+2.4);if(p){p.scale=1.05;p.color=0xff971c;p.skin=skin[k%skin.length];p.hair=0xf6df9a;marshals.push(p);}
-  if(!track.stuntGap){const f=candidate(stations[k]-12,side,half+1.75,false);if(f)flagPoints.push(f);}
- }
- const all=records.concat(marshals);
- const skinRecords=all.map(p=>({...p,color:p.skin})),hairRecords=all.map(p=>({...p,color:p.hair}));
- // Segmented miniature human silhouettes: tapered torso, neck, hands, shoes,
- // individual hair/helmet, and two articulated arms. Instance colors create
- // genuine outfit diversity, while every instance has a different wave phase.
- if(all.length){
-  const torso=combine([geom(new T.CapsuleGeometry(.23,.40,3,10),0,1.055,0,.95,1,.71),geom(new T.CylinderGeometry(.12,.13,.16,9),0,1.43,0)]);
-  const legs=combine([-1,1].flatMap(s=>[geom(new T.CapsuleGeometry(.092,.38,2,7),s*.105,.43,0,1,1,.94),geom(new T.BoxGeometry(.18,.115,.26),s*.105,.11,.055)]));
-  const head=combine([geom(new T.SphereGeometry(.169,10,7),0,1.60,.014,.96,1.12,.92),geom(new T.SphereGeometry(.048,7,5),0,1.585,.160)]);
-  const hair=geom(new T.SphereGeometry(.177,10,6,0,TAU,0,Math.PI*.60),0,1.658,-.015,1,1,.96);
-  const arms=combine([-1,1].map(s=>geom(new T.CapsuleGeometry(.081,.40,2,7),s*.25,1.04,0,.92,1,.88)));
-  const hands=combine([-1,1].map(s=>geom(new T.SphereGeometry(.073,8,5),s*.25,.778,0,.93,1,.87)));
-  const armCode=`
-  float side=sign(position.x);
-  float wave=.22+max(0.,sin(dmLifeTime*1.2+float(gl_InstanceID)*1.618))*(1.78+.45*sin(dmLifeTime*4.3+float(gl_InstanceID)*.7));
-  float ang=wave*side;
-  vec2 shoulder=vec2(side*.24,1.32);
-  vec2 d=transformed.xy-shoulder;
-  transformed.xy=shoulder+mat2(cos(ang),sin(ang),-sin(ang),cos(ang))*d;
-  transformed.z+=sin(dmLifeTime*2.1+float(gl_InstanceID)*.3)*.065;
-  `;
-  makeInstances(root,'Crowd outfits',torso,standard(0xffffff),all);
-  makeInstances(root,'Crowd legs and shoes',legs,standard(0x283947),all.map((p,i)=>({...p,color:[0x9bafc3,0x536579,0x7b8a93,0x6a6768][i%4]})));
-  makeInstances(root,'Crowd faces',head,standard(0xffffff,{roughness:.91}),skinRecords);
-  makeInstances(root,'Crowd hair and caps',hair,standard(0xffffff),hairRecords);
-  makeInstances(root,'Articulated cheering sleeves',arms,shaderMotion(standard(0xffffff),time,'crowd-arm',armCode),all);
-  makeInstances(root,'Articulated cheering hands',hands,shaderMotion(standard(0xffffff),time,'crowd-hand',armCode),skinRecords);
- }
- // Hi-vis reflective bands and caps identify marshals, not more identical fans.
- if(marshals.length){
-  makeInstances(root,'Marshal reflective vest bands',combine([geom(new T.BoxGeometry(.49,.060,.34),0,1.08,0),geom(new T.BoxGeometry(.46,.058,.34),0,1.23,0)]),standard(0xffe48f,{emissive:0x4e4214,emissiveIntensity:.16}),marshals.map(p=>({...p,color:null})));
-  makeInstances(root,'Marshal caps',combine([geom(new T.CylinderGeometry(.16,.18,.06,10),0,1.77,0),geom(new T.BoxGeometry(.24,.035,.15),0,1.73,.13)]),standard(0xf8d34c),marshals.map(p=>({...p,color:null})));
  }
  if(flagPoints.length){
   const poles=combine([geom(new T.CylinderGeometry(.036,.045,2.8,7),0,1.4,0),geom(new T.SphereGeometry(.075,8,6),0,2.82,0)]);
@@ -130,19 +66,9 @@ function createCrowd(root,track,spec,ground,water,rng,time,mobile,blocked){
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9),check*.84);
   `);})(flagMat.onBeforeCompile);
   flagMat.customProgramCacheKey=()=> 'dm-race-chequered-flags';installVertexWind(flagMat,{gain:.25,weighted:true,cloth:true});
-  makeInstances(root,'Waving chequered race flags',flag,flagMat,flagPoints.map((p,i)=>({...p,color:shirts[(i+1)%shirts.length],yaw:p.yaw+.56,scale:1})));
+  makeInstances(root,'Waving chequered race flags',flag,flagMat,flagPoints.map((p,i)=>({...p,color:palette[(i+1)%palette.length],yaw:p.yaw+.56,scale:1})));
  }
- // Rain umbrellas are weather-dependent, above grounded spectators only.
- const umbrellas=records.filter((_,i)=>i%4===0);
- let umbrellaRoot=null;
- if(umbrellas.length){
-  umbrellaRoot=new T.Group();umbrellaRoot.name='Spectator rain umbrellas';root.add(umbrellaRoot);
-  const canopy=geom(new T.ConeGeometry(.59,.28,10),0,2.03,0);
-  makeInstances(umbrellaRoot,'Rain umbrella covers',canopy,standard(0xffffff,{roughness:.46,side:T.DoubleSide}),umbrellas);
-  makeInstances(umbrellaRoot,'Umbrella handles',geom(new T.CylinderGeometry(.018,.018,.72,5),0,1.61,0),standard(0x35444f),umbrellas.map(p=>({...p,color:null})));
-  umbrellaRoot.visible=false;
- }
- return {count:all.length,marshalCount:marshals.length,flags:flagPoints.length,setWeather(w){if(umbrellaRoot)umbrellaRoot.visible=w==='rain'||w==='snow';}};
+ return flagPoints.length;
 }
 function makeBlade(){const p=[-.24,0,-.06,.24,0,-.06,.30,1.6,-.05,.13,5.1,.04,-.06,5.1,.04,-.13,1.6,-.05,-.24,0,.08,.24,0,.08,.30,1.6,.06,.13,5.1,.06,-.06,5.1,.06,-.13,1.6,.06],i=[0,1,2,0,2,5,5,2,3,5,3,4,6,8,7,6,11,8,11,9,8,11,10,9];for(let j=0;j<6;j++){const k=(j+1)%6;i.push(j,k,j+6,j+6,k,k+6);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(i);g.computeVertexNormals();return g;}
 function chooseLand(track,ground,bb,rng,minClear=12,side='any',count=2){
@@ -363,9 +289,9 @@ function createBuoys(root,track,bb,ground,water,rng,mobile){
 }
 /** Append scene-specific life without replacing terrain, physics or existing original effects. */
 export function createCircuitLife(scene,track,spec,{mobile=false}={}){
- const root=new T.Group();root.name='V29 animated circuit life · '+spec.name;const ground=groundSampler(scene),water=waterLevel(scene,track),bb=bounds(track),rng=random((spec.seed||7133)+921),time={value:0};scene.add(root);
- const blocked=sceneryAvoidance(scene);ground.blocked=blocked;
- const crowd=createCrowd(root,track,spec,ground,water,rng,time,mobile,blocked),tasks=[],weatherTasks=[w=>crowd.setWeather(w)];
+ const root=new T.Group();root.name='V29 animated circuit life · '+spec.name;const ground=track.stuntGap?null:groundSampler(scene),water=waterLevel(scene,track),bb=bounds(track),rng=random((spec.seed||7133)+921),time={value:0};scene.add(root);
+ const blocked=sceneryAvoidance(scene);if(ground)ground.blocked=blocked;
+ const flags=ground?createRaceFlags(root,track,ground,water,blocked):0,tasks=[],weatherTasks=[];
  const register=(item)=>{if(!item)return;if(Array.isArray(item)){item.forEach(register);return;}if(typeof item==='function'){tasks.push(item);return;}if(item.update)tasks.push(item.update);if(item.setWeather)weatherTasks.push(item.setWeather);};
  const biome=spec.biome;
  if(biome==='alpine')register(createLift(root,track,ground,bb,rng,mobile));
@@ -383,5 +309,5 @@ export function createCircuitLife(scene,track,spec,{mobile=false}={}){
  const setWeather=w=>{for(const fn of weatherTasks)fn(w);};
  update(0);setWeather(spec.weather||'sun');
  let draw=0,tri=0;root.traverse(o=>{if(o.isMesh||o.isPoints){draw++;if(o.isMesh)tri+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.count||1);}});
- return {root,update,setWeather,stats:{spectators:crowd.count,marshals:crowd.marshalCount,flags:crowd.flags,animations:tasks.length,drawCalls:draw,triangles:tri}};
+ return {root,update,setWeather,stats:{spectators:0,marshals:0,flags,animations:tasks.length,drawCalls:draw,triangles:tri}};
 }

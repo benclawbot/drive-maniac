@@ -1,323 +1,323 @@
 [
   {
     "key": "alpine:m:dadfc079:10",
-    "occluders": 658,
+    "occluders": 647,
     "roadAO": {
-      "min": 231,
-      "mean": 253.1375732421875,
-      "covered": 16
+      "min": 219,
+      "mean": 253.1348876953125,
+      "covered": 39
     },
     "roadSun": {
       "min": 46,
-      "mean": 245.1993408203125,
-      "covered": 866
+      "mean": 247.6612548828125,
+      "covered": 725
     },
     "groundAO": {
       "min": 97,
-      "mean": 235.9795918367347,
-      "covered": 3281
+      "mean": 241.07621173469389,
+      "covered": 1954
     },
     "groundSun": {
       "min": 46,
-      "mean": 187.92633928571428,
-      "covered": 5139
+      "mean": 202.97520727040816,
+      "covered": 4133
     },
-    "bytes": 72876,
-    "ms": 854
+    "bytes": 65188,
+    "ms": 667
   },
   {
     "key": "alpine:d:dadfc079:10",
-    "occluders": 797,
+    "occluders": 849,
     "roadAO": {
-      "min": 231,
-      "mean": 253.1865234375,
-      "covered": 21
+      "min": 219,
+      "mean": 253.08251953125,
+      "covered": 32
     },
     "roadSun": {
       "min": 46,
-      "mean": 243.039306640625,
-      "covered": 1004
+      "mean": 245.7169189453125,
+      "covered": 859
     },
     "groundAO": {
       "min": 97,
-      "mean": 233.53970025510205,
-      "covered": 3799
+      "mean": 238.3036511479592,
+      "covered": 2529
     },
     "groundSun": {
       "min": 46,
-      "mean": 184.4040975765306,
-      "covered": 5441
+      "mean": 198.53555484693877,
+      "covered": 4477
     },
-    "bytes": 73552,
-    "ms": 912
+    "bytes": 66696,
+    "ms": 679
   },
   {
     "key": "neon:m:f6f635d3:11",
-    "occluders": 888,
+    "occluders": 1107,
     "roadAO": {
       "min": 166,
-      "mean": 252.12060546875,
-      "covered": 257
+      "mean": 252.167236328125,
+      "covered": 255
     },
     "roadSun": {
       "min": 46,
-      "mean": 236.9757080078125,
-      "covered": 1245
+      "mean": 238.627197265625,
+      "covered": 1125
     },
     "groundAO": {
       "min": 97,
-      "mean": 225.35148278061226,
-      "covered": 4549
+      "mean": 224.94252232142858,
+      "covered": 4517
     },
     "groundSun": {
       "min": 46,
-      "mean": 179.19889987244898,
-      "covered": 5309
+      "mean": 179.39548788265307,
+      "covered": 5307
     },
-    "bytes": 54888,
-    "ms": 804
+    "bytes": 53628,
+    "ms": 685
   },
   {
     "key": "neon:d:f6f635d3:11",
-    "occluders": 972,
+    "occluders": 1212,
     "roadAO": {
       "min": 166,
-      "mean": 252.2113037109375,
-      "covered": 256
+      "mean": 252.2369384765625,
+      "covered": 259
     },
     "roadSun": {
       "min": 46,
-      "mean": 235.0831298828125,
-      "covered": 1392
+      "mean": 236.2208251953125,
+      "covered": 1283
     },
     "groundAO": {
       "min": 97,
-      "mean": 224.3463807397959,
-      "covered": 4819
+      "mean": 225.0049426020408,
+      "covered": 4626
     },
     "groundSun": {
       "min": 46,
-      "mean": 178.6514668367347,
-      "covered": 5419
+      "mean": 179.1017219387755,
+      "covered": 5347
     },
-    "bytes": 55700,
-    "ms": 726
+    "bytes": 54536,
+    "ms": 690
   },
   {
     "key": "vineyard:m:3e2817d8:10",
-    "occluders": 1635,
+    "occluders": 1281,
     "roadAO": {
-      "min": 223,
-      "mean": 251.7291259765625,
-      "covered": 64
+      "min": 225,
+      "mean": 252.2471923828125,
+      "covered": 34
     },
     "roadSun": {
       "min": 46,
-      "mean": 239.868408203125,
-      "covered": 1256
+      "mean": 242.797607421875,
+      "covered": 1033
     },
     "groundAO": {
       "min": 97,
-      "mean": 236.13560267857142,
-      "covered": 3770
+      "mean": 239.19411670918367,
+      "covered": 3238
     },
     "groundSun": {
       "min": 46,
-      "mean": 216.17378826530611,
-      "covered": 3782
+      "mean": 221.87173150510205,
+      "covered": 3399
     },
-    "bytes": 76804,
-    "ms": 770
+    "bytes": 74196,
+    "ms": 713
   },
   {
     "key": "vineyard:d:3e2817d8:10",
-    "occluders": 1898,
+    "occluders": 1582,
     "roadAO": {
-      "min": 223,
-      "mean": 251.6265869140625,
-      "covered": 60
+      "min": 220,
+      "mean": 252.0733642578125,
+      "covered": 65
     },
     "roadSun": {
       "min": 46,
-      "mean": 240.4422607421875,
-      "covered": 1188
+      "mean": 241.98388671875,
+      "covered": 1099
     },
     "groundAO": {
       "min": 97,
-      "mean": 235.62420280612244,
-      "covered": 3644
+      "mean": 238.40848214285714,
+      "covered": 3203
     },
     "groundSun": {
       "min": 46,
-      "mean": 216.7295918367347,
-      "covered": 3621
+      "mean": 221.1065051020408,
+      "covered": 3378
     },
-    "bytes": 75356,
-    "ms": 770
+    "bytes": 73040,
+    "ms": 757
   },
   {
     "key": "rainforest:m:dbb575ef:10",
-    "occluders": 668,
+    "occluders": 866,
     "roadAO": {
       "min": 127,
-      "mean": 248.0562744140625,
-      "covered": 458
+      "mean": 248.0555419921875,
+      "covered": 445
     },
     "roadSun": {
       "min": 46,
-      "mean": 219.4307861328125,
-      "covered": 2688
+      "mean": 219.25244140625,
+      "covered": 2751
     },
     "groundAO": {
-      "min": 97,
-      "mean": 223.29376594387756,
-      "covered": 7287
+      "min": 99,
+      "mean": 223.92107780612244,
+      "covered": 7181
     },
     "groundSun": {
       "min": 46,
-      "mean": 189.3838488520408,
-      "covered": 6782
+      "mean": 189.57892219387756,
+      "covered": 6783
     },
-    "bytes": 83848,
-    "ms": 911
+    "bytes": 83300,
+    "ms": 754
   },
   {
     "key": "rainforest:d:dbb575ef:10",
-    "occluders": 733,
+    "occluders": 949,
     "roadAO": {
       "min": 169,
-      "mean": 249.4149169921875,
-      "covered": 338
+      "mean": 249.16552734375,
+      "covered": 403
     },
     "roadSun": {
       "min": 46,
-      "mean": 223.163818359375,
-      "covered": 2403
+      "mean": 225.3192138671875,
+      "covered": 2222
     },
     "groundAO": {
       "min": 97,
-      "mean": 222.5294961734694,
-      "covered": 7209
+      "mean": 221.62189094387756,
+      "covered": 7461
     },
     "groundSun": {
       "min": 46,
-      "mean": 189.85841836734693,
-      "covered": 6600
+      "mean": 188.00837053571428,
+      "covered": 6768
     },
-    "bytes": 79616,
-    "ms": 1072
+    "bytes": 79424,
+    "ms": 811
   },
   {
     "key": "canyon:m:31808333:10.4",
-    "occluders": 559,
+    "occluders": 635,
     "roadAO": {
       "min": 239,
-      "mean": 254.47607421875,
+      "mean": 254.5037841796875,
       "covered": 0
     },
     "roadSun": {
       "min": 46,
-      "mean": 253.6258544921875,
-      "covered": 154
+      "mean": 251.522216796875,
+      "covered": 263
     },
     "groundAO": {
       "min": 97,
-      "mean": 241.90011160714286,
-      "covered": 2078
+      "mean": 238.00199298469389,
+      "covered": 1982
     },
     "groundSun": {
       "min": 46,
-      "mean": 208.4557557397959,
-      "covered": 3474
+      "mean": 206.97082270408163,
+      "covered": 3495
     },
-    "bytes": 54344,
-    "ms": 919
+    "bytes": 46332,
+    "ms": 668
   },
   {
     "key": "canyon:d:31808333:10.4",
-    "occluders": 615,
+    "occluders": 713,
     "roadAO": {
       "min": 237,
-      "mean": 254.489013671875,
+      "mean": 254.48291015625,
       "covered": 0
     },
     "roadSun": {
       "min": 46,
-      "mean": 253.37255859375,
-      "covered": 170
+      "mean": 248.580322265625,
+      "covered": 465
     },
     "groundAO": {
-      "min": 103,
-      "mean": 241.57955994897958,
-      "covered": 2177
+      "min": 98,
+      "mean": 234.79663584183675,
+      "covered": 2408
     },
     "groundSun": {
       "min": 46,
-      "mean": 207.83920599489795,
-      "covered": 3504
+      "mean": 203.2242506377551,
+      "covered": 3770
     },
-    "bytes": 54476,
-    "ms": 990
+    "bytes": 48788,
+    "ms": 662
   },
   {
     "key": "docks:m:f7722620:11",
-    "occluders": 409,
+    "occluders": 535,
     "roadAO": {
-      "min": 230,
-      "mean": 253.595703125,
-      "covered": 6
+      "min": 223,
+      "mean": 253.6221923828125,
+      "covered": 17
     },
     "roadSun": {
       "min": 46,
-      "mean": 248.9945068359375,
-      "covered": 499
+      "mean": 247.751708984375,
+      "covered": 582
     },
     "groundAO": {
       "min": 97,
-      "mean": 246.90872130102042,
-      "covered": 1359
+      "mean": 247.23238201530611,
+      "covered": 1327
     },
     "groundSun": {
       "min": 46,
-      "mean": 238.32270408163265,
-      "covered": 1480
+      "mean": 238.89644451530611,
+      "covered": 1433
     },
-    "bytes": 40728,
-    "ms": 978
+    "bytes": 40596,
+    "ms": 694
   },
   {
     "key": "docks:d:f7722620:11",
-    "occluders": 453,
+    "occluders": 660,
     "roadAO": {
-      "min": 220,
-      "mean": 253.7574462890625,
-      "covered": 12
+      "min": 231,
+      "mean": 253.80859375,
+      "covered": 9
     },
     "roadSun": {
       "min": 46,
-      "mean": 250.06298828125,
-      "covered": 410
+      "mean": 249.2291259765625,
+      "covered": 454
     },
     "groundAO": {
       "min": 97,
-      "mean": 246.78117028061226,
-      "covered": 1366
+      "mean": 247.02000956632654,
+      "covered": 1378
     },
     "groundSun": {
       "min": 46,
-      "mean": 238.31194196428572,
-      "covered": 1427
+      "mean": 238.2555006377551,
+      "covered": 1457
     },
-    "bytes": 39516,
-    "ms": 868
+    "bytes": 38716,
+    "ms": 647
   },
   {
     "key": "zen:m:20572263:9.8",
-    "occluders": 720,
+    "occluders": 715,
     "roadAO": {
       "min": 219,
-      "mean": 250.67626953125,
-      "covered": 90
+      "mean": 250.6727294921875,
+      "covered": 89
     },
     "roadSun": {
       "min": 119,
@@ -325,146 +325,146 @@
       "covered": 1594
     },
     "groundAO": {
-      "min": 97,
-      "mean": 234.00223214285714,
-      "covered": 5115
+      "min": 99,
+      "mean": 234.11192602040816,
+      "covered": 5095
     },
     "groundSun": {
       "min": 46,
-      "mean": 209.16908482142858,
-      "covered": 5022
+      "mean": 209.38129783163265,
+      "covered": 5012
     },
-    "bytes": 80928,
-    "ms": 836
+    "bytes": 80912,
+    "ms": 768
   },
   {
     "key": "zen:d:20572263:9.8",
-    "occluders": 864,
+    "occluders": 837,
     "roadAO": {
-      "min": 226,
-      "mean": 250.823974609375,
-      "covered": 49
+      "min": 222,
+      "mean": 250.87158203125,
+      "covered": 70
     },
     "roadSun": {
       "min": 46,
-      "mean": 237.37451171875,
-      "covered": 1409
+      "mean": 237.291748046875,
+      "covered": 1434
     },
     "groundAO": {
       "min": 97,
-      "mean": 231.26921237244898,
-      "covered": 5727
+      "mean": 232.33537946428572,
+      "covered": 5445
     },
     "groundSun": {
       "min": 46,
-      "mean": 204.10929528061226,
-      "covered": 5504
+      "mean": 206.52152423469389,
+      "covered": 5232
     },
-    "bytes": 80040,
-    "ms": 928
+    "bytes": 79388,
+    "ms": 788
   },
   {
     "key": "autumn:m:d64a5671:10.2",
-    "occluders": 720,
+    "occluders": 804,
     "roadAO": {
       "min": 184,
-      "mean": 250.8033447265625,
-      "covered": 255
+      "mean": 250.8846435546875,
+      "covered": 241
     },
     "roadSun": {
       "min": 46,
-      "mean": 235.6785888671875,
-      "covered": 1506
+      "mean": 238.9564208984375,
+      "covered": 1308
     },
     "groundAO": {
       "min": 97,
-      "mean": 231.26124043367346,
-      "covered": 5287
+      "mean": 231.0612244897959,
+      "covered": 5460
     },
     "groundSun": {
       "min": 46,
-      "mean": 199.35730229591837,
-      "covered": 5506
+      "mean": 199.45886479591837,
+      "covered": 5569
     },
-    "bytes": 80400,
-    "ms": 779
+    "bytes": 80500,
+    "ms": 754
   },
   {
     "key": "autumn:d:d64a5671:10.2",
-    "occluders": 821,
+    "occluders": 927,
     "roadAO": {
       "min": 184,
-      "mean": 251.4205322265625,
-      "covered": 172
+      "mean": 251.3712158203125,
+      "covered": 186
     },
     "roadSun": {
       "min": 46,
-      "mean": 236.8541259765625,
-      "covered": 1386
+      "mean": 237.349853515625,
+      "covered": 1388
     },
     "groundAO": {
       "min": 97,
-      "mean": 229.99728954081633,
-      "covered": 5427
+      "mean": 230.39054528061226,
+      "covered": 5478
     },
     "groundSun": {
       "min": 46,
-      "mean": 198.60347576530611,
-      "covered": 5575
+      "mean": 200.27622767857142,
+      "covered": 5492
     },
-    "bytes": 78848,
-    "ms": 910
+    "bytes": 78912,
+    "ms": 791
   },
   {
     "key": "island:m:48b7f33c:10",
-    "occluders": 537,
+    "occluders": 731,
     "roadAO": {
       "min": 186,
-      "mean": 251.0418701171875,
-      "covered": 178
+      "mean": 250.9566650390625,
+      "covered": 176
     },
     "roadSun": {
       "min": 46,
-      "mean": 234.063232421875,
-      "covered": 1622
+      "mean": 234.80126953125,
+      "covered": 1578
     },
     "groundAO": {
       "min": 97,
-      "mean": 238.4650031887755,
-      "covered": 3861
+      "mean": 238.27120535714286,
+      "covered": 3917
     },
     "groundSun": {
       "min": 46,
-      "mean": 217.35825892857142,
-      "covered": 4072
+      "mean": 217.85180165816325,
+      "covered": 4036
     },
-    "bytes": 70392,
-    "ms": 916
+    "bytes": 70276,
+    "ms": 714
   },
   {
     "key": "island:d:48b7f33c:10",
-    "occluders": 658,
+    "occluders": 915,
     "roadAO": {
       "min": 186,
-      "mean": 251.19482421875,
-      "covered": 197
+      "mean": 251.3902587890625,
+      "covered": 164
     },
     "roadSun": {
       "min": 46,
-      "mean": 238.2220458984375,
-      "covered": 1296
+      "mean": 237.6903076171875,
+      "covered": 1349
     },
     "groundAO": {
       "min": 97,
-      "mean": 236.42697704081633,
-      "covered": 4271
+      "mean": 237.0095663265306,
+      "covered": 4068
     },
     "groundSun": {
       "min": 46,
-      "mean": 214.1047512755102,
-      "covered": 4326
+      "mean": 214.83689413265307,
+      "covered": 4278
     },
-    "bytes": 68044,
-    "ms": 852
+    "bytes": 67592,
+    "ms": 751
   }
 ]
