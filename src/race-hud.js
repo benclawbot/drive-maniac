@@ -35,7 +35,7 @@ export function createRaceHud(document,track,colors){
    else if(e.kind==='landing'&&e.id===race.playerIndex&&e.speed>1)show('Nice air!','cool',1.1);
   },
   // Returns the audio-like rev state so exhaust effects stay in step.
-  update(dt,race,{throttle=0,countdown=0,racing=false}={}){
+  update(dt,race,{throttle=0,countdown=0,racing=false,ghost=null}={}){
    const c=race.cars[race.playerIndex],speed=Math.hypot(c.vx,c.vz),shift=stepDrivetrain(drivetrain,{speed,throttle,neutral:countdown>0,air:c.air},dt);
    if(lastThrottle>.6&&throttle<.2&&drivetrain.rpm>4800)overrun=.5;lastThrottle=throttle;overrun=Math.max(0,overrun-dt);
    if(bannerTimer>0){bannerTimer-=dt;if(bannerTimer<=0&&banner)banner.hidden=true;}
@@ -49,6 +49,7 @@ export function createRaceHud(document,track,colors){
       ctx.fillStyle='#042036';ctx.fillRect(-10,-10,20,20);ctx.fillStyle='#49fff9';ctx.fillRect(-7,-7,14,14);
       ctx.fillStyle='#042036';ctx.fillRect(-3,-3,6,6);ctx.restore();
      }
+     if(ghost){const [x,y]=project(ghost.x,ghost.z);ctx.beginPath();ctx.arc(x,y,13,0,Math.PI*2);ctx.strokeStyle='#35e6ff';ctx.lineWidth=3.5;ctx.setLineDash([4,3]);ctx.stroke();ctx.setLineDash([]);}
      const order=[...race.cars].sort((a,b)=>(a.id===race.playerIndex)-(b.id===race.playerIndex));
      for(const car of order){const me=car.id===race.playerIndex,[x,y]=project(car.x,car.z);ctx.beginPath();ctx.arc(x,y,me?11:8,0,Math.PI*2);ctx.fillStyle=hex(colors[me?0:1+(car.id-(car.id>race.playerIndex?1:0))%9]);ctx.fill();ctx.lineWidth=me?4:2.5;ctx.strokeStyle=me?'#fff':'#06131c';ctx.stroke();}}
    }

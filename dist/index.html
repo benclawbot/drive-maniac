@@ -400,6 +400,51 @@ body[data-controller=true]:has([data-pad-edit=true]) #menu .menu-top::after{cont
 .ctl-empty{padding:38px 18px;text-align:center;border:1px dashed #7296a66b;border-radius:14px;background:#112634}.ctl-empty h3{margin:0 0 7px;font-size:23px}.ctl-empty p{color:#bcd7df;font-size:14px}
 @media(max-width:530px){.ctl-head{align-items:flex-start;flex-direction:column;margin-bottom:14px}.ctl-actions{width:100%}.ctl-actions button{flex:1}.ctl-card{grid-template-columns:minmax(80px,.55fr) minmax(0,1fr);gap:8px;padding:9px}.ctl-card-actions{grid-template-columns:repeat(3,minmax(0,1fr))}.ctl-card-actions button{min-height:37px;font-size:11px}}
 
+
+/* V50: content-sized studio: full-width, aspect-correct live image; settings below. */
+#menu #tiltPanel:not([hidden]){
+  display:flex;flex-direction:column;gap:8px;position:fixed;
+  inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(780px,calc(100vw - 24px));height:max-content;max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));
+  margin:0;padding:14px;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 20px 80px #0009;
+}
+#menu #tiltPanel>*{flex:none;min-width:0}
+#menu #tiltPanel .tilt-heading{margin:0}
+#menu #tiltPanel .tilt-sample{width:100%;align-self:stretch}
+#menu #tiltPanel .tilt-sample canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;max-height:none;object-fit:fill;touch-action:pan-y}
+#menu #tiltPanel .tilt-actions{margin:0;align-self:stretch}
+#menu #tiltPanel .tilt-type select{margin:4px 0 0;min-height:36px}
+#menu #tiltPanel .tilt-sliders{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 14px}
+#menu #tiltPanel .tilt-reset{margin:0}
+@media(max-width:560px){#menu #tiltPanel:not([hidden]){padding:10px;width:calc(100vw - 18px);gap:6px}#menu #tiltPanel .tilt-sliders{grid-template-columns:minmax(0,1fr)}}
+@media(max-height:550px) and (orientation:landscape){#menu #tiltPanel:not([hidden]){width:min(640px,calc(100vw - 24px));padding:10px}}
+
+/* Controller calibration remains folded away until requested. All controls follow native menu/gamepad navigation. */
+#menu .calibration-panel{margin-top:6px;border:1px solid var(--line);border-radius:8px;padding:6px 9px;color:#d8edf2;min-width:0}
+#menu .calibration-panel summary{cursor:pointer;font-weight:760;font-size:13px;line-height:1.7}
+#menu .calibration-panel[open] summary{margin-bottom:6px}
+#menu .calibration-panel .calibration-readouts{display:grid;gap:4px;margin-top:5px;font-size:11px;line-height:1.4}
+#menu .calibration-panel .calibration-readouts label{display:grid;gap:3px;grid-template-columns:66px minmax(0,1fr);align-items:center}
+#menu .calibration-panel meter{width:100%;height:11px;accent-color:var(--lime)}
+#menu .calibration-panel #calibrationStatus{color:#b7d7df;font-variant-numeric:tabular-nums;min-height:14px}
+#menu .calibration-panel #resetHandlingCalibration{margin-top:8px;min-height:34px;width:100%;padding:4px 7px;font-size:12px}
+#menu .calibration-panel .calibration-note{font-size:11px;line-height:1.4;color:#aac9d4}
+/* V50: live sectors &amp; personal-best ghost. Keep timing away from map, pedals and driving controls. */
+#sectorHud{position:absolute;z-index:3;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 70px);display:grid;grid-template-columns:auto auto;gap:1px 10px;min-width:166px;padding:8px 10px;background:#0d2235dc;border:1px solid #ffffff35;border-radius:9px;pointer-events:none;font-size:12px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.2}
+#sectorHud [data-sector-line]{color:#b9d9df;letter-spacing:.04em}
+#sectorHud [data-ghost-caption]{grid-column:1/-1;font-size:11px;color:#a3e9f7}
+#sectorHud [data-sector-split]{font-size:16px;font-weight:900}
+#sectorHud [data-sector-delta]{text-align:right;color:#c8dce4;font-size:14px;font-weight:900}
+#sectorHud [data-sector-delta][data-tone=faster]{color:#7cf3a7}#sectorHud [data-sector-delta][data-tone=slower]{color:#ff9d79}
+#sectorResults{margin:9px 0 3px;padding:6px 9px;background:#091b29;border:1px solid #ffffff26;border-radius:8px;font-variant-numeric:tabular-nums;font-size:13px}
+#sectorResults summary{cursor:pointer;font-weight:750;color:#bbdbe1}
+#sectorResults table{width:100%;border-collapse:collapse;margin-top:5px;text-align:right}
+#sectorResults td,#sectorResults th{padding:4px 2px;border-bottom:1px solid #ffffff19}
+#sectorResults th:first-child{text-align:left}#sectorResults thead th{color:#afc8d1;font-size:11px}
+#trialResult{font-size:12px;color:#8df1dd;margin:5px 0 0}
+@media(max-width:600px){#sectorHud{left:max(7px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 59px);min-width:142px;padding:5px 7px;gap:2px 6px;font-size:11px}
+#sectorHud [data-sector-split]{font-size:13px}#sectorHud [data-sector-delta]{font-size:12px}#sectorHud [data-ghost-caption]{font-size:10px}}
+@media(max-height:480px){#sectorHud{top:calc(max(10px,env(safe-area-inset-top)) + 54px);padding:4px 7px}}
 </style><script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script><script>if('serviceWorker'in navigator){navigator.serviceWorker.register('./asset-cache.js',{type:'module'}).catch(()=>{});}</script></head><body>
 <canvas id="game" aria-label="Drive Maniac gameplay"></canvas>
 <section id="customTracksContainer" hidden aria-label="Custom tracks"></section><section id="editorContainer" hidden aria-label="Track editor"></section><section id="championshipContainer" hidden aria-label="Championship"></section><div id="hazardNotice" role="status" hidden></div><audio id="gameSoundtrack" preload="none" loop hidden aria-hidden="true"></audio>
@@ -423,6 +468,7 @@ body[data-controller=true]:has([data-pad-edit=true]) #menu .menu-top::after{cont
  <button type="button" id="skipFinish">Show results</button>
 </div>
 <div class="fps" id="fps">Starting</div><div class="center countdown" id="countdown" hidden>3</div>
+<div id="sectorHud" aria-label="Sector timing" hidden><span data-sector-line></span><span data-sector-delta></span><strong data-sector-split></strong><span data-ghost-caption></span></div>
 <canvas id="minimap" class="minimap" aria-label="Track map" hidden></canvas><div id="dash" class="dash" hidden><canvas id="tach" width="300" height="300" aria-label="Speed, gear and revs"></canvas></div><div class="center banner-layer" aria-live="polite"><div id="banner" class="banner" hidden></div></div>
 <div class="menu" id="menu" hidden><section class="menu-panel">
 <header class="menu-top"><h1>Drive <span>Maniac</span></h1><span id="cupBadge" class="badge" hidden></span></header>
@@ -433,16 +479,16 @@ body[data-controller=true]:has([data-pad-edit=true]) #menu .menu-top::after{cont
 <div class="menu-content">
  <div class="menu-intro"><div class="course"><strong id="courseName">Cascade Cove</strong><span class="badge" id="racerBadge">5 racers</span><span class="badge">5 laps</span></div><div class="course-preview"><canvas id="courseMap" width="150" height="150" aria-label="Selected circuit layout"></canvas><div class="course-detail"><div id="courseDescription" class="course-description" aria-live="polite"></div><div class="course-legend" aria-label="Map legend"><span><i style="background:#c3f0dd"></i> Road</span><span><i style="background:#d9f3ff;border:1px dashed #34556a"></i> Flyover</span><span><i style="background:#cc9a59"></i> Dirt</span><span><i style="background:#ffdc49"></i> Jump</span></div></div></div></div>
  <div class="menu-settings"><h2>Race setup</h2><div class="options"><label class="circuit-select">Circuit<select id="circuit" aria-label="Choose circuit"></select></label><label>Difficulty<select id="difficulty"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard" selected>Hard</option><option value="expert">Expert</option></select></label><label>Graphics<select id="graphics"><option value="auto">Auto</option><option value="benchmark">75% fixed (benchmark)</option><option value="low">Performance</option><option value="high">Ultra</option></select></label><label>Weather<select id="weather"><option value="sun">Sunny</option><option value="rain">Wet</option><option value="snow">Snow grip</option><option value="night">Night</option></select></label><label>Racers<select id="racers"><option value="1">1 (solo)</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></label></div><button id="exitCup" class="tilt-open" hidden>Save &amp; exit cup</button></div>
- <section id="advancedSettings" class="advanced-settings" aria-label="Driving and audio settings"><div class="advanced-head"><h2>Driving &amp; audio</h2><button id="advancedClose" type="button">Done</button></div><label class="music-volume" for="steeringSensitivity">Steering sensitivity <output id="steeringSensitivityValue" for="steeringSensitivity">120%</output><input id="steeringSensitivity" type="range" min="75" max="150" step="5" value="120" aria-label="Steering sensitivity"></label><label class="music-volume handling-balance" for="handlingBalance">Handling balance <output id="handlingBalanceValue" for="handlingBalance">0 · Balanced</output><input id="handlingBalance" type="range" min="-100" max="100" step="5" value="0" aria-label="Understeer / oversteer balance" aria-valuetext="0 · Balanced"><span class="handling-endpoints" aria-hidden="true"><span>Understeer</span><span>Oversteer</span></span></label><label class="music-volume" for="musicVolume">Music volume <output id="musicVolumeValue" for="musicVolume">100%</output><input id="musicVolume" type="range" min="0" max="100" step="1" value="100"></label><div class="checks"><label><input id="cornerAssist" type="checkbox"> Corner assist (touch)</label><label><input id="sound" type="checkbox" checked> Effects</label><label><input id="music" type="checkbox" checked> Music</label><label class="desktop-throttle"><input id="autoThrottle" type="checkbox"> Auto throttle</label></div><button id="tiltSettings" class="tilt-open" aria-expanded="false">Tilt-shift <span id="tiltStatus">Off</span></button><details class="menu-help"><summary>Controls &amp; credits</summary><div class="mode-info" id="modeInfo">
+ <section id="advancedSettings" class="advanced-settings" aria-label="Driving and audio settings"><div class="advanced-head"><h2>Driving &amp; audio</h2><button id="advancedClose" type="button">Done</button></div><label class="music-volume" for="steeringSensitivity">Steering sensitivity <output id="steeringSensitivityValue" for="steeringSensitivity">120%</output><input id="steeringSensitivity" type="range" min="75" max="150" step="5" value="120" aria-label="Steering sensitivity"></label><label class="music-volume handling-balance" for="handlingBalance">Handling balance <output id="handlingBalanceValue" for="handlingBalance">0 · Balanced</output><input id="handlingBalance" type="range" min="-100" max="100" step="5" value="0" aria-label="Understeer / oversteer balance" aria-valuetext="0 · Balanced"><span class="handling-endpoints" aria-hidden="true"><span>Understeer</span><span>Oversteer</span></span></label><label class="music-volume" for="musicVolume">Music volume <output id="musicVolumeValue" for="musicVolume">100%</output><input id="musicVolume" type="range" min="0" max="100" step="1" value="100"></label><div class="checks"><label><input id="cornerAssist" type="checkbox"> Corner assist (touch)</label><label><input id="sound" type="checkbox" checked> Effects</label><label><input id="music" type="checkbox" checked> Music</label><label title="Surface feedback on supported phones or gamepads"><input id="vibrationEnabled" type="checkbox" checked> Vibration</label><label class="desktop-throttle"><input id="autoThrottle" type="checkbox"> Auto throttle</label></div><details id="handlingCalibration" class="calibration-panel"><summary>Controller calibration</summary><label class="music-volume" for="steeringDeadZone">Steering dead zone <output id="steeringDeadZoneValue" for="steeringDeadZone">15%</output><input id="steeringDeadZone" type="range" min="0" max="30" step="1" value="15"></label><label class="music-volume" for="steeringResponse">Response curve <output id="steeringResponseValue" for="steeringResponse">1.45× · Default</output><input id="steeringResponse" type="range" min="65" max="275" step="5" value="145"></label><div class="calibration-note">Direct steering below 1.00; more progressive above. Touch uses half the dead zone.</div><div class="calibration-readouts"><output id="calibrationStatus">Connect a controller to test</output><label>Input<meter id="calibrationRaw" min="-1" max="1" value="0" aria-label="Raw steering stick input"></meter></label><label>Steering<meter id="calibrationOutput" min="-1" max="1" value="0" aria-label="Calibrated steering response"></meter></label></div><label class="music-volume" for="vibrationStrength">Vibration strength <output id="vibrationStrengthValue" for="vibrationStrength">100%</output><input id="vibrationStrength" type="range" min="0" max="100" step="5" value="100"></label><button id="resetHandlingCalibration" type="button">Reset calibration</button></details><button id="tiltSettings" class="tilt-open" aria-expanded="false">Tilt-shift <span id="tiltStatus">Off</span></button><details class="menu-help"><summary>Controls &amp; credits</summary><div class="mode-info" id="modeInfo">
  <span id="battleRules" hidden>Three shared boxes per lap. Break one first for oil, a heat seeker or a minigun. Hits slow rivals for 3 seconds. </span>
  <span id="powerHelp"></span>
 </div>
 <small><a href="./audio-credits.html" target="_blank" rel="noopener">Audio credits</a></small></details><small id="renderMode" hidden>3D race preview</small></section>
 </div>
 <footer class="menu-footer"><button id="start" class="primary">Start race</button><div class="secondary"><button id="restart">Restart</button><button id="full" data-fullscreen-toggle type="button" aria-label="Enter fullscreen" aria-pressed="false" hidden>Enter fullscreen</button><button id="resetCamera" title="Restore default camera angle and zoom">Reset view</button><button id="advancedOpen" type="button" aria-controls="advancedSettings" aria-expanded="false">Settings</button></div></footer>
-<div id="tiltPanel" class="tilt-panel" hidden>
- <div class="tilt-heading"><strong>Camera studio</strong><button id="tiltClose" aria-label="Close camera studio">Done</button></div>
- <div class="tilt-sample"><canvas id="tiltPreview" width="360" height="200" aria-label="Live in-game camera sample"></canvas><div class="tilt-preview-tag" id="tiltPreviewTag">LIVE GAME</div></div>
+<div id="tiltPanel" class="tilt-panel" role="dialog" aria-modal="true" aria-labelledby="tiltTitle" hidden>
+ <div class="tilt-heading"><strong id="tiltTitle">Camera studio</strong><button id="tiltClose" aria-label="Close camera studio">Done</button></div>
+ <div class="tilt-sample"><canvas id="tiltPreview" width="960" height="540" aria-label="Live in-game camera sample"></canvas><div class="tilt-preview-tag" id="tiltPreviewTag">LIVE GAME</div></div>
  <div class="tilt-actions"><label><input id="tiltShift" type="checkbox"> Enable effect</label><button id="tiltCompare" aria-pressed="false">Compare original</button></div>
  <label class="tilt-type">Focus type<select id="tiltType"><option value="linear">Linear · miniature</option><option value="radial">Radial · spotlight</option><option value="optical">Optical · depth of field</option></select></label>
  <div class="tilt-sliders">
@@ -466,6 +512,8 @@ body[data-controller=true]:has([data-pad-edit=true]) #menu .menu-top::after{cont
   </header>
   <div class="result-body" id="resultBody" tabindex="0" aria-label="Race results details">
    <div class="result-summary"><div><span class="result-caption" id="positionCaption">Your position</span><div class="result-place-row"><strong id="place">1 / 5</strong><span id="resultTrophy" role="img" hidden><svg viewBox="0 0 64 70" aria-hidden="true"><defs><linearGradient id="trophyMetal" x1="0" x2="1" y1=".1" y2=".85" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="var(--cup-light)"/><stop offset=".34" stop-color="var(--cup-mid)"/><stop offset=".62" stop-color="var(--cup-dark)"/><stop offset=".83" stop-color="var(--cup-light)"/><stop offset="1" stop-color="var(--cup-mid)"/></linearGradient></defs><path d="M15 11H5v8c0 10 6 15 16 15m28-23h10v8c0 10-6 15-16 15" fill="none" stroke="var(--cup-mid)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 6h38v11c0 14-7 23-15 26v10h8l3 5H17l3-5h8V43c-8-3-15-12-15-26Z" fill="url(#trophyMetal)" stroke="var(--cup-dark)" stroke-width="1.2"/><path d="M17 10h30M19 14v6c0 8 4 13 8 16" fill="none" stroke="var(--cup-light)" stroke-width="2" opacity=".8" stroke-linecap="round"/><path d="M14 58h36l4 8H10Z" fill="var(--cup-dark)"/><rect x="21" y="60" width="22" height="4" rx="1" fill="var(--cup-mid)"/></svg></span></div></div><div><span class="result-caption" id="timeCaption">Race time</span><p id="finishTime">0:00.0</p><p id="record"></p></div></div>
+   <p id="trialResult" hidden></p>
+   <details id="sectorResults" hidden><summary>Sector times · 3 per lap</summary><table aria-label="Sector times"><thead><tr><th>Lap</th><th>Sector 1</th><th>Sector 2</th><th>Sector 3</th></tr></thead><tbody></tbody></table></details>
    <section id="cupResult" hidden></section>
    <section aria-labelledby="raceStandingsTitle">
     <div class="result-section-head"><h3 id="raceStandingsTitle">Classification</h3><span id="resultCount"></span></div>
@@ -477,4 +525,4 @@ body[data-controller=true]:has([data-pad-edit=true]) #menu .menu-top::after{cont
   <footer class="result-actions"><button type="button" class="primary" id="again">Main Menu</button></footer>
  </section>
 </div>
-<script type="module" src="./game-7cb0daa8d56436a1.js"></script></body></html>
+<script type="module" src="./game-e00453659daa515f.js"></script></body></html>

@@ -7,3 +7,13 @@ test('radial focus uses aspect-correct geometry',()=>{const s={type:'radial',rad
 test('focus offset moves the sharp region, with a continuous feather',()=>{const s={radius:10,feather:40,offset:25};assert.equal(focusMask(.5,.75,1,s),0);assert.ok(focusMask(.5,.95,1,s)>0&&focusMask(.5,.95,1,s)<1);});
 
 test('lookahead focus shifts with the off-center driver and preserves manual offset',()=>{const s={type:'radial',radius:20,feather:15,offset:0};assert.equal(focusMask(.3,.28,1.6,s,{x:-.2,y:-.22}),0);assert.ok(focusMask(.5,.5,1.6,s,{x:-.2,y:-.22})>.9);});
+
+test('all six saved choices survive closing, reopening and another race load',()=>{
+ const m=new Map(),storage={getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)};
+ const chosen={enabled:true,type:'linear',blur:7,radius:27,feather:25,angle:-38,offset:12};
+ saveTilt(storage,chosen);
+ assert.deepEqual(loadTilt(storage),chosen);
+ saveTilt(storage,loadTilt(storage));
+ assert.deepEqual(loadTilt(storage),chosen);
+ assert.deepEqual(loadTilt({getItem(){throw new Error('blocked')}}),TILT_DEFAULTS);
+});

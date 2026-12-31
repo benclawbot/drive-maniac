@@ -2,7 +2,7 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V49**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V50**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
 
@@ -14,6 +14,13 @@ A miniature drift racer for desktop and mobile. Race five Porsche 911 GT3-inspir
 - Scan-based asphalt, HDRI environment lighting, wet and snow grip conditions, adjustable orbit camera with optional tilt-shift, graphics presets and real FPS display.
 - Keyboard, gamepad and floating one-finger touch steering; original procedural soundtrack and sound effects.
 - Browser compatibility mode is a genuine race simulation rendered in 2D when WebGL is unavailable, not a substitute for the 3D art target.
+
+## V50 — tactile racing, camera studio and personal-best challenge
+
+- Surface-aware haptics default on: dual-motor gamepad output where supported, Android/browser phone vibration where supported, smooth asphalt, wet road, snow, gravel, dirt and mud feedback, kerbs and impact/landing pulses. Haptics stop when stationary, airborne, paused, replaying or unfocused. Independent intensity and on/off controls; no new physics.
+- Camera Studio remembers all tilt-shift parameters and enabled state per browser. The live 16:9 preview spans the full modal width, with sliders directly below, a content-height dialog and scrolling only when space is limited. Existing camera compare and reset still work.
+- Personal-best ghost replays an actual completed solo time trial on the matching road layout, weather and lap count, not a scripted opponent. Three timed sectors per lap display signed comparison deltas; the finish screen includes a lap/sector breakdown. The cyan non-colliding ghost uses the original GT3 geometry and a minimap marker.
+- Controller calibration adds persistent dead zone, response curve and vibration strength with a live input/output meter. Stock controls and V49 AI pacing are preserved. Actual phone/controller motor availability depends on browser and device.
 
 ## V49 — difficulty calibrated to an actual player result
 
