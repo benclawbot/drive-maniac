@@ -7,11 +7,11 @@ export function resolutionLimits(width,height,dpr=1,mobile=false,profile='auto')
  if(profile==='benchmark')return {floor:.75,start:.75,ceiling:.75};
  if(!mobile){const ceiling=Math.min(profile==='high'?native:1,Math.sqrt(2560000/area));const floor=profile==='low'?.60:.72;const start=profile==='low'?.60:profile==='high'?ceiling:.88;return {floor:Math.min(floor,ceiling),start:Math.min(start,ceiling),ceiling};}
  // Default phones start around 65% of native density (bounded at 0.9 MP),
- // can climb toward 84% native / 1.35 MP and avoid sub-CSS rendering unless
+ // can climb toward 91% native / 1.65 MP and avoid sub-CSS rendering unless
  // the device cannot sustain it. Explicit Low remains a safe escape hatch.
- const budget=profile==='high'?2050000:profile==='low'?520000:1350000;
- const ceiling=Math.min(native*(profile==='high'?1:profile==='low'?.53:.84),Math.sqrt(budget/area));
- const floor=Math.min(ceiling,profile==='low'?.70:.85);
+ const budget=profile==='high'?2050000:profile==='low'?520000:1650000;
+ const ceiling=Math.min(native*(profile==='high'?1:profile==='low'?.53:.91),Math.sqrt(budget/area));
+ const floor=Math.min(ceiling,profile==='low'?.70:Math.max(.85,Math.min(1.05,native*.48,Math.sqrt(400000/area))));
  const start=profile==='high'||profile==='low'?ceiling:clamp(Math.min(native*.66,Math.sqrt(900000/area)),floor,ceiling);
  return {floor,start,ceiling};
 }

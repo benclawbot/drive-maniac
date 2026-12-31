@@ -1,0 +1,39 @@
+renderer b'OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1' b'llvmpipe (LLVM 19.1.7, 256 bits)'
+[
+  {
+    "sceneScale": 0.6,
+    "oldEdgeMAE": 9.775036811828613,
+    "newEdgeMAE": 9.857672691345215,
+    "oldFrameMAE": 1.1076890230178833,
+    "newFrameMAE": 1.1170454025268555
+  },
+  {
+    "sceneScale": 0.72,
+    "oldEdgeMAE": 7.905896186828613,
+    "newEdgeMAE": 7.905538558959961,
+    "oldFrameMAE": 0.8958925008773804,
+    "newFrameMAE": 0.8958494067192078
+  },
+  {
+    "sceneScale": 0.88,
+    "oldEdgeMAE": 6.0518670082092285,
+    "newEdgeMAE": 6.07182502746582,
+    "oldFrameMAE": 0.6858050227165222,
+    "newFrameMAE": 0.68806391954422
+  },
+  {
+    "sceneScale": 1,
+    "oldEdgeMAE": 0.0,
+    "newEdgeMAE": 0.0,
+    "oldFrameMAE": 0.0,
+    "newFrameMAE": 0.0
+  }
+]
+{
+  "mobileAutoCeilingOldRatio": 0.8115026712006892,
+  "mobileAutoCeilingNewRatio": 0.8971499589146108,
+  "edgeMAEold": 6.796867370605469,
+  "edgeMAEnew": 5.901066780090332,
+  "improvementPercent": 13.179609688857862
+}
+Fallback shader compiled and alters aliased edges; no-MSAA path remains bounded.

@@ -1,0 +1,25 @@
+renderer b'OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1' b'llvmpipe (LLVM 19.1.7, 256 bits)'
+{
+  "HDR_RGBA16F": [
+    4
+  ],
+  "DEPTH_COMPONENT24": [
+    4
+  ],
+  "tests": [
+    {
+      "requested": 2,
+      "supported": 0,
+      "fallback": true
+    },
+    {
+      "requested": 4,
+      "supported": 4,
+      "actualColorDepth": [
+        4,
+        4
+      ],
+      "fboComplete": true
+    }
+  ]
+}

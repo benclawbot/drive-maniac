@@ -2,9 +2,12 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V58**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V59**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
+
+### V59: sharper cars and anti-aliasing
+4× multisample antialiasing in the normal and tilt-shift render targets, subject to GPU capability. Mobile Auto reduces to 2× when frame time demands it, before reducing scene detail; a bounded spatial AA fallback handles hardware without multisampled targets. A sharper bounded bicubic vehicle reconstruction replaces the previous local unsharp filter when dynamic resolution upscales. The Auto mobile scene ceiling is now 91% native density / 1.65 MP; emergency and Performance profiles remain available. No extra full-screen pass. [Validation](docs/qa-v59/README.md).
 
 A miniature drift racer for desktop and mobile with ten built-in courses and a circuit editor. The default race puts five Porsche 911 GT3-inspired cars on the grid. Choose 1–10 entrants, change the lap count, or run a solo time trial.
 

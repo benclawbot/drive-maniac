@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {resolutionLimits,resolutionStep,classifyFrame,playerLod,vehicleLod} from '../src/render-resolution.js';
 test('High density portrait phone renders substantially more actual pixels, within budget',()=>{
  const p=resolutionLimits(390,820,2.37,true,'auto');
- assert.ok(p.start>1.45&&p.ceiling>1.8);assert.ok(390*820*p.start**2<=900001);assert.ok(390*820*p.ceiling**2<=1350001);
+ assert.ok(p.start>1.45&&p.ceiling>1.8);assert.ok(390*820*p.start**2<=900001);assert.ok(390*820*p.ceiling**2<=1650001);
  let r=p.start;for(let i=0;i<20;i++)r=resolutionStep(r,p,1);assert.equal(r,p.ceiling);
  for(let i=0;i<40;i++)r=resolutionStep(r,p,-1);assert.equal(r,p.floor);assert.ok(r>=.85);
 });

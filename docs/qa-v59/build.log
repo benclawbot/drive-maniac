@@ -1,0 +1,6 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> drive-maniac@0.1.0 build
+> node build.mjs
+
+Bundled runtime: game-3392f434088a49f2.js 1410723 bytes, 96 modules
