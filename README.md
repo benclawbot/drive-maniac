@@ -2,9 +2,12 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V64**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V65**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
+
+### V65: obstruction-safe chase camera
+The camera now checks actual terrain/road triangles and solid scenery at every zoom and orbit, temporarily raising or repositioning the orbit only when necessary. The chosen camera preference, racing physics and existing bridge cutaway remain unchanged. Close portrait shots protect the full vehicle framing. [Camera verification](docs/qa-v65/README.md).
 
 ### V64: freeze resilience and frame pacing
 Conservative per-instance visibility culling before the renderer's real camera/shadow traversal; no change to visible assets or PBR. Batched startup compilation, bounded asset waves/decodes, staged GPU uploads and exact warm-view reuse. Runtime nonblocking GPU backpressure, bounded fixed-step work, context-loss recovery without resetting the race, single-flight garage previews, capped cache verification, stable night light slots, and release of inactive HDR targets. [Measured geometry, native parity and validation](docs/qa-v64/README.md).

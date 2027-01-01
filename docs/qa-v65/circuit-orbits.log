@@ -1,0 +1,19 @@
+alpine {"counts":{"ground":34848,"road":20000,"solid":13,"water":0},"cases":1728,"blocked":27,"corrected":27,"unresolved":[],"worst":10,"medianMs":0.07678500000008626,"p95Ms":0.40389200000004166,"sample":{"i":32,"a":0,"el":0.38,"z":1,"reason":"Route-conforming alpine terrain","before":[-60.25521402798824,13.880070981243064,-67.92498972751181],"after":[-60.25521402798824,14.57741454159695,-68.21751273027158]}}
+neon {"counts":{"ground":34848,"road":20690,"solid":466,"water":0},"cases":1728,"blocked":27,"corrected":27,"unresolved":[],"worst":10,"medianMs":0.055182999999942695,"p95Ms":0.4269369999999526,"sample":{"i":0,"a":4,"el":0.38,"z":2.2,"reason":"Circuit details urbanBlock|tower","before":[-142.46185235202512,19.712550719588364,-90.59380363848192],"after":[-140.15622739073967,25.308535698278366,-89.26265044643347]}}
+vineyard {"counts":{"ground":34848,"road":20000,"solid":0,"water":0},"cases":1728,"blocked":0,"corrected":0,"unresolved":[],"worst":2,"medianMs":0.027610999999978958,"p95Ms":0.08597799999961353,"sample":null}
+rainforest {"counts":{"ground":34848,"road":20400,"solid":3,"water":1},"cases":1728,"blocked":32,"corrected":32,"unresolved":[],"worst":11,"medianMs":0.034011000000191416,"p95Ms":0.12040899999965404,"sample":{"i":160,"a":0,"el":0.38,"z":1,"reason":"Continuous graded road shoulder","before":[-21.44274510965577,14.95393440536911,13.684297414185675],"after":[-21.44274510965577,16.585176238432737,12.954606406401474]}}
+canyon {"counts":{"ground":34848,"road":20000,"solid":18,"water":0},"cases":1728,"blocked":18,"corrected":18,"unresolved":[],"worst":12,"medianMs":0.03308900000001813,"p95Ms":0.11182700000017576,"sample":{"i":64,"a":0,"el":0.38,"z":2.2,"reason":"Route-conforming canyon terrain","before":[-49.214091420411265,28.747273440897793,-51.260807540233344],"after":[-49.214091420411265,30.69591513782354,-52.088990275009536]}}
+docks {"counts":{"ground":34848,"road":20000,"solid":0,"water":1},"cases":1728,"blocked":0,"corrected":0,"unresolved":[],"worst":2,"medianMs":0.026829999999790743,"p95Ms":0.07685399999991205,"sample":null}
+zen {"counts":{"ground":34848,"road":20000,"solid":0,"water":1},"cases":1728,"blocked":0,"corrected":0,"unresolved":[],"worst":2,"medianMs":0.028553000000101747,"p95Ms":0.082683999999972,"sample":null}
+autumn {"counts":{"ground":34848,"road":20356,"solid":4,"water":1},"cases":1728,"blocked":14,"corrected":14,"unresolved":[],"worst":14,"medianMs":0.03189800000018295,"p95Ms":0.10974400000031892,"sample":{"i":672,"a":0,"el":0.38,"z":1,"reason":"Concrete bridge piers","before":[13.891940307697743,14.718989796336256,-22.365564725923992],"after":[13.891940307697743,18.32627202838215,-24.20787916139411]}}
+island {"counts":{"ground":34848,"road":20334,"solid":2,"water":1},"cases":1728,"blocked":0,"corrected":0,"unresolved":[],"worst":2,"medianMs":0.03459199999997509,"p95Ms":0.11012399999981426,"sample":null}
+✔ Generated circuits use their real terrain and solid landmarks; close/far zoom is clear (4499.029246ms)
+✔ Close portrait zoom widens only the lens needed to keep vehicle bounds in the frame (3.788164ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4685.439278

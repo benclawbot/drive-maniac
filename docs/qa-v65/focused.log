@@ -1,0 +1,39 @@
+✔ Real oblique camera failure: exported terrain lies between camera and player; its fragment is removed (36.77573ms)
+✔ Route-shaped view keeps a full-width lower lane clear over hand-held orbit/zoom and removes only foreground (9.531198ms)
+✔ V10 circular road station survives composition, unlike interpolating progress across the start seam (40.502376ms)
+✔ Overview does not erase the circuit and the broad phase is throttled while stopped (2.311306ms)
+✔ Direct deck footprint remains exact; exposed waterfall and upper road do not open a corridor (33.440769ms)
+✔ Full course orbit sweep: outside deck footprint an extended corridor requires exact elevated sightline (950.268047ms)
+✔ The full corridor appears gradually even at the near deck edge; only verified sightlines remain after exit (0.805437ms)
+✔ Approach at station 485 reveals actual obstructed lower lane before the car itself reaches the bridge (33.687912ms)
+Cascade {"index":{"ground":111366,"road":74376,"solid":236,"water":2},"ms":54100.192844,"cases":39120,"blocked":2497,"corrected":2497,"unresolved":[],"worst":23,"medianMs":0.33898600000247825,"p95Ms":2.5791079999980866,"sample":{"i":60,"a":3,"el":0.38,"z":1,"reason":"Linked_cliff_outcrop097","before":[37.907331982683225,30.080365331676987,-18.94985],"after":[37.61480897992346,30.777708892030873,-18.94985]}}
+✔ Cascade Cove actual authored meshes: all zoom/elevation/azimuth combinations keep the car sightlines clear (54359.932517ms)
+✔ Synthetic near-camera terrain and same-level road remain opaque; clear orbit does not move (4.181464ms)
+Forward pavement NDC coverage (fixed and driver-aligned orbits): [{"aspect":0.45115257958287597,"old":17528,"after":21299,"total":26487,"rampOld":3284,"rampAfter":3484,"rampTotal":3549,"fixedOld":8060,"fixedAfter":12098},{"aspect":2.164102564102564,"old":25675,"after":26487,"total":26487,"rampOld":3167,"rampAfter":3549,"rampTotal":3549,"fixedOld":16924,"fixedAfter":20138},{"aspect":1.7777777777777777,"old":25327,"after":26482,"total":26487,"rampOld":3167,"rampAfter":3549,"rampTotal":3549,"fixedOld":15443,"fixedAfter":19083}]
+✔ orbit remains centered at every speed, elevation, rotation and aspect (29.275169ms)
+✔ sixty-hertz fixed steps interpolate continuous poses even at 120 Hz (0.208711ms)
+✔ teleport recovery snaps to the new location instead of interpolating across scenery (0.094161ms)
+✔ orbit damping is elapsed-time based across 30, 60, 90 and 120 FPS (0.148732ms)
+✔ rotation takes the shortest arc and zoom progresses monotonically (0.136223ms)
+✔ position has no speed-dependent lead, lag or distance change (0.082864ms)
+✔ road preview preserves untouched initial pose and honors intentional close manual zoom (1.184085ms)
+✔ asymmetric preview easing is frame-rate independent and bounded; no change to orbit or follow point (0.530481ms)
+✔ actual track across all headings: exact player center, same physical orbit and bridge safety ray (26.041639ms)
+✔ forward pavement frustum coverage improves on the actual course at high speed, including the ramp and its landing (82.293372ms)
+Elevated intercepted road triangles: 126 outside footprint: 104
+✔ Actual elevated-road geometry occludes the car before and after the physical bridge footprint: safety cone reveals every center ray (479.188614ms)
+✔ Same-level road/curbs, car body, terrain behind the target and scenery away from the car stay opaque throughout all camera angles (9.549605ms)
+✔ Full car silhouette stays clear at close zoom and steep/low camera angles; mask is spatially smooth (0.761075ms)
+✔ GPU safety cone is enabled only in chase/follow and no additional scene meshes or passes are created (7.966265ms)
+actual Neon towers 192 occluded views 104 camera inside tower 14 clear views 7960
+✔ all nine live circuit worlds protect only scenery, all aspects and camera azimuths (2977.229063ms)
+✔ actual Neon tower body, roof, trim, windows and lights fade as one family; full restoration on clear side (481.507853ms)
+✔ shared material cannot affect road, transparent scenery uses alpha only, and composing a prior hook keeps it intact (3.411119ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 54682.855619
