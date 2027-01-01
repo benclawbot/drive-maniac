@@ -1,0 +1,41 @@
+✔ bounded GPU queue skips a congested frame without waiting; frees completed fences (1.480623ms)
+✔ uncompleted GPU work detects a true stall and context loss, reset makes recovery bounded (0.236574ms)
+✔ unsupported GPU sync APIs fail open rather than freeze (0.112648ms)
+✔ 60 and 30 FPS fixed-step simulation still advances every expected tick (4.219027ms)
+✔ long hitches and expensive tick bursts cannot create runaway catch-up work (0.250735ms)
+✔ frame clock measures presented-frame intervals, not faster skipped RAF ticks (0.221601ms)
+✔ background cache verification is strictly bounded and saturated responses are not cloned (14.435397ms)
+✔ live entry uses guarded graphics submission, context-loss pause and same-race compatibility path (2.172287ms)
+✔ large mesh decode slots are bounded separately; textures start alongside; all assets must resolve (5.093423ms)
+✔ timeout cancels readiness, queued factories do not start, late rejection is observed (7.725758ms)
+✔ compile slices reuse live objects, preserve original scene as shader target, deduplicate identical geometry/material layout only (4.551453ms)
+✔ staged texture upload covers real material and shader-uniform references once, skips render targets (1.216067ms)
+✔ shader timeout never invokes a blocking render; readiness includes real draw and GPU fence (4.982898ms)
+✔ blocked IndexedDB read cannot silently stall Time Trial startup (8.2022ms)
+✔ real Three compile-style polling is bounded and never leaves its asynchronous driver helper running (56.849484ms)
+✔ GPU readiness polls without blocking, flushes submitted draw and always deletes fence (1.235357ms)
+✔ GPU timeout, unsupported fence, wait failure and context loss finish safely (0.292507ms)
+✔ prepare exact chase, compile same HDR target, restore target, draw chase then overview then GPU fence, with paint before exposing (0.715599ms)
+✔ a failed or missing parallel compiler still uses actual draw; context loss fails explicitly (4.986814ms)
+✔ warm key changes with resolution, weather, quality, active tilt and racer count but not cosmetic tilt slider (0.351445ms)
+✔ production integration keeps selected quality before graphics warmup and the countdown after readiness (2.034ms)
+✔ uncleared real GPU work retries under cover and then enters compatibility if still incomplete (0.406378ms)
+{
+  frames: 240,
+  checked: 7228920,
+  before: 100259040,
+  after: 10783428,
+  drawBefore: 6960,
+  drawAfter: 5482
+}
+✔ actual authored Neon buildings preserve complete geometry, color and all visible and active shadow-frustum instances under immediate orbit cuts (2260.000788ms)
+✔ unsupported cameras/lights and moved groups fail open; VSM receivers keep conservative shadow casters (1.133063ms)
+✔ excludes moving/deformed/transparent/protected road and car geometry (0.219709ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2509.060947

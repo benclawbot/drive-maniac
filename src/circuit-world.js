@@ -7,6 +7,7 @@ import {installCircuitBakedLighting} from './circuit-baked-light.js';
 import * as T from 'three';
 import {architecturePBR} from './architecture-material-v63.js';
 import {urbanBlockGeometry,urbanPaneGeometry,emitUrbanBuilding} from './urban-building-v63.js';
+import {createStaticSceneryCulling} from './static-scenery-culling.js';
 import {bindRelief,reliefAvailable,installSceneryRelief} from './scenery-relief-v37.js';
 import {installVertexWind,bakeWindWeights} from './nature-motion.js';
 import { tuneRoadSurface,surfaceWeather } from './road-surface.js';
@@ -1085,5 +1086,6 @@ export function createCircuitWorld(scene,track,spec,{scan={},landTextures={},roa
  addStuntMarkings(group,track,ground);
  const water=makeWater(group,spec,bounds,landTextures,track,ground,mobile,terrain,bakedWater),scenery=buildScenery(group,track,spec,near,ground,bounds,landTextures,foliage,{treesHigh,treesFar,treesDistant,crags,mobile,waterY:water.waterY,scannedProps});
  const bakedLighting=installCircuitBakedLighting(group,track,spec,terrain,ground,{mobile,skip:skipLightingBake});
- return {group,terrain,road,bakedLighting,waterBake:water.source,fallPaths:[],bounds,update(t,camera){water.update(t);scenery.update(t,camera);},setWeather(w){water.setWeather(w);scenery.setWeather(w);},get stats(){return {waterBake:water.source,sceneryBatches:scenery.batchCount,trees:scenery.treeCount,groundCover:scenery.groundCoverCount,botanical:scenery.botanical?.stats||null,corridor:scenery.corridor.stats,landmarks:scenery.landmarks.stats,activity:scenery.activity.stats,scannedProps:scenery.scannedProps.stats,coverage:scenery.vegetationPlan.stats};}};
+ const staticCulling=createStaticSceneryCulling(group,scene);
+ return {group,terrain,road,bakedLighting,staticCulling,waterBake:water.source,fallPaths:[],bounds,update(t,camera){water.update(t);scenery.update(t,camera);},setWeather(w){water.setWeather(w);scenery.setWeather(w);},get stats(){return {waterBake:water.source,staticCulling:staticCulling.state,sceneryBatches:scenery.batchCount,trees:scenery.treeCount,groundCover:scenery.groundCoverCount,botanical:scenery.botanical?.stats||null,corridor:scenery.corridor.stats,landmarks:scenery.landmarks.stats,activity:scenery.activity.stats,scannedProps:scenery.scannedProps.stats,coverage:scenery.vegetationPlan.stats};}};
 }

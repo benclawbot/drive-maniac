@@ -139,3 +139,33 @@ test('Actual separated V30 circuits reject the other road level in both directio
  }
  assert.ok(checks>=14);
 });
+
+test('night crash/respawn repeatedly reuses the warmed Three light-count variant, with identical active light values and no shadow allocations',async()=>{
+ const {WebGLLights}=await import('three/src/renderers/webgl/WebGLLights.js');
+ const scene=new T.Scene(),h=createHeadlights(scene),gpu=WebGLLights(),camera=new T.PerspectiveCamera(47,16/9,.15,420);
+ camera.position.set(8,22,19);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+ const cars=Array.from({length:5},(_,i)=>({id:i,x:i*4,z:i*2,y:7,yaw:i*.23,grade:.09,bank:.03}));
+ function state(){scene.updateMatrixWorld(true);const visible=h.beams.filter(l=>l.visible);gpu.setup(visible);gpu.setupView(visible,camera);return gpu.state;}
+ h.setNight(true,cars);let s=state(),version=s.version;assert.equal(s.spot.length,10);assert.equal(h.shaderSlotCount,10);assert.equal(h.activeCount,10);
+ for(let i=0;i<150;i++){
+  const active=cars.filter((_,j)=>(i+j*3)%7>1);h.update(active,cars.length);s=state();
+  assert.equal(s.version,version,'actual WebGLLights must not invalidate program topology');
+  assert.equal(s.spot.length,10);assert.equal(s.spotShadow.length,0);assert.equal(s.spotShadowMap.length,0);
+  const count=active.length,pairs=Math.min(count,12-count,count);assert.equal(h.activeCount,count+pairs);assert.equal(h.uniforms.dmHeadlightCount.value,count);
+  let k=0;for(const [j,c] of active.entries())for(const side of (j<pairs?[-1,1]:[0])){
+   const l=h.beams[k++],expected=headlightPose(c,new T.Vector3(),new T.Vector3(),HEADLIGHT_CONFIG,side);
+   near(l.position.distanceTo(expected.position),0);near(l.target.position.distanceTo(expected.target),0);
+   near(l.intensity,HEADLIGHT_CONFIG.intensity*(j<pairs?1:1.35));
+   near(l.angle,HEADLIGHT_CONFIG.angle+(j<pairs?0:.045));
+  }
+  for(const l of h.beams.slice(k,10)){assert.equal(l.intensity,0);assert.equal(l.castShadow,false);assert.ok(l.position.length()>1000);assert(l.position.distanceTo(l.target.position)>.5);}
+  for(const u of s.spot.slice(k))assert.deepEqual(u.color.toArray(),[0,0,0]);
+ }
+ // Adaptive economy never introduces a new shader variant during the race.
+ h.setEconomy(true);h.update(cars,cars.length);s=state();assert.equal(h.activeCount,6);assert.equal(h.shaderSlotCount,10);assert.equal(s.version,version);
+ h.setEconomy(false);h.update(cars,cars.length);s=state();assert.equal(h.activeCount,10);assert.equal(s.version,version);
+ // Intentional solo/grid setup may release or grow the warmed shader slots.
+ h.update(cars.slice(0,1),1);s=state();assert.equal(s.spot.length,2);assert.notEqual(s.version,version);
+ h.setNight(false,cars);s=state();assert.equal(s.spot.length,0);assert.equal(h.activeCount,0);assert.equal(h.uniforms.dmHeadlightCount.value,0);
+ h.setEconomy(true);h.setNight(true,cars);s=state();assert.equal(s.spot.length,6,'explicit economy starts with original low shader budget');
+});

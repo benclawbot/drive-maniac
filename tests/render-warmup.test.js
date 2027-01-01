@@ -41,7 +41,7 @@ test('production integration keeps selected quality before graphics warmup and t
  const boot=s.slice(s.indexOf('async function build3D'),s.indexOf('let ctx2'));
  assert.match(boot,/configureGraphics\(profile\);configureWeather\(weather\)/);assert.match(boot,/await warmRaceViews/);assert.doesNotMatch(boot,/renderer\.render\(scene,camera\)/);
  const start=s.slice(s.indexOf('async function start('),s.indexOf('function pause()'));
- assert.ok(start.indexOf('await warmRaceViews')<start.indexOf('countdown=freshRace?3:0'));assert.ok(start.indexOf('audio.start')<start.indexOf('loadPanel.hidden=true'));assert.doesNotMatch(start,/fullscreen\(/);assert.match(s,/function frame\(t\)\{if\(warmInProgress\|\|startPending\)/);
+ assert.ok(start.indexOf('await warmRaceViews')<start.indexOf('countdown=freshRace?3:0'));assert.ok(start.indexOf('audio.start')<start.indexOf('loadPanel.hidden=true'));assert.doesNotMatch(start,/fullscreen\(/);assert.match(s,/function frame\(t\)\{\s*if\(warmInProgress\|\|startPending\|\|runtimeFault\)/);
  const init=s.slice(s.indexOf('async function init()'));assert.ok(init.indexOf('profile=qa?')<init.indexOf('await build3D'));assert.match(init,/await start\(true\)/);
 });
 

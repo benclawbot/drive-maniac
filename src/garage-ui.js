@@ -4,7 +4,7 @@ import {LIVERY_PRESETS,garagePresetConfig,normalizeGarageConfig,drawLiverySwatch
 // not applied to an already running race, replay, or championship round.
 export function mountGarage({document:doc,models,getConfig,onApply,onPreview,canEdit=()=>true}){
  const $=id=>doc.getElementById(id),panel=$('garagePanel'),button=$('garageOpen');
- let draft=getConfig(),generation=0,pending=false,angle=35;
+ let draft=getConfig(),generation=0,pending=false,angle=35,previewTimer=null,running=false,queued=null;
  const cards=$('garagePresets');
  const options=models.map(m=>new Option(m.name,m.id));$('garageModel').replaceChildren(...options);
  const original={id:'original',name:'Original',description:'Factory paint'};
@@ -28,16 +28,21 @@ export function mountGarage({document:doc,models,getConfig,onApply,onPreview,can
   $('garageAngle').value=String(angle);
   $('garageApply').disabled=pending||!canEdit();
  }
- async function preview(){
-  const g=++generation; pending=true;refresh();
-  const stat=$('garageStatus');stat.textContent='Preparing car preview…';
-  try{const result=await onPreview(draft,angle,g);if(g!==generation)return;
+ function schedule(){if(previewTimer!==null||running||!queued||panel.hidden)return;previewTimer=setTimeout(()=>{previewTimer=null;void runPreview();},90);}
+ function preview(){
+  const g=++generation;pending=true;refresh();$('garageStatus').textContent='Preparing car preview…';
+  queued={g,config:{...draft},angle};schedule();
+ }
+ async function runPreview(){
+  if(running||!queued||panel.hidden)return;const job=queued;queued=null;running=true;
+  const current=()=>job.g===generation&&!panel.hidden,stat=$('garageStatus');
+  try{const result=await onPreview(job.config,job.angle,job.g,current);if(!current())return;
    stat.textContent=result?.label||'Live model preview';$('garageApply').disabled=!canEdit()||result?.available===false;
-  }catch(e){if(g!==generation)return;stat.textContent='Could not load this model. Try another car.';$('garageApply').disabled=true;}
-  finally{if(g===generation)pending=false;}
+  }catch(e){if(current()){stat.textContent='Could not load this model. Try another car.';$('garageApply').disabled=true;}}
+  finally{running=false;if(current())pending=false;schedule();}
  }
  function modalInert(open){for(const sibling of panel.parentElement.children){if(sibling!==panel)sibling.inert=open;}}
- function close(){generation++;panel.hidden=true;modalInert(false);button.setAttribute('aria-expanded','false');button.focus({preventScroll:true});}
+ function close(){generation++;queued=null;clearTimeout(previewTimer);previewTimer=null;pending=false;panel.hidden=true;modalInert(false);button.setAttribute('aria-expanded','false');button.focus({preventScroll:true});}
  function open(){if(!canEdit())return;draft=getConfig();angle=35;panel.hidden=false;modalInert(true);button.setAttribute('aria-expanded','true');refresh();$('garageClose').focus({preventScroll:true});void preview();}
  button.onclick=open;$('garageClose').onclick=close;
  $('garageModel').onchange=e=>{const prev=models.find(m=>m.id===draft.model);const next=e.target.value;draft=prev?.lockedLivery&&next!=='supra'?garagePresetConfig('original',{model:next,raceNumber:7}):normalizeGarageConfig({...draft,model:next});refresh();void preview();};

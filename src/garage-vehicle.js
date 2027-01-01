@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {waitForGpu} from './render-warmup.js';
 import {tuneCarFinish,releaseCarFinish,createCarWeatherBinding} from './car-finish.js';
 import {createGarageLiveryController,drawLiverySwatch} from './garage-livery.js';
 export const FACTORY_GT3={id:'gt3',name:'Porsche 911 GT3',file:'gt3-high.glb',dimensions:[1.96,1.3,4.45]};
@@ -43,7 +44,7 @@ export function garageParts(root,controller,{imported=false,paintMaterials=[],at
  return {parts,bounds};
 }
 export function releaseGarageParts(parts){for(const p of parts){p.batch.removeFromParent();p.batch.dispose();if(p.ownsGeometry)p.batch.geometry.dispose();for(const m of p.materials){releaseCarFinish(m);m.dispose();}}}
-export function drawGaragePreview(renderer,environment,root,model,config,angle,canvas,artwork=null){
+export async function drawGaragePreview(renderer,environment,root,model,config,angle,canvas,artwork=null,valid=()=>true){
  const controller=createGarageLiveryController(config);controller.setArtwork(artwork);
  const {parts,bounds}=garageParts(root,controller,{imported:model.id!=='gt3',paintMaterials:model.paintMaterials,atlasPaintMaterials:model.atlasPaintMaterials,paintUVBounds:model.paintUVBounds,paintMask:root.userData.garagePaintMask});
  const scene=new T.Scene();scene.environment=environment;scene.background=new T.Color(0x142c42);
@@ -61,11 +62,18 @@ export function drawGaragePreview(renderer,environment,root,model,config,angle,c
  const old=renderer.getRenderTarget(),oldExposure=renderer.toneMappingExposure,oldAuto=renderer.shadowMap.autoUpdate;
  try{
   renderer.toneMappingExposure=1.08;renderer.shadowMap.autoUpdate=false;
-  renderer.setRenderTarget(rt);renderer.clear();renderer.render(scene,camera);
+  try{renderer.setRenderTarget(rt);renderer.clear();renderer.render(scene,camera);}
+  finally{renderer.setRenderTarget(old);renderer.toneMappingExposure=oldExposure;renderer.shadowMap.autoUpdate=oldAuto;}
+  // Restore the game render state before yielding. Do not read pixels
+  // until a non-blocking fence confirms this preview draw has completed.
+  renderer.setRenderTarget(old);renderer.toneMappingExposure=oldExposure;renderer.shadowMap.autoUpdate=oldAuto;
+  const status=await waitForGpu(renderer.getContext?.(),{timeoutMs:2000});
+  if(!valid())return false;if(status!=='ready')throw Error('Garage GPU readback '+status);
   const rgba=new Uint8Array(w*h*4);renderer.readRenderTargetPixels(rt,0,0,w,h,rgba);
+  if(!valid())return false;
   const ctx=canvas.getContext('2d'),im=ctx.createImageData(w,h);
-  for(let y=0;y<h;y++)im.data.set(rgba.subarray((h-1-y)*w*4,(h-y)*w*4),y*w*4);ctx.putImageData(im,0,0);
- }finally{renderer.setRenderTarget(old);renderer.toneMappingExposure=oldExposure;renderer.shadowMap.autoUpdate=oldAuto;rt.dispose();base.geometry.dispose();base.material.dispose();releaseGarageParts(parts);}
+  for(let y=0;y<h;y++)im.data.set(rgba.subarray((h-1-y)*w*4,(h-y)*w*4),y*w*4);ctx.putImageData(im,0,0);return true;
+ }finally{rt.dispose();base.geometry.dispose();base.material.dispose();releaseGarageParts(parts);}
 }
 export async function drawGarageFallback(canvas,config,model,valid=()=>true,artwork=null){
  const img=new Image();img.src='./assets/runtime/garage/'+model.id+'-thumb.jpg';try{await img.decode();}catch{}

@@ -35,7 +35,7 @@ export function validGhost(record,key,laps){
 /** IndexedDB stores binary samples without the 5MB localStorage limit. No
  * public or server record; only this browser. When unavailable, retain best
  * in session and try localStorage, never delete any of the player's scores. */
-export function createGhostStore({indexedDB,storage}={}){
+export function createGhostStore({indexedDB,storage,readTimeoutMs=1200}={}){
  const memory=new Map();let dbPromise=null;
  function database(){
   if(!indexedDB)return Promise.resolve(null);
@@ -51,7 +51,14 @@ export function createGhostStore({indexedDB,storage}={}){
  function localWrite(r){try{if(!storage)return false;storage.setItem(r.key,JSON.stringify({...r,data:Array.from(r.data)}));return true;}catch{return false;}}
  async function read(key,laps){
   const db=await database();let r;
-  if(db)try{r=await new Promise((resolve,reject)=>{const req=db.transaction('ghosts','readonly').objectStore('ghosts').get(key);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}catch{}
+  if(db)try{r=await new Promise((resolve,reject)=>{
+   // A suspended storage engine must not hold a grid in neutral/loading.
+   // Only read requests time out: scores are never removed or overwritten.
+   const tx=db.transaction('ghosts','readonly'),req=tx.objectStore('ghosts').get(key);
+   let done=false;const finish=(fn,value)=>{if(done)return;done=true;clearTimeout(timer);fn(value);};
+   const timer=setTimeout(()=>{finish(resolve,null);try{tx.abort();}catch{}},readTimeoutMs);
+   req.onsuccess=()=>finish(resolve,req.result);req.onerror=()=>finish(reject,req.error);tx.onabort=tx.onerror=()=>finish(reject,tx.error);
+  });}catch{}
   const choices=[r,memory.get(key),localRead(key)].filter(x=>validGhost(x,key,laps));
   return choices.sort((a,b)=>a.bestTime-b.bestTime)[0]||null;
  }

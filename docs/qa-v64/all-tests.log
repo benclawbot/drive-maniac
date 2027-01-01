@@ -1,0 +1,927 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> drive-maniac@0.1.0 test
+> node --test
+
+✔ actual material roles sample scanned plaster and masonry at world scale, with roughness and relief (3.028566ms)
+✔ roof trim reads real pavers/metal instead of constant gray (0.503223ms)
+✔ both lit and dark windows have framed reflective glass, night glow affects only lit panes (1.189127ms)
+✔ actual Neon Midnight tower, roof, both window types and lobby batches use richer material; night uniform updates (1196.493286ms)
+✔ every architectural scan reuses a coherent metre-scale diffuse/normal/ARM triplet (5.550136ms)
+✔ new downloaded CC0 matching image derivatives exist with exact provenance hashes (5.843124ms)
+✔ beveled city shells and actual recessed panes have precise geometry and bounded triangles (2.115042ms)
+✔ four skins and fitted storeys, recessed panes, podiums, parapets, material trim and rooftops (20.544028ms)
+✔ production city uses real scans, all four material styles and LOD glazing on both device profiles (1665.426915ms)
+✔ Glacier Pass applies new asphalt weathering without changing non-asphalt surfaces (820.093622ms)
+✔ Neon Midnight applies new asphalt weathering without changing non-asphalt surfaces (653.751242ms)
+✔ Golden Harvest applies new asphalt weathering without changing non-asphalt surfaces (498.200405ms)
+✔ Rainforest Run applies new asphalt weathering without changing non-asphalt surfaces (539.141246ms)
+✔ Red Rock Rally applies new asphalt weathering without changing non-asphalt surfaces (407.772819ms)
+✔ Harbour Rush applies new asphalt weathering without changing non-asphalt surfaces (391.497883ms)
+✔ Sakura Gardens applies new asphalt weathering without changing non-asphalt surfaces (456.264998ms)
+✔ Maple Ridge applies new asphalt weathering without changing non-asphalt surfaces (386.661765ms)
+✔ Lagoon Sprint applies new asphalt weathering without changing non-asphalt surfaces (438.47647ms)
+✔ fallback leaves the old road color and roughness unchanged without wear atlas (13.707558ms)
+✔ baked texture is a compact packed 1024px RGB map (0.464414ms)
+✔ every weather preserves the complete 43 metre local road/car corridor and gives bounded continuous aerial depth (15.681429ms)
+✔ atmosphere composes with existing terrain, bridge depth and cutaway masks without altering surface alpha (19.595751ms)
+✔ Bloodshot ocean keeps FFT vertex displacement and original foam, and mixes distance fog only into color (17.050325ms)
+✔ offline runoff atlas is a 256 by 256 RGB png and all existing source paths are unchanged (0.262102ms)
+✔ drivetrain climbs through every gear and back down within the rev range (6.327858ms)
+✔ gear changes do not hunt at a steady speed (26.522654ms)
+✔ revving on the grid raises engine pitch without engaging a gear (0.594759ms)
+✔ songs loop for ever with notes in an audible range (11.850253ms)
+✔ final lap adds a musical layer (0.435751ms)
+✔ audio is inert and safe where Web Audio is unavailable (1.797236ms)
+✔ minimap keeps the whole circuit inside its canvas (0.252908ms)
+✔ Wider kerbs extend outward without changing original traffic width (3.434855ms)
+✔ Closed rails have finite vertices and every edge belongs to two faces (190.990557ms)
+✔ Posts, reflectors and curb seams use three GPU instanced batches (108.212488ms)
+✔ boost actually accelerates and drains for two seconds, once per full lap in both modes (44.370752ms)
+✔ all ten maps and a custom circuit get three grounded, separate shared boxes per lap (245.277732ms)
+✔ swept contact awards only the first arrival, even in reverse array order and on separate laps (3.998417ms)
+✔ a heat seeker follows a moving target, cancels boost and produces exactly three seconds of slow and a short camera kick (16.447985ms)
+✔ an oil spill stays behind the car, never hits its owner, and causes physical yaw and loss of speed (1.216027ms)
+✔ minigun tracks nearby cars, filters flyovers and hits a target once per twelve-round burst (4.594618ms)
+✔ battle persists through the one-shot circuit launch, never leaking to a cup or regular reload (0.853286ms)
+✔ a new hit restarts recovery, and the minigun does not reapply it per bullet (3.963104ms)
+✔ five-lap AI battle uses every type, with one charge per driver per lap and shared boxes (1042.517408ms)
+✔ recorded boosts, seekers and explosions render at their own time after a seek (17.597093ms)
+✔ finish camera, parade and fireworks have their own timeline and preserve classification (286.954068ms)
+✔ instanced crates, flames, oil, tracers and finish fireworks share a fixed draw budget (19.996911ms)
+✔ actual native Bloodshot maps have verified dimensions, byte hashes and wrap continuity samples (4.883179ms)
+✔ car retains original livery image and weather and uses lacquer only for roughness (5.379571ms)
+✔ stone retains scan uniforms and attenuates Bloodshot detail on beach and grass (0.763822ms)
+actual mesh moving-water vertical extent -1.371 1.425 m samples 429440
+✔ actual offline FFT atlas dimensions, dynamic wave height, and nonclipped physically meaningful normals (41.266802ms)
+✔ the eight-second loop interpolates naturally across the last/first frame (11.211659ms)
+✔ shore map contains real dry island, shallow wet coast, deep water and valid outward SDF gradients (3.192783ms)
+✔ displacement leaves dry vertices and far apron stationary; large waves cannot reach actual road (62.527602ms)
+✔ Three shader patch shares array and coast data, uses real IOR/fixed draw material and keeps valid fallback (14.423759ms)
+✔ native Bloodshot liquid-web bakes retain real mesh topology and regenerated texture hashes (6.672514ms)
+✔ waterfall assets use actual existing mesh, are prebaked and retain legacy fall fallback (0.761769ms)
+✔ sunflower has genuine curved, colored fine geometry with lightweight distant LOD (16.444075ms)
+✔ cherry has genuine curved, colored fine geometry with lightweight distant LOD (6.773194ms)
+✔ alpine flowers has genuine curved, colored fine geometry with lightweight distant LOD (10.84532ms)
+✔ autumn flowers has genuine curved, colored fine geometry with lightweight distant LOD (15.301101ms)
+✔ island flowers has genuine curved, colored fine geometry with lightweight distant LOD (5.764246ms)
+✔ fern has genuine curved, colored fine geometry with lightweight distant LOD (10.908245ms)
+✔ agave has genuine curved, colored fine geometry with lightweight distant LOD (2.12026ms)
+✔ reed has genuine curved, colored fine geometry with lightweight distant LOD (2.740616ms)
+Clearance fixture 0 4 crossings 4750 native clearance rays 13 safe piers
+Clearance fixture 1 4 crossings 4750 native clearance rays 7 safe piers
+✔ V46 custom bridge 1 has no structural geometry in the driveable corridor, including tight approaches (5547.632866ms)
+✔ V46 custom bridge 2 has no structural geometry in the driveable corridor, including tight approaches (4771.271094ms)
+✔ Real oblique camera failure: exported terrain lies between camera and player; its fragment is removed (107.586613ms)
+✔ Route-shaped view keeps a full-width lower lane clear over hand-held orbit/zoom and removes only foreground (15.275833ms)
+✔ V10 circular road station survives composition, unlike interpolating progress across the start seam (45.730194ms)
+✔ Overview does not erase the circuit and the broad phase is throttled while stopped (2.573136ms)
+✔ Direct deck footprint remains exact; exposed waterfall and upper road do not open a corridor (30.790694ms)
+✔ Full course orbit sweep: outside deck footprint an extended corridor requires exact elevated sightline (1114.020236ms)
+✔ The full corridor appears gradually even at the near deck edge; only verified sightlines remain after exit (0.609101ms)
+✔ Approach at station 485 reveals actual obstructed lower lane before the car itself reaches the bridge (41.217278ms)
+✔ actual V30 flyovers protect the lower road while leaving the upper deck opaque (516.269252ms)
+✔ packed replay and all three cameras retain both elevations at identical X/Z crossing (139.336144ms)
+✔ Camera-ray broad phase detects the true grade-separated bridge, not the road carrying the car (6.461909ms)
+✔ Fade in and out is continuous with local geometry mask and lower road stays solid (0.599316ms)
+✔ Overhead sight cone opens on the real material without allocating ghost triangles; upper road restores (113.553019ms)
+Forward pavement NDC coverage (fixed and driver-aligned orbits): [{"aspect":0.45115257958287597,"old":17528,"after":21299,"total":26487,"rampOld":3284,"rampAfter":3484,"rampTotal":3549,"fixedOld":8060,"fixedAfter":12098},{"aspect":2.164102564102564,"old":25675,"after":26487,"total":26487,"rampOld":3167,"rampAfter":3549,"rampTotal":3549,"fixedOld":16924,"fixedAfter":20138},{"aspect":1.7777777777777777,"old":25327,"after":26482,"total":26487,"rampOld":3167,"rampAfter":3549,"rampTotal":3549,"fixedOld":15443,"fixedAfter":19083}]
+✔ orbit remains centered at every speed, elevation, rotation and aspect (37.882573ms)
+✔ sixty-hertz fixed steps interpolate continuous poses even at 120 Hz (0.319588ms)
+✔ teleport recovery snaps to the new location instead of interpolating across scenery (2.21413ms)
+✔ orbit damping is elapsed-time based across 30, 60, 90 and 120 FPS (0.192768ms)
+✔ rotation takes the shortest arc and zoom progresses monotonically (0.176924ms)
+✔ position has no speed-dependent lead, lag or distance change (0.102994ms)
+✔ road preview preserves untouched initial pose and honors intentional close manual zoom (1.255847ms)
+✔ asymmetric preview easing is frame-rate independent and bounded; no change to orbit or follow point (0.582611ms)
+✔ actual track across all headings: exact player center, same physical orbit and bridge safety ray (62.554823ms)
+✔ forward pavement frustum coverage improves on the actual course at high speed, including the ramp and its landing (179.406793ms)
+Elevated intercepted road triangles: 126 outside footprint: 104
+✔ Actual elevated-road geometry occludes the car before and after the physical bridge footprint: safety cone reveals every center ray (597.034921ms)
+✔ Same-level road/curbs, car body, terrain behind the target and scenery away from the car stay opaque throughout all camera angles (6.423782ms)
+✔ Full car silhouette stays clear at close zoom and steep/low camera angles; mask is spatially smooth (0.565215ms)
+✔ GPU safety cone is enabled only in chase/follow and no additional scene meshes or passes are created (11.347641ms)
+✔ same track remembers exact manually selected orbit and zoom (0.93698ms)
+✔ different track preserves viewpoint relative to car heading, with portrait-scaled zoom (0.188342ms)
+✔ missing/corrupt preference falls back to original camera and never throws (0.487028ms)
+✔ persistence is local, valid, clamped and clearable (0.192658ms)
+✔ original paint receives a proper clearcoat, weather changes roughness instead of changing livery (1.964707ms)
+✔ lamps retain material while switching to subtle night and rain emissions (0.299908ms)
+✔ snow accumulates on parked cars, sheds rapidly with speed and heat, melts to retained moisture (6.561297ms)
+✔ rain remains after stopping and weather clears; flow follows speed, sideways slip and reverse (0.511164ms)
+✔ dirt arises from contact plus speed only, dries gradually, never affects another car (0.618284ms)
+✔ same physical state survives instanced batch reordering, LOD swaps, separate replay pool and pause (1.073405ms)
+✔ mask computed on authored pixels before applying livery; no additional texture on protected atlas (3.267099ms)
+✔ packed replay weather restores retained state on arbitrary seek including wrapped droplet phase (1.612711ms)
+✔ whole championship auto-progresses exactly once per saved round; NPC wins on cumulative points (4.605594ms)
+✔ manual next, exit, save failure, final result and duplicate events cannot navigate twice (0.268842ms)
+✔ menu is a five-mode group; unnecessary car/roster removed and original tools retained (1.750297ms)
+✔ five circuits sets, final world tour includes exactly all existing ten circuits, free race unchanged (0.926295ms)
+✔ championship settings are fixed, stage url valid, restart and wrong query ignored (1.050961ms)
+✔ finish accepted once only and persists resume, points awarded to actual rank (0.760707ms)
+✔ invalid race settings, fake rank, unfinished or incomplete race cannot earn points (0.204156ms)
+✔ podium unlock progression, ten-round champion, medal archive and achievement restore (4.640045ms)
+✔ points tie uses countback and most recent finish (0.206228ms)
+✔ storage failure does not advance a stage (0.264816ms)
+✔ actual physical five-lap race outcome submits with official engine rank (547.750263ms)
+✔ static road sunlight replaces missing real shadows only, with night headlamps preserved (1.484349ms)
+✔ baked ambient contact and static sun preserve unobstructed road and never double darken direct (1.006084ms)
+✔ leaf coverage correction is bounded and driven by actual alpha histogram (1.025002ms)
+✔ cinematic grading preserves vivid color but reduces peripheral effects and removes grain (0.301351ms)
+alpine mobile activity bays 12 actors 25 batches 8 boats 0
+neon mobile activity bays 12 actors 41 batches 15 boats 0
+vineyard mobile activity bays 12 actors 37 batches 15 boats 0
+rainforest mobile activity bays 11 actors 22 batches 7 boats 0
+canyon mobile activity bays 12 actors 36 batches 12 boats 0
+docks mobile activity bays 12 actors 34 batches 12 boats 2
+zen mobile activity bays 12 actors 36 batches 10 boats 0
+autumn mobile activity bays 12 actors 29 batches 10 boats 0
+island mobile activity bays 11 actors 25 batches 11 boats 2
+✔ alpine frequent moving activities conform to real ground and never enter network (868.595016ms)
+✔ neon frequent moving activities conform to real ground and never enter network (894.618059ms)
+✔ vineyard frequent moving activities conform to real ground and never enter network (1108.955603ms)
+✔ rainforest frequent moving activities conform to real ground and never enter network (608.082163ms)
+✔ canyon frequent moving activities conform to real ground and never enter network (533.412456ms)
+✔ docks frequent moving activities conform to real ground and never enter network (584.370956ms)
+✔ zen frequent moving activities conform to real ground and never enter network (500.618968ms)
+✔ autumn frequent moving activities conform to real ground and never enter network (411.869604ms)
+✔ island frequent moving activities conform to real ground and never enter network (309.689837ms)
+✔ reservation change actually moves or removes conflicting service lanes and determinism is stable (62.506519ms)
+✔ wood, metal and path detail use supplied PBR maps and hubs contain separately colored, animated pennants (38.713636ms)
+✔ each authored generated circuit has its own validated mobile and desktop baked field (344.209683ms)
+✔ actual asphalt/gravel/upper deck with offline field, no geometry mutation or extra draw (7139.618334ms)
+✔ a custom route has a bounded one-time fallback, deterministic and not a foreign atlas (926.87552ms)
+✔ bridge receivers distinguish exactly crossing lower and upper stations (16.882542ms)
+✔ preload only the selected built-in profile; missing, malformed and stalled resources fail closed (28.406808ms)
+✔ new flyover views distinguish upper and lower road layers on the actual routes (341.100073ms)
+✔ inside folded hairpin edging is absent; perimeter kerbs stay rounded and paint remains on the exterior (159.003856ms)
+✔ vertically separate bridge roads do not erase kerbs from the other level (2.538123ms)
+✔ edge clipping preserves straight road and does not trim normal built-in tracks (0.891292ms)
+✔ trimming a local inner edge removes its invisible collision but ordinary exposed edges still deflect (0.907517ms)
+Recreated hairpins, 867m, 4 crossings, five laps 246.8s
+✔ reported tight multi-crossing design saves intact and a five-car five-lap race completes (1939.500614ms)
+✔ unfinished drawings survive save, reload, edit and removal without altering others (105.734196ms)
+✔ production library and editor preserve continuous controller access and distinguish drafts from race-ready circuits (1.511229ms)
+✔ all generated crossings in playable drafts are grade separated; tangled drawings are still saved (848.684884ms)
+✔ every environment including generated Cascade Coast is available, with both starter layouts (427.546458ms)
+✔ saved custom track retains weather, gravel, elevation, width and route exactly across reloads (36.471097ms)
+✔ hairpins, steep grades and crossings no longer block saving; a degenerate drawing is an editable draft (134.90762ms)
+✔ browser storage capacity and failure are reported, invalid records never launched (24.131608ms)
+✔ automatic crest count is editable, stored, restored, and previewed from exact route stunts (103.420428ms)
+✔ environment starter preserves safe editor geometry instead of copying built-in flyovers; legacy saves remain loadable (184.010752ms)
+✔ mixed road preference survives save/reload and explicit legacy gravel flag wins (24.777794ms)
+✔ All ten built-in hazard types are unique, deterministic, navigable and safely separate from start grids and ramps (1456.484843ms)
+✔ Grip envelope is continuous across entry/exit, leaves clean middle line, affects both rivals identically, and never acts in the air (146.894236ms)
+✔ HUD warnings lead the hazard and correctly identify active affected lane, clean lane and no upcoming hazards (114.114451ms)
+✔ Affected tyre contact produces real slower braking and weaker lateral response, not velocity assignment (67.296464ms)
+✔ Conformal hazard meshes are finite, tiny, non-collidable and stable; all patch vertices sit on matching route (576.68577ms)
+✔ Short/tight custom circuits never manufacture unsafe hazard zones (78.230527ms)
+✔ All nine horizon terrains are real triangles, exactly stitch every perimeter vertex/normal/color/UV/facies with the same material (40.068611ms)
+✔ Actual geometry height sampler has no gaps and distant trees/buildings are grounded outside each playable terrain (21.900966ms)
+✔ Distant land mass differentiates real alpine peaks, rolling hills and coast/port islands (3.414824ms)
+✔ Coastal ocean extends beyond exact shore water footprint with identical water shader, no transparent rectangle or seam (0.402542ms)
+✔ Actual chase-orbit ray coverage extends seamlessly beyond former terrain rectangle at all supported zoom/elevation ranges (6269.600363ms)
+✔ Procedural sky retains HDRI for reflections only and responds to weather, clouds and night without photographs (15.432778ms)
+✔ all crafted sites are deterministic, terrain grounded and outside every race branch (5416.86812ms)
+✔ each biome has real instanced geometry within a small draw and triangle budget (254.282171ms)
+✔ Cascade and unknown biomes retain their original authored world (0.803361ms)
+✔ readable lettering is compact, centered and deterministic (1.809695ms)
+✔ every generated biome receives abundant designed furnishing, without overshooting reserved footprints (783.810905ms)
+✔ explicit map Load carries one-shot launch settings; clearing restores regular menu link (5.487873ms)
+✔ regular links, invalid route fallback and QA do not unexpectedly start (0.137526ms)
+✔ championship uses locked settings and preserves round/session; editor Load autobegins too (0.216273ms)
+✔ Time Trial survives circuit navigation, is exclusive of Battle, and is excluded from championship intent (0.202433ms)
+✔ alpine has grounded flags, no people and a distinctive animated landmark (768.532918ms)
+✔ neon has grounded flags, no people and a distinctive animated landmark (740.793551ms)
+✔ vineyard has grounded flags, no people and a distinctive animated landmark (709.098107ms)
+✔ rainforest has grounded flags, no people and a distinctive animated landmark (476.336508ms)
+✔ canyon has grounded flags, no people and a distinctive animated landmark (308.810053ms)
+✔ docks has grounded flags, no people and a distinctive animated landmark (425.209167ms)
+✔ zen has grounded flags, no people and a distinctive animated landmark (392.756029ms)
+✔ autumn has grounded flags, no people and a distinctive animated landmark (464.063815ms)
+✔ island has grounded flags, no people and a distinctive animated landmark (436.227421ms)
+✔ mobile mode retains the animated landmark without adding people (3234.471457ms)
+✔ Cascade has no people or duplicated coast animations (3.354674ms)
+✔ layered map paints dirt sectors and an elevated bridge above the whole lower route (2.601979ms)
+✔ record keys preserve Cascade and isolate changed geometries and surfaces (2.339146ms)
+Glacier Pass 1281.3m 346.47s 339.92 344.83 345.62 345.98 346.47
+Neon Midnight 1300.1m 318.68s 314.97 316.08 316.98 317.87 318.68
+Golden Harvest 1289.5m 330.28s 326.10 327.73 328.65 329.42 330.28
+Rainforest Run 1103.4m 301.77s 300.40 299.38 301.35 300.87 301.77
+Red Rock Rally 1146.3m 300.23s 296.18 297.95 298.77 299.50 300.23
+Harbour Rush 1289.2m 331.65s 328.30 329.53 330.40 331.02 331.65
+Sakura Gardens 1163.6m 279.28s 274.87 276.18 277.20 278.23 279.28
+Maple Ridge 1137.5m 291.18s 288.25 286.45 290.18 289.20 291.18
+Lagoon Sprint 1168.0m 299.32s 296.82 294.67 298.70 297.70 299.32
+✔ ten catalog circuits, distinct tracks not weather variants (0.837211ms)
+✔ Glacier Pass completes five actual racing laps with five cars and physically matched continuous ramps (2390.424258ms)
+✔ Neon Midnight completes five actual racing laps with five cars and physically matched continuous ramps (2163.51709ms)
+✔ Golden Harvest completes five actual racing laps with five cars and physically matched continuous ramps (1570.262643ms)
+✔ Rainforest Run completes five actual racing laps with five cars and physically matched continuous ramps (1405.49773ms)
+✔ Red Rock Rally completes five actual racing laps with five cars and physically matched continuous ramps (1019.774925ms)
+✔ Harbour Rush completes five actual racing laps with five cars and physically matched continuous ramps (1272.034666ms)
+✔ Sakura Gardens completes five actual racing laps with five cars and physically matched continuous ramps (1268.478977ms)
+✔ Maple Ridge completes five actual racing laps with five cars and physically matched continuous ramps (1259.428304ms)
+✔ Lagoon Sprint completes five actual racing laps with five cars and physically matched continuous ramps (1663.172632ms)
+✔ Custom ramp counts work, slow crest traversal stays grounded, and fast aligned car launches (331.652684ms)
+✔ Four distinct mixed routes contain two long full-width dirt sections; Red Rock remains full gravel (270.89603ms)
+✔ Custom layout can opt in to mixed surface without overriding explicit all-asphalt or gravel choices (149.020138ms)
+✔ Slope-aware mixed grip follows each wheel and changes continuously through the matched road station (5.970083ms)
+✔ Real tyre braking, surface state and layered sound distinguish asphalt, dirt, mud and no contact in air (7.47322ms)
+✔ PBR road hook uses exact full-width per-vertex sectors, shared stone scan, roughness and weather-dependent reflection suppression (45.713155ms)
+✔ Two independently sampled rear tyres leave rolling dust only in true dirt sectors and mud in wet sectors, never while airborne (14.731418ms)
+Glacier Pass 1281m radius 12.97m grade 18.8% turn 1101° grid yaw 5°
+Neon Midnight 1300m radius 10.32m grade 18.1% turn 1241° grid yaw 2°
+Golden Harvest 1289m radius 7.86m grade 19.6% turn 1396° grid yaw 6°
+Rainforest Run 1103m radius 13.64m grade 22.0% turn 1324° grid yaw 0°
+Red Rock Rally 1146m radius 9.19m grade 22.5% turn 1109° grid yaw 3°
+Harbour Rush 1289m radius 8.51m grade 18.2% turn 1439° grid yaw 7°
+Sakura Gardens 1164m radius 20.28m grade 18.3% turn 1024° grid yaw 3°
+Maple Ridge 1137m radius 12.95m grade 18.8% turn 1277° grid yaw 2°
+Lagoon Sprint 1168m radius 11.15m grade 18.1% turn 1362° grid yaw 1°
+✔ nine detailed, longer authored layouts have substantial curves rather than a perimeter ring; three crests apiece (7.910874ms)
+✔ exact geometry contains five legal grade-separated crossings across four circuits including two city flyovers (572.156493ms)
+✔ global altitude projection and local arc projection choose the correct roadway, and crossing cars do not collide (16.810627ms)
+✔ grade-separated authored layouts keep the editor single-level geometry separate (171.73737ms)
+Water packages total 983784 exact byte/two-profile checks [
+  {
+    id: 'rainforest',
+    mobile: true,
+    bytes: 174275,
+    runtimeWorldMs: 643,
+    offlineWorldMs: 372
+  },
+  {
+    id: 'rainforest',
+    mobile: false,
+    bytes: 174275,
+    runtimeWorldMs: 462,
+    offlineWorldMs: 397
+  },
+  {
+    id: 'docks',
+    mobile: true,
+    bytes: 230491,
+    runtimeWorldMs: 292,
+    offlineWorldMs: 256
+  },
+  {
+    id: 'docks',
+    mobile: false,
+    bytes: 230491,
+    runtimeWorldMs: 208,
+    offlineWorldMs: 263
+  },
+  {
+    id: 'zen',
+    mobile: true,
+    bytes: 174260,
+    runtimeWorldMs: 240,
+    offlineWorldMs: 188
+  },
+  {
+    id: 'zen',
+    mobile: false,
+    bytes: 174260,
+    runtimeWorldMs: 274,
+    offlineWorldMs: 341
+  },
+  {
+    id: 'autumn',
+    mobile: true,
+    bytes: 174265,
+    runtimeWorldMs: 425,
+    offlineWorldMs: 319
+  },
+  {
+    id: 'autumn',
+    mobile: false,
+    bytes: 174265,
+    runtimeWorldMs: 309,
+    offlineWorldMs: 357
+  },
+  {
+    id: 'island',
+    mobile: true,
+    bytes: 230493,
+    runtimeWorldMs: 215,
+    offlineWorldMs: 253
+  },
+  {
+    id: 'island',
+    mobile: false,
+    bytes: 230493,
+    runtimeWorldMs: 298,
+    offlineWorldMs: 272
+  }
+]
+✔ all five selected wet asset binaries are small and byte-exact across the actual two mesh profiles (6566.658324ms)
+✔ corrupt, wrong track, missing, malformed and timed-out binary assets are rejected with no startup failure (9.253872ms)
+✔ actual changed route, terrain extent, level or geometry must not use stale precomputed water (529.078847ms)
+rainforest actual shore pixels { dry: 36614, wet: 206, band: 172, normals: 172, atlasBytes: 147456 }
+docks actual shore pixels { dry: 21994, wet: 14378, band: 976, normals: 976, atlasBytes: 147456 }
+zen actual shore pixels { dry: 35069, wet: 1551, band: 476, normals: 476, atlasBytes: 147456 }
+autumn actual shore pixels {
+  dry: 32701,
+  wet: 3802,
+  band: 1624,
+  normals: 1624,
+  atlasBytes: 147456
+}
+island actual shore pixels {
+  dry: 23983,
+  wet: 12518,
+  band: 1355,
+  normals: 1355,
+  atlasBytes: 147456
+}
+rainforest wave geometry 4608 tris, safe vertices 1182 active vertices 30
+docks wave geometry 15488 tris, safe vertices 1545 active vertices 5239
+zen wave geometry 4608 tris, safe vertices 918 active vertices 258
+autumn wave geometry 4608 tris, safe vertices 1160 active vertices 230
+island wave geometry 15488 tris, safe vertices 1283 active vertices 5094
+✔ actual five circuit local static bathymetry encodes terrain depth and both signed shoreline sides (55.904721ms)
+✔ actual original water level/footprint preserved, every road-facing triangle has stationary wave corners (164.255244ms)
+✔ actual local water still shares the existing spectral atlas and no additional pass, continuous ocean apron, weather and fog (314.499668ms)
+alpine 65 492524 terrain clearance 0.529
+neon 86 558844 terrain clearance 0.534
+vineyard 83 545032 terrain clearance 0.542
+rainforest 89 355456 terrain clearance 0.551
+canyon 65 242614 terrain clearance 0.523
+docks 68 285132 terrain clearance 0.536
+zen 74 394234 terrain clearance 0.541
+autumn 91 387588 terrain clearance 0.533
+island 84 326862 terrain clearance 0.542
+✔ built-in themes all valid editor routes (276.421422ms)
+✔ alpine builds physically coherent textured 3D scenery (657.084079ms)
+✔ neon builds physically coherent textured 3D scenery (592.527024ms)
+✔ vineyard builds physically coherent textured 3D scenery (700.190599ms)
+✔ rainforest builds physically coherent textured 3D scenery (650.413151ms)
+✔ canyon builds physically coherent textured 3D scenery (370.746699ms)
+✔ docks builds physically coherent textured 3D scenery (368.455786ms)
+✔ zen builds physically coherent textured 3D scenery (370.287638ms)
+✔ autumn builds physically coherent textured 3D scenery (371.610148ms)
+✔ island builds physically coherent textured 3D scenery (409.811327ms)
+✔ flat wide custom coastal course stays above water (574.325533ms)
+alpine trees 329 groundcover 2575 peak world tris 223640 draws 66
+neon trees 44 groundcover 754 peak world tris 550336 draws 97
+vineyard trees 349 groundcover 4652 peak world tris 354646 draws 80
+rainforest trees 485 groundcover 2155 peak world tris 279756 draws 94
+canyon trees 45 groundcover 2282 peak world tris 232074 draws 72
+docks trees 50 groundcover 796 peak world tris 270268 draws 67
+zen trees 525 groundcover 2316 peak world tris 254208 draws 94
+autumn trees 518 groundcover 2074 peak world tris 316416 draws 103
+island trees 401 groundcover 2349 peak world tris 284254 draws 85
+✔ alpine real authored botanical LODs, layered facies, rich groundcover and exact upper/lower geometry (614.047959ms)
+✔ neon real authored botanical LODs, layered facies, rich groundcover and exact upper/lower geometry (599.216662ms)
+✔ vineyard real authored botanical LODs, layered facies, rich groundcover and exact upper/lower geometry (567.136575ms)
+✔ rainforest real authored botanical LODs, layered facies, rich groundcover and exact upper/lower geometry (401.151619ms)
+✔ canyon real authored botanical LODs, layered facies, rich groundcover and exact upper/lower geometry (368.542756ms)
+✔ docks real authored botanical LODs, layered facies, rich groundcover and exact upper/lower geometry (295.130854ms)
+✔ zen real authored botanical LODs, layered facies, rich groundcover and exact upper/lower geometry (452.216213ms)
+✔ autumn real authored botanical LODs, layered facies, rich groundcover and exact upper/lower geometry (662.197916ms)
+✔ island real authored botanical LODs, layered facies, rich groundcover and exact upper/lower geometry (386.830171ms)
+sun grade LUT mean max channel error 0.25937599028113634 peak 5.00616815509474
+rain grade LUT mean max channel error 0.2595735573263427 peak 3.022367845463913
+snow grade LUT mean max channel error 0.2606468147467562 peak 2.8227860393705093
+night grade LUT mean max channel error 0.24905956322600697 peak 3.059868721805246
+Using analytic filmic grades Grade data size
+✔ offline weather grade lookup files reproduce exact baked bytes and recover log HDR (513.865756ms)
+✔ baked HDR lookups closely match analytic filmic grade, avoid color clipping and maintain neutral snow (100.278608ms)
+✔ all four textures load as linear-filtered 3D RGBA8, missing data falls back (1.494674ms)
+✔ Shallow curb contact on -1 keeps forward momentum and nudges inward (1.448144ms)
+✔ Shallow curb contact on 1 keeps forward momentum and nudges inward (0.181351ms)
+✔ Perpendicular curb hit redirects speed into the route, without teleportation or reversal (0.193108ms)
+✔ Stationary curb recovery cannot propel or reverse a parked car (0.111056ms)
+✔ Sustained curb contact gently guides a moving player along the circuit (15.969959ms)
+Level 1 5 crests, 5 laps: 132.2 s; player 25 clean jumps, rivals 1,0,0,0
+Level 2 5 crests, 5 laps: 136.0 s; player 25 clean jumps, rivals 0,0,0,0
+Level 3 5 crests, 5 laps: 140.8 s; player 25 clean jumps, rivals 1,0,1,0
+✔ editor has 0–5 ramps, three independent ramp heights and three actual road-deck level presets (1.751317ms)
+✔ every count persists; legacy default preserved, invalid counts and tiers clamped, draft settings retained (351.609618ms)
+✔ five Level 1 jumps produce physical road crests and complete five racing laps (1126.872099ms)
+✔ five Level 2 jumps produce physical road crests and complete five racing laps (974.848615ms)
+✔ five Level 3 jumps produce physical road crests and complete five racing laps (824.095167ms)
+✔ three road levels survive save and translate into actual smooth drivable 3D deck heights (8.633875ms)
+✔ requested high jumps never overlap either branch of a grade-separated crossing, even if fewer fit (59.077804ms)
+TOP SPEED 86.39999886533838
+AI DIFFICULTY TIMES {
+  easy: 171.7666666666955,
+  normal: 150.1666666666783,
+  hard: 134.08333333333218,
+  expert: 125.14999999999418
+}
+✔ Manual full joystick never triggers artificial braking on a sharp direction change (0.800667ms)
+✔ Full manual throttle reaches approximately 86 km/h on a level straight; release brakes (13.019078ms)
+✔ Difficulty is a real opponent pace setting and does not modify player inputs (1.917565ms)
+✔ All difficulty levels complete a five-car race, with easy and expert distinct pace (2554.756997ms)
+✔ Hard is the tougher default; changing difficulty in a paused race does not reset position, time or laps (64.481431ms)
+V48 PACE cascade V47 45.23/39.33/34.73/32.02 V48 36.73/32.48/29.03/27.35
+V48 PACE alpine V47 98.7/87.37/80.2/76.63 V48 83.47/76.78/71.40/67.82
+V48 PACE neon V47 81.13/73.32/69.65/68.2 V48 70.60/67.68/65.73/64.70
+V48 PACE vineyard V47 86.32/78.93/74.13/71.5 V48 76.28/71.62/67.97/65.90
+V48 PACE rainforest V47 89.82/79.15/71.28/67.45 V48 74.52/67.70/62.35/59.00
+V48 PACE canyon V47 77.3/70.85/67.13/65.28 V48 68.27/64.78/61.98/59.57
+V48 PACE docks V47 86.38/78.9/73.88/71.37 V48 76.12/71.58/68.12/66.00
+V48 PACE zen V47 71.03/64.12/61.12/59.9 V48 62.03/59.12/57.80/57.18
+V48 PACE autumn V47 80.62/71.82/66.27/63.83 V48 68.47/63.55/60.52/59.02
+V48 PACE island V47 83.4/74.3/68.15/65.27 V48 70.98/65.60/61.87/60.15
+✔ V48 Cascade Cove: five-car races are faster and each difficulty is distinct (848.270494ms)
+✔ V48 Glacier Pass: five-car races are faster and each difficulty is distinct (1273.3112ms)
+✔ V48 Neon Midnight: five-car races are faster and each difficulty is distinct (1073.920685ms)
+✔ V48 Golden Harvest: five-car races are faster and each difficulty is distinct (1410.712546ms)
+✔ V48 Rainforest Run: five-car races are faster and each difficulty is distinct (1511.20921ms)
+✔ V48 Red Rock Rally: five-car races are faster and each difficulty is distinct (1524.664485ms)
+✔ V48 Harbour Rush: five-car races are faster and each difficulty is distinct (1254.689872ms)
+✔ V48 Sakura Gardens: five-car races are faster and each difficulty is distinct (1289.29039ms)
+✔ V48 Maple Ridge: five-car races are faster and each difficulty is distinct (1465.947174ms)
+✔ V48 Lagoon Sprint: five-car races are faster and each difficulty is distinct (2297.313158ms)
+✔ Player physics and selectable difficulty ladder remain unchanged (48.355748ms)
+✔ Human and AI receive identical physical boost when both command full throttle (19.532946ms)
+HUMAN CALIBRATION easy 360.78, 361.23, 362.90, 363.23 median 362.07 V48 401.25
+HUMAN CALIBRATION normal 327.75, 329.22, 329.57, 329.98 median 329.39 V48 350.91
+HUMAN CALIBRATION hard 300.05, 301.53, 302.00, 302.43 median 301.77 V48 316.31
+HUMAN CALIBRATION expert 282.92, 284.52, 285.12, 285.70 median 284.82 V48 289.28
+✔ Rainforest wet five laps: easy matches the human benchmark difficulty ladder (1711.311896ms)
+✔ Rainforest wet five laps: normal matches the human benchmark difficulty ladder (1565.006192ms)
+✔ Rainforest wet five laps: hard matches the human benchmark difficulty ladder (1325.768353ms)
+✔ Rainforest wet five laps: expert matches the human benchmark difficulty ladder (1648.32192ms)
+✔ tighter brake stops from 72 km/h without removing steering or reversing the touch car (10.805861ms)
+✔ left and right drift recovery: braking releases rear grip progressively and countersteering arrests rotation (8.03522ms)
+✔ small joystick motions are precise, full lock and direct left/right mapping stay responsive (13.997974ms)
+✔ glancing high-speed contact preserves forward momentum and separates, rather than resetting velocity (1.276278ms)
+✔ load transfer and landing are bounded and rapidly settle without visual pogo bounce (1.201586ms)
+✔ quay reflectors and urban planting share their supports even when a site is blocked (64.753778ms)
+✔ roadside rocks are closed and outward-facing at far range (1.347935ms)
+✔ roadside rocks are closed and outward-facing at near range (0.557894ms)
+✔ bounded GPU queue skips a congested frame without waiting; frees completed fences (4.801517ms)
+✔ uncompleted GPU work detects a true stall and context loss, reset makes recovery bounded (0.175422ms)
+✔ unsupported GPU sync APIs fail open rather than freeze (0.067992ms)
+✔ 60 and 30 FPS fixed-step simulation still advances every expected tick (8.529439ms)
+✔ long hitches and expensive tick bursts cannot create runaway catch-up work (0.202613ms)
+✔ frame clock measures presented-frame intervals, not faster skipped RAF ticks (0.154952ms)
+✔ background cache verification is strictly bounded and saturated responses are not cloned (35.519671ms)
+✔ live entry uses guarded graphics submission, context-loss pause and same-race compatibility path (1.170209ms)
+FULL RACE 164.2833333333562 finished 20 worst lateral 3.769999787164537 ranks [
+   1,  2,  3,  4,  5,  6,  7,
+   8,  9, 11, 10, 12, 15, 13,
+  14, 16, 17, 18, 19, 20
+]
+PACK CONTACT 5 max depth m 0 time 152.78333333334706
+PACK CONTACT 10 max depth m 0 time 157.80000000001772
+✔ All twenty AI cars complete five actual laps with grade-separated route physics (2752.93811ms)
+✔ No lap gained when reversing across start or recovering (0.749029ms)
+✔ Wet and snow races complete, with real airborne launches and landings and no extra lap credit (9212.001264ms)
+✔ Maximum selectable ten-car dry grid finishes within five minutes (2037.969068ms)
+✔ Five and ten car grids never visibly interpenetrate after solving contacts (1703.705526ms)
+✔ all six exact Rally World cars, embedded source textures, original wheels, protected paint and licenses (39.672559ms)
+✔ selected player parts keep source geometry, wheel pivots, and paint/trim distinct (14.128588ms)
+✔ Rally World headlamps mount at measured lens locations rather than GT3 positions (3.329176ms)
+✔ menu discloses advanced controls and offers all ten patterns and real car chooser (1.020565ms)
+✔ authentic Supra #34 is selectable, retains all seven source textures and five articulated groups (25.525233ms)
+✔ 10 original colourful presets use visually distinct 3-colour patterns, not simple recolours (33.588345ms)
+✔ garage settings persist and validate invalid, disabled, and original configurations (1.011552ms)
+✔ CPU preview paints real same-pattern pixels and validates user-editable palette (3.296718ms)
+✔ shader patch preserves diecast PBR weather/wear, uses whole-body normalized coordinates, is original-by-default (3.597226ms)
+✔ generic paint material supports original GLTF mesh without deactivating non-instanced garage preview (0.614338ms)
+✔ Subaru source UV tile mask preserves original optical/trim and atlas pixels outside proven blue region (0.368762ms)
+✔ atlas base coat texture mask is sampled from raw source UV and leaves untouched atlas texels intact (1.556297ms)
+✔ protected mask loader keeps native atlas orientation, caps resolution and uploads R8 rather than RGBA (0.730362ms)
+✔ all ten supplied source art files are byte-identical, with lightweight gallery thumbnails (26.027624ms)
+✔ selected supplied artwork loads lazily, reuses decoded image, and uses one mipmapped sRGB sampler (0.866195ms)
+✔ previous saved car and race number migrate to the exact source artwork palette (0.150174ms)
+V30 FLYOVERS 5 minimum vertical clearance 6.600 metres; min route arc separation 163.05 metres
+✔ Every authored flyover preserves independent branches for projection, recovery, and simultaneous real driving (176.712854ms)
+✔ Ramp braking target is deterministic and capped by the real engine (91.668367ms)
+✔ Mixed sectors match actual road inputs and mobile corner preview, without double counting full gravel (14.68528ms)
+✔ rear axle saturation has a smooth low-speed full-throttle window (3.473201ms)
+✔ same GT3 launch turns show actual rear slip and steering, not scripted rotation (3.98019ms)
+✔ lifting or countersteering catches the rear and restores contact progressively (2.78973ms)
+✔ one-finger heading assist remains steered but the rear responds to throttle (1.874872ms)
+✔ actual race input engages RWD model, respecting surface and physical constraints (26.561952ms)
+✔ all three actual GT3-derived loop files are verified, short, and continuous (5.371489ms)
+✔ the sampled engine uses an asynchronous shared bank and gentle RPM layer blending (0.560137ms)
+✔ aggressive sequential gearbox has a sharp upshift, short torque cut and downshift RPM blip (4.550381ms)
+✔ balance range is broad, symmetric and safe for corrupted saved settings (1.206414ms)
+✔ actual front and rear grip balance spans pronounced understeer through oversteer on all surfaces and controls (28.38015ms)
+✔ strong oversteer can be caught by opposite steering and a lift (10.513975ms)
+✔ neutral drive preserves V38; zero steering, braking and flight do not depend on balance (4.855017ms)
+✔ actual race input uses balance only for the human, not the AI difficulty (222.34459ms)
+✔ menu exposes signed range separately and both touch/desktop input carry the saved value (0.885563ms)
+✔ calibration preserves all prior desktop input and keyboard fallback at defaults (6.251725ms)
+✔ calibration exactly preserves touch directional response at defaults (7.135025ms)
+✔ configured dead zone removes stick drift with continuous remaining travel and unchanged full lock (0.794918ms)
+✔ response curve adjusts intermediate steering, preserves neutral and both full-lock directions (0.917221ms)
+✔ calibration settings round trip including zero vibration, invalid storage and legacy defaults (0.319407ms)
+✔ folded calibration sliders write settings and notify vibration runtime, meter reflects actual response (0.813426ms)
+✔ 23 m/s turns improve real trajectory by 15%+, smoothly on both controls, without slower reversal (5.711127ms)
+✔ new top speed is 86.4 km/h on level full throttle, regulated without a hard velocity clamp (5.565178ms)
+✔ moving low beams originate at the GT3 front and follow its actual yaw (1.108217ms)
+✔ low beam follows sprung pitch and elevation, not the camera or velocity direction (0.198276ms)
+✔ paired shadowless headlights on normal grid, bounded maximum grid, zero daylight lights (2.845213ms)
+✔ night hemisphere fill is dimmed and daylight returns exactly (0.44881ms)
+✔ Paired sources are measured from the actual clear-lens surfaces in all four GLBs at the real .84 car scale (12.639091ms)
+✔ Low-beam fan begins just under both lenses, merges smoothly in front, retains a long tail, rejects other deck heights (3.009058ms)
+✔ Surface fan uses real road shaders, retains bridge/wear/atmosphere composition and no extra draws or maps (33.955364ms)
+✔ Elevated roadway and shoulders receive beams, but structural underside/girders/columns never receive the fan (1.806651ms)
+✔ Actual nine generated V30 worlds receive the fan on every drivable layer including mixed dirt, never engineered underside/girders/piers (3606.075912ms)
+✔ Actual separated V30 circuits reject the other road level in both directions as a car approaches each crossing (80.704335ms)
+✔ night crash/respawn repeatedly reuses the warmed Three light-count variant, with identical active light values and no shadow allocations (25.808825ms)
+✔ Hero route is closed and uses continuous smooth metre-scaled samples (1.658909ms)
+✔ Every closed-route sample projects to its own branch, including wrap and crossovers (22.553861ms)
+✔ Overpass and lower road resolve independently even at the closest planar crossing (8.646764ms)
+✔ Nonadjacent near-track samples retain grade separation (16.487555ms)
+✔ large mesh decode slots are bounded separately; textures start alongside; all assets must resolve (12.006186ms)
+✔ timeout cancels readiness, queued factories do not start, late rejection is observed (7.661692ms)
+✔ compile slices reuse live objects, preserve original scene as shader target, deduplicate identical geometry/material layout only (2.623381ms)
+✔ staged texture upload covers real material and shader-uniform references once, skips render targets (0.873405ms)
+✔ shader timeout never invokes a blocking render; readiness includes real draw and GPU fence (4.293768ms)
+✔ blocked IndexedDB read cannot silently stall Time Trial startup (8.772843ms)
+✔ real Three compile-style polling is bounded and never leaves its asynchronous driver helper running (56.835197ms)
+✔ all ten circuits have actual geometry-derived probe fields with spatial variation (148.702976ms)
+✔ field interpolation wraps seamlessly and custom/changed routes fallback (6.57592ms)
+✔ shader composition preserves existing decorators, key, no extra sampler and actual instance payload (10.272505ms)
+✔ finds controller at a nonzero browser index and prefers standard mapping (0.879124ms)
+✔ left stick and D-pad move spatially, held stick repeats but A activates only once (1.168826ms)
+✔ row overlap takes precedence over a diagonally closer narrow control (0.133369ms)
+✔ dropdown presents usable options; B cancels and A confirms one change (0.894077ms)
+✔ slider adjusts with repeat, B restores, A keeps, and moving again works (0.469922ms)
+✔ new overlay requires release, back closes one layer, playing input has no menu action (0.191376ms)
+✔ production registers controller on every live overlay and retains native keyboard events (1.942243ms)
+DIRECTIONAL RACE 1 210.43333333339294 rank 5 collisions 17 stuck seconds 0.5
+DIRECTIONAL RACE 0.76 236.2833333334135 rank 5 collisions 16 stuck seconds 0.5
+DIRECTIONAL RACE 0.52 280.5166666667402 rank 5 collisions 11 stuck seconds 0.5
+✔ Floating origin radial vector clamps diagonals and retains analog radius (0.743041ms)
+✔ Direct and camera-relative controls point in the correct direction at four orbit angles (0.256884ms)
+✔ Joystick radius accelerates, release brakes and never reverses at rest (5.441774ms)
+✔ Floating pointer capture, arbitrary anchor, cancel, multi-touch and pause cleanup (0.699576ms)
+✔ Default five racers; all permitted counts 1–10 have correct grid and lap goal (1.117451ms)
+✔ Five-car five-lap race using the actual directional player interface, grip 1 (1023.641232ms)
+✔ Five-car five-lap race using the actual directional player interface, grip 0.76 (713.023635ms)
+✔ Five-car five-lap race using the actual directional player interface, grip 0.52 (712.524179ms)
+✔ Fresh chase camera matches screenshot pitch, with aspect-aware framing directly behind the red player (0.393469ms)
+✔ Phone-sized joystick doubles physical travel and curves are monotonic with softer center (0.499546ms)
+✔ Portrait screenshot camera has approximately 38m follow distance and no lateral offset (0.123755ms)
+✔ Installed game does not lock mobile orientation and chase framing round-trips across portrait/landscape (0.273509ms)
+✔ normalization retains full default and gracefully clamps invalid stored values (0.817482ms)
+✔ volume control initializes from storage, persists percentage, and supports real silence (0.908618ms)
+✔ storage errors never block the volume setting (0.173029ms)
+✔ music mixer preserves old default levels and mute overrides the slider (0.13426ms)
+✔ settings can be changed before audio unlock; effects mute and music mute preserve chosen volume (0.545676ms)
+✔ live mixer updates only music bus while retaining same playing media and playhead (11.975219ms)
+✔ Turning the wheels alone cannot accelerate or pivot a parked vehicle (8.333385ms)
+✔ Brake distance and deceleration depend on weather grip, with improved dry braking (16.413954ms)
+✔ Braking a broadside slide reduces motion without unlimited combined tyre force (0.534549ms)
+✔ Airborne throttle, brake and steering cannot pull or pivot a car through empty air (1.220855ms)
+✔ Desktop reverse engages once stopped, moves continuously and cannot accelerate endlessly (2.612986ms)
+✔ Wind anchors roots, bends crowns, changes phase by spatial position and time (1.519762ms)
+✔ Flow offset wraps and time uniform updates without regenerating textures (1.959268ms)
+✔ Instanced wind shader injects shared time and transforms instance world roots (0.692084ms)
+✔ V10 waterfall tile has non-periodic-looking variation but wraps exactly at each UV seam (2.133329ms)
+✔ water normal spectrum is normalized and periodic on both axes (0.49484ms)
+✔ Wind weather and quality are mutable uniforms, not material recompilation (0.250365ms)
+✔ Composite plant and flag attachments baked to immutable zero weight; shadows use same wind (1.385571ms)
+✔ Vine foliage flexes, but the trellis and wires have exact zero weight (17.363865ms)
+✔ A faster driver selects a genuinely open overtaking lane, holds commitment, and brakes until laterally clear (3.394443ms)
+✔ A rival entering the chosen lane mid-maneuver causes a safe yield, not a sideswipe (0.383133ms)
+✔ Blocked lead and alongside rivals make the AI hold its lane, brake, and never reverse (0.817062ms)
+✔ A grade-separated rival never triggers brake/avoidance, while nearby same-level traffic does (1.095778ms)
+✔ Defensive line is non-reactive when a faster rival is alongside (15.185007ms)
+✔ The same deterministic bounded error occurs for a given station/lap/car, never during a jump or busy sector (22.448203ms)
+✔ Jump approach narrows the racing line and avoids opportunistic lane changes (0.317194ms)
+✔ mobile fullscreen policy covers Android UA, touch pointer and iPad desktop UA (1.160094ms)
+✔ handheld startup and race start unlock orientation without forcing native fullscreen or exit (0.758795ms)
+✔ desktop still requests fullscreen while orientation remains unlocked (0.17384ms)
+✔ orientation unlock is resilient to unsupported/denied APIs (0.204035ms)
+✔ viewport uses real layout not stale screen orientation or stale innerWidth (0.229843ms)
+✔ installed manifest explicitly permits any orientation and avoids fullscreen launch mode (1.026624ms)
+✔ observer responds to CSS box resizing, visual viewport, orientation and fullscreen events (0.490153ms)
+✔ desktop automatically attempts once on first eligible trusted gesture and explicitly re-enters after Escape (4.152597ms)
+✔ denied/unsupported browser fullscreen has no automatic retries or unhandled errors; explicit retry works (3.296647ms)
+✔ handheld controller never auto-enters but supports explicit toggle while leaving orientation unlocked (6.914936ms)
+✔ initial fullscreen and explicit button never issue duplicate requests (0.391905ms)
+✔ explicit fullscreen gestures and F skip capture-time automatic entry; subscribe reflects fullscreen state (0.252798ms)
+✔ track navigation preserves default intent while explicit exit and Escape persist until next manual entry (3.487273ms)
+✔ HUD and menu both expose labeled native fullscreen buttons, no mobile hide rule (1.132443ms)
+✔ persistent fullscreen owner accepts gestures from replaceable race documents (3.24394ms)
+✔ public entry uses a permanent fullscreen document with only race-frame navigation (3.923715ms)
+✔ public mobile fullscreen defaults on at the first eligible touch gesture without orientation locking (3.176688ms)
+✔ acceleration grows speed, forward motion and bounded body pitch (33.3384ms)
+✔ service brake decreases speed from same initial state (1.060966ms)
+✔ steering changes yaw and creates realistic signed roll (6.039057ms)
+✔ handbrake makes rear grip break without eliminating steering (1.729916ms)
+✔ identical input sequence and step rate deterministic (18.167575ms)
+✔ wrap forwards and backwards, invalid big jumps rejected (0.226319ms)
+✔ fifth forward loop marks finish once (0.072438ms)
+✔ joypad A boosts, B fires, X handbrakes, with edges and independent simultaneous actions (11.392829ms)
+✔ keyboard and touch taps are buffered for one fixed step and discarded on pause (5.72014ms)
+✔ boost meter, item, slowdown state, and classic mode visibility follow the player (1.409086ms)
+✔ Paused race mode tabs remain selectable, with explicit Time Trial selection; only active cups lock them (1.582756ms)
+✔ rain sizes have physically plausible terminal velocities; snow falls more slowly (5.861421ms)
+✔ particles are world anchored and settle/catch wind; finite bounded pool and deterministic replay/season cut (64.270315ms)
+✔ one existing instanced batch; no dry uploads; bounded uploads, depth and real presenting eye velocity (5.174394ms)
+✔ weather, gravel and contact zone identify the right material (1.132453ms)
+✔ surface feedback follows actual tyre slip, rolling, braking and air state (0.633907ms)
+✔ deterministic bounded granular buffers have demonstrably distinct textures (171.275129ms)
+✔ rival passes pan with camera right and shift pitch from approach to recession (0.398476ms)
+✔ rival voice affinity prevents sample/gear swapping as running order changes (1.006835ms)
+✔ impact body thud, metallic contact and remote levels scale independently (0.236884ms)
+✔ visual contact pools remain idle when merely near edge; landing never emits fake sparks (12.432133ms)
+✔ dry-route hazard contact emits local wet spray and loose debris only on affected line (4.798602ms)
+✔ surface vibration distinguishes asphalt, wet, snow, mud, gravel and curb (1.643977ms)
+✔ only player collision, landing and reset give transients (0.245426ms)
+✔ dual motor is rate limited, impact immediate and pause cancels; no simultaneous phone (0.343082ms)
+✔ mobile duty cycle, disables and cancels, absent actuator graceful (0.273479ms)
+✔ settings default on, persist intensity independently (0.16698ms)
+✔ timing is tabular and rolls over correctly, without inventing missing times (0.584904ms)
+✔ five-driver race snapshot preserves classification, real times, gaps and unfinished laps (0.985253ms)
+✔ solo, ten entrants, all-finished gaps and nonzero player IDs are represented (0.397725ms)
+✔ rendered semantic rows, livery and player highlight use real results and do not clip count (0.46175ms)
+✔ a live full race simulation produces real classified results (1337.841771ms)
+✔ production overlay has semantic table and fixed footer, with no global huge row fonts or clipped cap (1.166805ms)
+✔ actual podium rank determines trophy, never gives a solo or unfinished car a cup (2.021943ms)
+✔ menu is focused first and on returning to results; controller must release handbrake before confirm (0.707617ms)
+✔ controller B goes back; hidden replay excluded; visible championship button reachable (0.215151ms)
+✔ keyboard arrows select actions, Enter/Space retain native behavior and Escape returns to menu (0.1939ms)
+✔ production keeps two footer actions and wires default selection, correct menu return and cup art (1.558459ms)
+✔ pre-held accelerator survives button-based start, second controller and digital trigger (1.539712ms)
+✔ keyboard held before Start is tracked, but not controls inside editable fields or space-to-activate (0.225066ms)
+✔ mobile auto-throttle only drives when enabled; floating touch still overrides it, touch release brakes otherwise (0.129183ms)
+✔ N is only pre-start; first is engaged at rest in every real race, and recovery clears stale high gear (1.171221ms)
+✔ 100 independent real grids launch on held pedals; keyboard, automatic, touch and respawn also reliably pull away (940.668532ms)
+✔ neutral inputs and release cannot select reverse; deliberate brake still reverses (11.588801ms)
+✔ world metre profiles and packed PBR hooks preserve rounded kerb and weather roughness (1.362967ms)
+✔ scope preserves authored textured models, road, terrain, glass and urban materials (1.718689ms)
+✔ preload uses mipmaps, non-color data and skips wood outside Cascade (0.476623ms)
+✔ High density portrait phone renders substantially more actual pixels, within budget (0.924561ms)
+✔ Refresh locked 60Hz is healthy; a 45fps-class frame demands relief but hysteresis is neutral between (0.13371ms)
+✔ Same-area rotation does not move the pixel budget; benchmark remains exactly 75% CSS (0.556822ms)
+✔ Low profile explicitly bounds mobile workload; only a visible player avoids the cheapest LOD (0.172438ms)
+✔ V37 reserves ultra-detailed opponent mesh for genuinely close screen footprints, without altering player thresholds (0.579586ms)
+✔ native presentation remains sharp while adaptive scene budget changes (0.452847ms)
+✔ GPU readiness polls without blocking, flushes submitted draw and always deletes fence (1.310599ms)
+✔ GPU timeout, unsupported fence, wait failure and context loss finish safely (0.262172ms)
+✔ prepare exact chase, compile same HDR target, restore target, draw chase then overview then GPU fence, with paint before exposing (0.60217ms)
+✔ a failed or missing parallel compiler still uses actual draw; context loss fails explicitly (3.111711ms)
+✔ warm key changes with resolution, weather, quality, active tilt and racer count but not cosmetic tilt slider (0.287389ms)
+✔ production integration keeps selected quality before graphics warmup and the countdown after readiness (1.032754ms)
+✔ uncleared real GPU work retries under cover and then enters compatibility if still incomplete (0.371165ms)
+✔ Packed recording copies real race fields, caps memory and cannot be mutated through rendered poses (11.060261ms)
+✔ Angle, route seam and wheel roll interpolate on the short arc; no phantom flight across a respawn (0.721018ms)
+✔ Jump, landing and genuine sustained drift yield real highlight clips; events are not repeated by seek (2.426427ms)
+✔ Trackside swings, chase and overhead interpolate and stay finite at portrait and landscape ratios (126.712842ms)
+✔ All ten shipped circuits record their actual fixed-step player and opponents without mutating the live race (585.863341ms)
+✔ Default replay recorder allocates only chunks used rather than reserving a 20-minute buffer on start (0.463924ms)
+✔ Complete five-lap Cascade race records successful jumps and drifts as cinematic highlights within 2.5 MiB (902.100143ms)
+✔ rain starts wet, dry post-rain retains shrinking water reservoir, and renewed rain fills it (1.316258ms)
+✔ wheel history is bounded, grounded and moving only with proper height and actual rear contacts (1.494033ms)
+✔ replay state stays isolated; wetness survives live weather switch and resets on new track (0.400288ms)
+✔ shader has bounded wake loop, bridge height guard, derivative filtering and no new texture samples (0.267279ms)
+✔ Nine fixed rival profiles and player livery are distinct and reproducible (1.593432ms)
+✔ Different strengths are exposed by the actual current weather and track curves (0.206448ms)
+✔ Defender and attacker have different lane commitment but invariant safety and bounded inputs (1.851588ms)
+✔ Profiles do not rubber-band against player position or race rank (7.76019ms)
+✔ Mixed-route dirt is treated as dry dirt rather than wet asphalt, with continuous rally specialization (0.197315ms)
+look-ahead frustum 10400 view cases, already-cropped corners 840 max body center NDC 0.5900 0.5500
+ahead pavement 3 0.451 old 0.8204344874405974 new 0.8664290563475899 ramp 0.8259705488621151 0.8768406961178046 samples 53028
+ahead pavement 3 1.7777777777777777 old 0.9055593271479219 new 0.9886852229011088 ramp 0.7389558232931727 0.9759036144578314 samples 53028
+ahead pavement 24 0.451 old 0.7955786877024628 new 0.8094850838314426 ramp 0.7600373482726424 0.7749766573295985 samples 73779
+ahead pavement 24 1.7777777777777777 old 0.9436289459060166 new 0.979899429376923 ramp 0.8478057889822596 1 samples 73779
+✔ interpolated visual player contains exact route progress, lateral and recovery metadata even at wrap (5.918206ms)
+✔ meaningful look-ahead at standstill and walking pace; grows with speed, actual car in the lower third of driver view (6.100328ms)
+✔ all real courses, curves, elevations, manual orbit and close portrait zoom preserve visible vehicle and unchanged orbit geometry (283.281833ms)
+✔ sustained reverse switches look direction; fleeting side-slip and collision bounce do not; recovery resets stale lead (1.470288ms)
+✔ frame-rate-independent offset smoothing at steady pose, wrap and ramp jump are finite and reverse follows real ramp lip (8.224794ms)
+✔ actual ahead road visibility increases at slow and racing speeds relative to old centered lens, including ramp approach (195.967093ms)
+✔ actual 5,000-vertex asphalt preserves independently authored upper and lower route branches, physical widths and cyclic station (30.718223ms)
+✔ fallback projection resolves individual points at either height without distance-along-route guesses (13.459758ms)
+✔ asphalt shader keeps bridge hook anchors, PBR roughness and snow, uses one static field, and no synthetic sine puddles or screen-space reflections (15.092798ms)
+✔ original topology-locked field has mip-compatible dimensions, full four-channel payload and stays within a one-megabyte delivery budget (28.648901ms)
+✔ two-column raised ramp uses its authored road branch and shares the weather shader, without losing worn hazard shoulders (6.818592ms)
+✔ shipped atlas drains steep grades and puts statistically more standing water on flatter spans and low banks (109.97231ms)
+✔ Road wear uses four actual GPU instancing batches and six static mesh layers (63.200102ms)
+✔ Kerb groups are merged to two draw calls without losing triangles (1.620862ms)
+alpine projected near details avg 73.9 min 22 screenshot min 52 zero trees 0 peak additional tris 3300 draws 4
+neon projected near details avg 24.6 min 12 screenshot min 20 zero trees 49 peak additional tris 2188 draws 5
+vineyard projected near details avg 108.9 min 63 screenshot min 72 zero trees 0 peak additional tris 19930 draws 11
+rainforest projected near details avg 76.6 min 44 screenshot min 66 zero trees 0 peak additional tris 10114 draws 6
+canyon projected near details avg 72.2 min 41 screenshot min 63 zero trees 65 peak additional tris 9530 draws 6
+docks projected near details avg 23.8 min 8 screenshot min 16 zero trees 55 peak additional tris 2030 draws 5
+zen projected near details avg 76.6 min 41 screenshot min 71 zero trees 0 peak additional tris 8674 draws 6
+autumn projected near details avg 73.8 min 40 screenshot min 74 zero trees 0 peak additional tris 9398 draws 7
+island projected near details avg 76.5 min 43 screenshot min 66 zero trees 0 peak additional tris 8962 draws 6
+Integrated Golden Harvest station 150 fixed portrait { details: 88, trees: 5, triangles: 210424, draws: 58 }
+✔ alpine mobile portrait chase coverage is continuous and safe (908.683615ms)
+✔ neon mobile portrait chase coverage is continuous and safe (889.787992ms)
+✔ vineyard mobile portrait chase coverage is continuous and safe (848.099614ms)
+✔ rainforest mobile portrait chase coverage is continuous and safe (835.861017ms)
+✔ canyon mobile portrait chase coverage is continuous and safe (971.84037ms)
+✔ docks mobile portrait chase coverage is continuous and safe (565.143978ms)
+✔ zen mobile portrait chase coverage is continuous and safe (773.229701ms)
+✔ autumn mobile portrait chase coverage is continuous and safe (917.485853ms)
+✔ island mobile portrait chase coverage is continuous and safe (724.738007ms)
+✔ Golden Harvest actual portrait start contains visible trees and planting at stations 140–180 (929.029644ms)
+✔ two static color batches of closed rounded blocks cover only the original regular/ramp/landing spans (4.06105ms)
+✔ every segment retains correct signed lane envelope, true ramp/grade/bank and raised smooth cross-section (62.692343ms)
+✔ all top triangles and end cap normals point outward; all blocks are watertight, no degenerate triangles (126.184902ms)
+✔ the original flat curbs are hidden, glossy dielectrics weather correctly and exact branch cutaways + atmosphere compose (209.941574ms)
+✔ spatially culled far LOD remains rounded, co-located and cheaper, with full detail near the driver (154.492802ms)
+✔ all ten circuits retain exactly the original lane-facing toe, with 35% less painted width (1.810255ms)
+✔ elliptical dome is symmetric, strictly convex and preserves glossy enamel/crown height (0.303884ms)
+✔ narrow domes on all generated closed courses remain road aligned, with unchanged geometry count (632.117305ms)
+✔ Cascade ramp retains complete top support from asphalt toe to the existing outer housing (0.820326ms)
+✔ Exported high detail GT3 has five functional original shape groups, far model only for distance (22.940619ms)
+✔ All seven authored runtime GLBs decode and carry required terrain, foliage, ocean and waterfall geometry (106.221083ms)
+✔ Distance-only GT3 meshes preserve separate wheel groups and outer dimensions (29.282046ms)
+✔ Distant botanical prototypes retain seven species and less than 7% of original triangles (2.769039ms)
+✔ Ambient-occlusion bake keeps all terrain vertices and only darkens vertex colors (51.114307ms)
+✔ Ocean bathymetry keeps the authored water mesh and includes shallow and deep samples (3.591418ms)
+✔ Seven distinct rock variants are compact, angular geometry (1.031352ms)
+✔ Grounding changes only the Y translations of floating rock nodes, not their geometry (9.050878ms)
+✔ Leaf clusters are reproducible and retain finite spherical normals (39.950081ms)
+✔ Medium GT3 LOD preserves all five original part slots for full-pack racing (6.001249ms)
+alpine integrated { triangles: 16302, instances: 7, batches: 2 }
+neon integrated { triangles: 3150, instances: 5, batches: 1 }
+vineyard integrated { triangles: 37942, instances: 9, batches: 3 }
+rainforest integrated { triangles: 15672, instances: 6, batches: 2 }
+canyon integrated { triangles: 13152, instances: 2, batches: 1 }
+docks integrated { triangles: 37942, instances: 9, batches: 3 }
+zen integrated { triangles: 3150, instances: 5, batches: 1 }
+autumn integrated { triangles: 37312, instances: 8, batches: 3 }
+island integrated { triangles: 16302, instances: 7, batches: 2 }
+Optional Poly Haven prop skipped: crate Error: simulated missing asset
+    at file:///workspace/scratch/0a9e65b42787/drive-v64-site/.sites-checkout/tests/scanned-props-v32.test.js:33:195
+    at file:///workspace/scratch/0a9e65b42787/drive-v64-site/.sites-checkout/src/scanned-props-v32.js:22:44
+    at Array.map (<anonymous>)
+    at loadScannedPropKit (file:///workspace/scratch/0a9e65b42787/drive-v64-site/.sites-checkout/src/scanned-props-v32.js:21:70)
+    at TestContext.<anonymous> (file:///workspace/scratch/0a9e65b42787/drive-v64-site/.sites-checkout/tests/scanned-props-v32.test.js:33:132)
+    at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+    at Test.run (node:internal/test_runner/test:1432:25)
+    at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+    at Test.postRun (node:internal/test_runner/test:1572:19)
+    at Test.run (node:internal/test_runner/test:1497:12)
+✔ verified pack preserves genuine CC0 geometry counts, original material roles and full UVs (2.204745ms)
+✔ alpine CC0 props have conservative road and reservation clearance on actual course terrain (851.796074ms)
+✔ neon CC0 props have conservative road and reservation clearance on actual course terrain (831.348783ms)
+✔ vineyard CC0 props have conservative road and reservation clearance on actual course terrain (749.239605ms)
+✔ rainforest CC0 props have conservative road and reservation clearance on actual course terrain (627.211159ms)
+✔ canyon CC0 props have conservative road and reservation clearance on actual course terrain (429.362316ms)
+✔ docks CC0 props have conservative road and reservation clearance on actual course terrain (439.323335ms)
+✔ zen CC0 props have conservative road and reservation clearance on actual course terrain (372.041449ms)
+✔ autumn CC0 props have conservative road and reservation clearance on actual course terrain (483.759012ms)
+✔ island CC0 props have conservative road and reservation clearance on actual course terrain (447.344063ms)
+Optional Poly Haven prop skipped: bench Error: simulated missing asset
+    at file:///workspace/scratch/0a9e65b42787/drive-v64-site/.sites-checkout/tests/scanned-props-v32.test.js:33:378
+    at file:///workspace/scratch/0a9e65b42787/drive-v64-site/.sites-checkout/src/scanned-props-v32.js:22:44
+    at Array.map (<anonymous>)
+    at loadScannedPropKit (file:///workspace/scratch/0a9e65b42787/drive-v64-site/.sites-checkout/src/scanned-props-v32.js:21:70)
+    at TestContext.<anonymous> (file:///workspace/scratch/0a9e65b42787/drive-v64-site/.sites-checkout/tests/scanned-props-v32.test.js:33:340)
+    at async Test.run (node:internal/test_runner/test:1439:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7)
+✔ one missing optional scan preserves other loaded props and never rejects track initialization (28.957032ms)
+actual Neon towers 192 occluded views 104 camera inside tower 14 clear views 7960
+✔ all nine live circuit worlds protect only scenery, all aspects and camera azimuths (5165.136976ms)
+✔ actual Neon tower body, roof, trim, windows and lights fade as one family; full restoration on clear side (1216.744034ms)
+✔ shared material cannot affect road, transparent scenery uses alpha only, and composing a prior hook keeps it intact (11.904904ms)
+✔ all packed maps exist and source/derivative digests match their reproducible CC0 provenance (7.10532ms)
+✔ every generated terrain and its horizon retain geometry but add exactly 4 packed samples (10082.236765ms)
+✔ original Cascade uses matching baked scans without replacing existing albedo/erosion pipeline (0.473097ms)
+✔ fallback landmark and legacy prop relief requires only one sample and retains true scan normals (30.810332ms)
+✔ instanced meadow source has arched leaves with dark roots, more than one shade and a fixed geometry budget (3.916153ms)
+✔ moulded tyre has physically open bore, rounded sidewall, shoulder and tread recess, not a solid black ellipsoid (0.890871ms)
+✔ leaf sprays use four separately padded mip islands per original crown; local tints survive wind shader chaining (5.818867ms)
+✔ crown atlas is mip-safe for all original species; Blender fracture variants and texture regenerate scripts accompany the release (0.483052ms)
+Actual canopy triangles across camera poses: 245 close: 74 candidate poses: 160 [{"station":325,"angle":3.141592653589793,"depth":0.41065982410593177},{"station":325,"angle":3.141592653589793,"depth":0.4377565863655645},{"station":325,"angle":3.141592653589793,"depth":0.44398474784512054},{"station":325,"angle":3.141592653589793,"depth":0.5441880838336748}]
+✔ Shipped tree-card geometry reproduces the non-bridge camera-in-canopy failure; close overhead fragments clear at the first frame (250.898135ms)
+✔ Camera-near scenery fades across the view, not just a small hole; same-level, distant and rear scenery remain solid (2.974446ms)
+✔ Actual leaf material and wind hook receive independent scenery coverage; bridge and car do not (36.079075ms)
+alpine tagged materials 23 all season materials 23
+neon tagged materials 34 all season materials 36
+vineyard tagged materials 42 all season materials 42
+rainforest tagged materials 40 all season materials 42
+canyon tagged materials 31 all season materials 31
+docks tagged materials 26 all season materials 26
+zen tagged materials 47 all season materials 47
+autumn tagged materials 53 all season materials 55
+island tagged materials 30 all season materials 32
+✔ explicit season role resolves unnamed materials without including vehicle and glass (1.6258ms)
+✔ alpine seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (1062.207875ms)
+✔ neon seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (967.519577ms)
+✔ vineyard seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (690.069373ms)
+✔ rainforest seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (488.820227ms)
+✔ canyon seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (362.049273ms)
+✔ docks seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (445.632965ms)
+✔ zen seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (461.247344ms)
+✔ autumn seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (495.510057ms)
+✔ island seasonal shader covers genuine foreground and distant terrain and actual vegetation LODs (472.329857ms)
+✔ single recording stays continuous through menu, countdown/race and pause; independent mixer (14.462136ms)
+✔ autoplay rejection is retryable, unsupported source falls back without repeated fetches (0.480798ms)
+✔ hosted authorized audio has exact hash; public source permits fallback without asset (11.970361ms)
+✔ Skip stays hidden and cannot release until the game reports fully ready (1.228807ms)
+✔ video ends first: continue loading, release automatically when real readiness arrives (0.172398ms)
+✔ game loads first: remain on trailer until natural end or Skip (0.101541ms)
+✔ unsupported or failed video waits for game without blocking startup (0.101442ms)
+✔ intro only for first session launch, never route reload, direct start or QA (0.087631ms)
+✔ actual shell binds the gate and starts rendering only after initialization (0.915859ms)
+✔ startup trailer is audible by default and uses one trusted launch gesture for fullscreen (12.589527ms)
+✔ independent downloads begin concurrently; completion waits for the final textures (7.908181ms)
+✔ asset cache admits only same-scope, exact revisioned public assets (0.400279ms)
+✔ every manifest hash is identical to authored source; cache rejects changed, partial or failed payloads (395.102708ms)
+{
+  frames: 240,
+  checked: 7228920,
+  before: 100259040,
+  after: 10783428,
+  drawBefore: 6960,
+  drawAfter: 5482
+}
+✔ actual authored Neon buildings preserve complete geometry, color and all visible and active shadow-frustum instances under immediate orbit cuts (3518.079978ms)
+✔ unsupported cameras/lights and moved groups fail open; VSM receivers keep conservative shadow casters (1.552561ms)
+✔ excludes moving/deformed/transparent/protected road and car geometry (0.176583ms)
+✔ calibration normalizes saved preferences safely and accepts the entire slider range (0.848529ms)
+✔ actual simulated path becomes tighter at all four speeds and three surfaces without excessive yaw reversal (31.046535ms)
+✔ one-finger heading input and conventional direct steering share the preference and retain throttle behavior (3.568935ms)
+✔ no steering leaves speed, braking and body behavior bit-identical across the setting range (3.494944ms)
+✔ race input defaults to 1.2 only for the human; autopilot remains independent of preference (549.614055ms)
+✔ player GT3 turns more accurately and reverses yaw 40ms+ earlier in both directions (16.25426ms)
+✔ 86 km/h sprint gearing remains unassisted at full touch travel (7.863393ms)
+✔ Eased slope starts flush and ends at a steep, prominent lip; route and surface-grade match (4.137043ms)
+✔ Centered dry/wet/snow jumps at 12, 16, 20 and 26.4 m/s land in a valid zone and retain horizontal momentum (54.832949ms)
+✔ Short and off-axis misses reset to the designated catch zone at zero speed within the CURRENT lap (28.202564ms)
+✔ Flicker is true only for half a second on the recovered individual car, pauses with race clock, resets cleanly (3.155106ms)
+✔ Backing into vertical launch face cannot teleport up the ramp (4.799764ms)
+✔ Gap crosses the real lower-road centreline; reception stands above both road and gap (2.052688ms)
+✔ Camera bridge footprint sees the real raised lips but not an imaginary deck through the gap (32.261401ms)
+✔ Stiff GT chassis settles under lateral acceleration and leans outward less than 2.7 degrees (1.006635ms)
+✔ Landing compression returns to normal without bouncing or clipping (0.30089ms)
+✔ Road-aligned wheels are independent of sprung chassis roll/pitch on a banked grade (1.162037ms)
+✔ tilt settings clamp invalid values and reject unknown types (1.272242ms)
+✔ tilt stays off by default and settings round trip (0.373318ms)
+✔ linear band focus rotates with angle, and its center stays sharp (0.260319ms)
+✔ radial focus uses aspect-correct geometry (0.171756ms)
+✔ focus offset moves the sharp region, with a continuous feather (0.161672ms)
+✔ lookahead focus shifts with the off-center driver and preserves manual offset (0.14702ms)
+✔ all six saved choices survive closing, reopening and another race load (0.235512ms)
+ACTUAL 5 LAP GHOST 281.133 seconds 4226 poses 287368 bytes
+ACTUAL FLYING-LAP PB 55.86890634173733 s 841 poses
+✔ First genuine complete solo run stores a PB ghost; slower runs preserve it across a fresh store (8.547515ms)
+✔ Weather and actual geometry/ramp/contact layout separate ghost records (0.439797ms)
+✔ No ghost saved for aborted, mixed-weather, battle, multi-racer or diagnostic runs (0.318226ms)
+✔ Sector gates interpolate fixed-step times and never increment again when reversing (0.168111ms)
+✔ Actual fixed-step five-lap race stores complete timed gates and real positions; no race mutation (1029.880126ms)
+✔ Ghost uses shortest angle interpolation and never glides across a respawn (0.564724ms)
+✔ Ghost visual reuses normal GT3 geometry, is nonphysical, depth tested, and hides near player (1.763676ms)
+✔ Sector HUD is readable and does not invent a comparison on the first run (0.49545ms)
+✔ Live entry wires the recorder to fixed simulation steps, not autopilot, with visible results and fallback (1.828002ms)
+✔ Explicit time trial updates the ghost immediately after each completed flying lap and persists even if the run is abandoned (9.064158ms)
+✔ Existing race PB is not overwritten and its fastest complete flying lap is available to the explicit time trial (0.772545ms)
+✔ Actual five-lap race captures valid flying laps with exact sector gates and ghost positions (490.106222ms)
+✔ Busy turn requesting adaptive scale after a draw cannot clear the frame being presented (1.425431ms)
+✔ Rotation plus several rapid changes allocate one drawing buffer and update projection before painting (0.2142ms)
+✔ Unchanged control/viewport event does not clear or reallocate the visible canvas (0.134782ms)
+✔ every on-screen car is protected from motion blur, including off-centre and elevated vehicles (4.866173ms)
+✔ focus list has a fixed uniform budget and clipped bounds (0.410764ms)
+✔ clarity shader uses a clamped local reconstruction instead of unconstrained oversharpening (0.198046ms)
+✔ actual scene target requests 4x MSAA with clamped capability and a 2x economy fallback (5.068306ms)
+✔ HDR color and depth renderbuffer sample support must intersect (0.245076ms)
+✔ Actual GT3 nose/rear footprint is detected instead of center-circle overlap (2.171485ms)
+✔ Side swipe, rotated crossing, and separated bodies have correct full footprint (0.491144ms)
+✔ Off-center contact exchanges momentum and induces bounded yaw instead of ghosting (0.178187ms)
+✔ No phantom impact at a grade-separated crossing or between separated cars (0.082443ms)
+✔ Resting overlapping cars separate without spontaneous acceleration (0.298476ms)
+✔ car wheel plane stays aligned to the actual world road plane at all drift angles (35.042168ms)
+✔ visual ramp pitch follows its actual additional slope while physics grade is unchanged (0.791183ms)
+✔ airborne pose retains physical flight pitch and yaw, no arbitrary road banking (0.158837ms)
+✔ interpolation retains independent road yaw across +/- pi seam and ramp grade (1.556056ms)
+✔ Golden Harvest mobile crops use continuous textured terrain, no separate soil panels (571.998288ms)
+✔ Golden Harvest desktop crops use continuous textured terrain, no separate soil panels (584.598601ms)
+✔ grapevine near geometry is an elevated narrow canopy with actual trunks and stakes (0.555611ms)
+✔ grapevine far geometry is an elevated narrow canopy with actual trunks and stakes (0.197155ms)
+✔ weather snow coats only eligible scenery; glazing, racing road and car finish are distinct systems (1.953971ms)
+✔ weather shaders compose with existing instanced dressing, respond to seasons and restore day lights (5.173973ms)
+✔ rain and powder emit during straight-line rotation, never stationary or airborne (0.159478ms)
+✔ one GPU batch moves with world-anchored layers and hides in dry/night (9.251739ms)
+✔ live tyre tracks and water beads come from the real wheel path; settings/air do not leave airborne lines (37.105652ms)
+✔ tyre fans are wheel-attached to slope, not camera-oriented smoke; hidden correctly in neutral/air (2.228721ms)
+RGBELoader has been deprecated. Please use HDRLoader instead.
+RGBELoader has been deprecated. Please use HDRLoader instead.
+RGBELoader has been deprecated. Please use HDRLoader instead.
+RGBELoader has been deprecated. Please use HDRLoader instead.
+✔ all three weather maps decode in actual Three RGBELoader, remain compact and remove daytime solar hotspot (773.071082ms)
+✔ weather environment loading parallelizes assets, weights progress monotonically and safely falls back for an optional missing variant (0.893556ms)
+✔ same scene receives correct weather IBL/background and restores original sunny Cascade; weather maps are reused, not generated per transition (0.400339ms)
+✔ biome-specific bounced pigment is bounded, snow/night are weather-dominated, and no extra lights are created (1.470628ms)
+✔ procedural sky has biome tint but fixed horizon weather color and matching moon/sun axis (2.179407ms)
+ℹ tests 656
+ℹ suites 0
+ℹ pass 656
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 31187.019176
+npm notice
+npm notice New major version of npm available! 11.21.3 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice

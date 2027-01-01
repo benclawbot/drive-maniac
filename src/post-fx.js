@@ -240,6 +240,8 @@ export function createPostFX(renderer,{mobile=false,gradeLuts=null}={}){
  const prepareSceneTarget=()=>{if(sceneRatio===null)renderer.getDrawingBufferSize(size);else{renderer.getSize(size);size.set(Math.max(1,Math.floor(size.x*sceneRatio)),Math.max(1,Math.floor(size.y*sceneRatio)));}if(sceneTarget.width!==size.x||sceneTarget.height!==size.y)sceneTarget.setSize(size.x,size.y);return sceneTarget;};
  return{
   prepareSceneTarget,
+  releaseSceneTarget(){sceneTarget.dispose();},
+  dispose(){sceneTarget.dispose();for(const target of mips)target.dispose();down.dispose();up.dispose();finish.dispose();quad.dispose();},
   render(scene,camera){
    prepareSceneTarget();
    renderer.setRenderTarget(sceneTarget);renderer.render(scene,camera);composite(sceneTarget,null);

@@ -111,7 +111,7 @@ export function installHeadlightReceiver(material,uniforms) {
 export function createHeadlights(scene,maxCars=10){
  const beams=[],frames=Array.from({length:HEADLIGHT_FAN_MAX},()=>headlightFanFrame({x:0,y:0,z:0,yaw:0}));
  const uniforms={dmHeadlightCount:{value:0},dmHeadlightOrigin:{value:frames.map(f=>f.origin)},dmHeadlightForward:{value:frames.map(f=>f.forward)},dmHeadlightRight:{value:frames.map(f=>f.right)}};
- let enabled=false,economy=false,receiverCount=0;
+ let enabled=false,economy=false,receiverCount=0,reserved=0,roster=-1;
  const budget=Math.min(maxCars*2,HEADLIGHT_CONFIG.maxLights);
  for(let i=0;i<budget;i++){
   const c=HEADLIGHT_CONFIG,light=new T.SpotLight(c.color,c.intensity,c.range,c.angle,c.penumbra,c.decay);
@@ -130,8 +130,18 @@ export function createHeadlights(scene,maxCars=10){
   });
   return receiverCount;
  }
- function update(cars){
+ // Changing SpotLight.visible changes Three's NUM_SPOT_LIGHTS program
+ // specialization for every PBR material. A briefly hidden respawn car
+ // must not make the entire night track compile again during a race.
+ function plannedSlots(count){return count+Math.min(count,budget-count,economy?1:count);}
+ function update(cars,rosterCount=null){
   const count=Math.min(cars.length,maxCars,HEADLIGHT_FAN_MAX),pairs=Math.min(count,budget-count,economy?1:count);let used=0;
+  if(Number.isFinite(rosterCount)){
+   const next=Math.max(count,Math.min(maxCars,HEADLIGHT_FAN_MAX,Math.max(0,Math.round(rosterCount))));
+   // An intentional grid-size change is allowed to reserve fewer slots.
+   // Temporary invisibility is NOT a roster change.
+   if(next!==roster){roster=next;reserved=enabled?plannedSlots(next):0;}
+  }
   uniforms.dmHeadlightCount.value=enabled?count:0;
   // Every racer retains a real direct light; the continuous paired ground
   // pattern is still two lenses even when an opponent uses a single fill.
@@ -144,8 +154,19 @@ export function createHeadlights(scene,maxCars=10){
     light.updateMatrixWorld();light.target.updateMatrixWorld();
    }
   }
-  for(let i=used;i<beams.length;i++)beams[i].visible=false;
+  reserved=enabled?Math.max(reserved,used):0;
+  for(let i=used;i<beams.length;i++){
+   const light=beams[i];
+   if(i>=reserved){light.visible=false;continue;}
+   // Inactive slots emit exactly zero. Park outside the playable coordinate
+   // range with a finite direction, so even a fragment at a previous light
+   // position cannot encounter normalize(0). No shadow map is ever allocated.
+   if(!light.visible||light.intensity!==0){
+    light.intensity=0;light.position.set(20000,-20000,20000);light.target.position.set(20000,-20001,20000);
+    light.updateMatrixWorld();light.target.updateMatrixWorld();light.visible=true;
+   }
+  }
  }
- function setNight(on,cars=[]){enabled=Boolean(on);update(cars);}
- return {setNight,update,beams,installReceivers,frames,uniforms,setEconomy(on){economy=Boolean(on);},get enabled(){return enabled},get economy(){return economy},get activeCount(){return beams.filter(l=>l.visible).length},get receiverCount(){return receiverCount}};
+ function setNight(on,cars=[]){enabled=Boolean(on);reserved=0;roster=-1;update(cars,cars.length);}
+ return {setNight,update,beams,installReceivers,frames,uniforms,setEconomy(on){economy=Boolean(on);},get enabled(){return enabled},get economy(){return economy},get activeCount(){return beams.filter(l=>l.visible&&l.intensity>0).length},get shaderSlotCount(){return beams.filter(l=>l.visible).length},get receiverCount(){return receiverCount}};
 }

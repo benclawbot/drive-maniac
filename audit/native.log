@@ -1,0 +1,10 @@
+renderer b'OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1' b'llvmpipe (LLVM 19.1.7, 256 bits)'
+{'station': 0, 'view': 'camera', 'pixel_difference': 0, 'non_background_pixels': 42744, 'original_triangles': 331968, 'culled_triangles': 2140, 'old_ms_median': 9.058660500016913, 'new_ms_median': 1.8261449999954493}
+{'station': 130, 'view': 'camera', 'pixel_difference': 0, 'non_background_pixels': 144843, 'original_triangles': 325414, 'culled_triangles': 45134, 'old_ms_median': 13.731661500003156, 'new_ms_median': 8.802718499993034}
+{'station': 315, 'view': 'camera', 'pixel_difference': 0, 'non_background_pixels': 13255, 'original_triangles': 420160, 'culled_triangles': 40228, 'old_ms_median': 8.007506000012654, 'new_ms_median': 1.4064570000016374}
+{'station': 315, 'view': 'shadow', 'pixel_difference': 0, 'non_background_pixels': 509140, 'original_triangles': 184812, 'culled_triangles': 39596, 'old_ms_median': 12.732227499981263, 'new_ms_median': 9.897142999989228}
+{'station': 610, 'view': 'camera', 'pixel_difference': 0, 'non_background_pixels': 137220, 'original_triangles': 431632, 'culled_triangles': 116242, 'old_ms_median': 19.807243000002472, 'new_ms_median': 15.423434000013003}
+{'station': 805, 'view': 'camera', 'pixel_difference': 0, 'non_background_pixels': 10936, 'original_triangles': 420160, 'culled_triangles': 16996, 'old_ms_median': 8.05175600001462, 'new_ms_median': 0.8269009999821719}
+{'station': 805, 'view': 'shadow', 'pixel_difference': 0, 'non_background_pixels': 110609, 'original_triangles': 184812, 'culled_triangles': 15624, 'old_ms_median': 7.430762500007404, 'new_ms_median': 4.865832999996655}
+{'station': 924, 'view': 'camera', 'pixel_difference': 0, 'non_background_pixels': 102740, 'original_triangles': 383890, 'culled_triangles': 76154, 'old_ms_median': 15.339218999997684, 'new_ms_median': 9.219025499987765}
+PASS: all native RGBA pixels identical, including sun shadow camera views

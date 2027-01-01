@@ -2,9 +2,12 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V63**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V64**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
+
+### V64: freeze resilience and frame pacing
+Conservative per-instance visibility culling before the renderer's real camera/shadow traversal; no change to visible assets or PBR. Batched startup compilation, bounded asset waves/decodes, staged GPU uploads and exact warm-view reuse. Runtime nonblocking GPU backpressure, bounded fixed-step work, context-loss recovery without resetting the race, single-flight garage previews, capped cache verification, stable night light slots, and release of inactive HDR targets. [Measured geometry, native parity and validation](docs/qa-v64/README.md).
 
 ### V63: meter-scale PBR and new urban architecture
 Four architectural kits with beveled volumes, realistically spaced stories, masonry storefront podiums, recessed 3D glass, stepped terraces, balconies, parapets and rooftop service details. CC0 scan albedo, normal and AO/roughness/metalness maps use consistent meter-scale coordinates across architecture, wood/metal props, roofs, paving and landmark materials. Kerbs, bridge infrastructure, rail sleepers and barriers receive packed PBR microfinish. The existing scanned terrain/roads and vehicle materials remain; Neon lighting and local reflections are rebaked. [Native matched city geometry and technical verification](docs/qa-v63/README.md).
