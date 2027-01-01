@@ -1,0 +1,53 @@
+[
+  {
+    "file": "aggregate.png",
+    "source": "https://polyhaven.com/a/asphalt_track",
+    "license": "CC0-1.0",
+    "inputs": [
+      "asphalt_track_diff_2k.jpg",
+      "asphalt_track_nor_gl_2k.jpg",
+      "asphalt_track_rough_2k.jpg"
+    ],
+    "sha256": "25cdf39062e27a201b1f3c84dd74a4c7b8a94958a9fd1311ab33660ce1586eff",
+    "dimensions": [
+      512,
+      512
+    ],
+    "channels": "R/G scan GL tangent normal XY (aggregate contrast calibration); B normalized linear albedo; A mean-centred scan roughness",
+    "bytes": 775848
+  },
+  {
+    "file": "metal.png",
+    "source": "https://polyhaven.com/a/corrugated_iron_04",
+    "license": "CC0-1.0",
+    "inputs": [
+      "detail-v32/metal-diff.jpg",
+      "detail-v32/metal-normal.jpg",
+      "detail-v32/metal-arm.jpg"
+    ],
+    "sha256": "cb87f9ecc24bf35f3143ccafd32e99b5696e194a888be80d3e1493d7e661fc8c",
+    "dimensions": [
+      512,
+      512
+    ],
+    "channels": "R/G scan GL tangent normal XY (aggregate contrast calibration); B normalized linear albedo; A mean-centred scan roughness (high-pass microdetail only, corrugation removed)",
+    "bytes": 245431
+  },
+  {
+    "file": "wood.png",
+    "source": "https://polyhaven.com/a/wood_planks",
+    "license": "CC0-1.0",
+    "inputs": [
+      "detail-v32/wood-diff.jpg",
+      "detail-v32/wood-normal.jpg",
+      "detail-v32/wood-arm.jpg"
+    ],
+    "sha256": "d8a80ed9be632e88d1dc8d89b8873d0f1830faae1deed5fe82c1ba88fc620653",
+    "dimensions": [
+      512,
+      512
+    ],
+    "channels": "R/G scan GL tangent normal XY (aggregate contrast calibration); B normalized linear albedo; A mean-centred scan roughness",
+    "bytes": 426234
+  }
+]

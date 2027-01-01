@@ -69,20 +69,22 @@ export function sceneryCoverage(fragment,camera,p){
 // body (not a single whole-city batch bounding sphere). Extend the family
 // to encompass the separate roof, windows, decorative rails and trim.
 export function collectTowerFamilies(root){
- const out=[],mx=new T.Matrix4(),box=new T.Box3();
+ const out=[],byCenter=new Map(),mx=new T.Matrix4(),box=new T.Box3();
  root.updateMatrixWorld(true);
  root.traverse(o=>{
-  if(!o.isInstancedMesh||!/^Circuit details box\|tower$/.test(o.name))return;
+  if(!o.isInstancedMesh||!/^Circuit details (?:box|urbanBlock)\|tower(?:Brick|Concrete|Metal)?$/.test(o.name))return;
   if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
   for(let i=0;i<o.count;i++){
    o.getMatrixAt(i,mx);mx.premultiply(o.matrixWorld);
    box.copy(o.geometry.boundingBox).applyMatrix4(mx);
-   if(box.max.y-box.min.y<5)continue;
-   const body=box.clone(),family=box.clone();
-   family.min.x-=.52;family.min.z-=.52;family.max.x+=.52;family.max.z+=.52;family.max.y+=2.6;
-   out.push({body,family,fade:0,index:out.length});
+   if(box.max.y-box.min.y<1.15||box.max.x-box.min.x<2.5||box.max.z-box.min.z<2.5)continue;
+   const section=box.clone(),center=section.getCenter(new T.Vector3());
+   const key=Math.round(center.x*1000)+','+Math.round(center.z*1000);
+   let f=byCenter.get(key);if(!f){f={body:section.clone(),sections:[],family:section.clone(),fade:0,index:out.length};out.push(f);byCenter.set(key,f);}
+   else f.body.union(section);f.sections.push(section);
   }
  });
+ for(const f of out){f.family.copy(f.body);f.family.min.x-=.84;f.family.min.z-=.84;f.family.max.x+=.84;f.family.max.z+=.84;f.family.max.y+=2.6;}
  return out;
 }
 export function towerSightHits(families,eye,projection){
@@ -94,10 +96,11 @@ export function towerSightHits(families,eye,projection){
    const p=projection.points[i];if(!p)continue;
    to.set(p.x,p.y,p.z).sub(eye);const len=to.length();if(len<.2)continue;
    ray.origin.copy(eye);ray.direction.copy(to).multiplyScalar(1/len);
-   if(f.body.containsPoint(eye)){closest=0;break;}
-   if(ray.intersectBox(f.body,hit)){
-    const d=eye.distanceTo(hit);if(d<len-.2)closest=Math.min(closest,d);
+   for(const section of f.sections||[f.body]){
+    if(section.containsPoint(eye)){closest=0;break;}
+    if(ray.intersectBox(section,hit)){const d=eye.distanceTo(hit);if(d<len-.2)closest=Math.min(closest,d);}
    }
+   if(closest===0)break;
   }
   if(closest<Infinity)hits.push({f,d:closest});
  }

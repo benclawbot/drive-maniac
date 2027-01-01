@@ -1,0 +1,13 @@
+✔ every architectural scan reuses a coherent metre-scale diffuse/normal/ARM triplet (32.097036ms)
+✔ new downloaded CC0 matching image derivatives exist with exact provenance hashes (5.952538ms)
+✔ beveled city shells and actual recessed panes have precise geometry and bounded triangles (7.254783ms)
+✔ four skins and fitted storeys, recessed panes, podiums, parapets, material trim and rooftops (11.073912ms)
+✔ production city uses real scans, all four material styles and LOD glazing on both device profiles (788.765306ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1421.123646

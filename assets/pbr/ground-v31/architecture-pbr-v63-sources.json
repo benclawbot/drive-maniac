@@ -1,0 +1,92 @@
+[
+  {
+    "filename": "plaster-normal.jpg",
+    "asset": "painted_plaster_wall",
+    "kind": "nor_gl",
+    "source": "https://polyhaven.com/a/painted_plaster_wall",
+    "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+    "original_sha256": "8eb01647d126eb5341e2c325821ad48c8ca11349dbef53447c95422c5d91cc9d",
+    "derived_sha256": "beeefbe137ae502a1cbaf1f74fb4440222158c661c9d59f541b7373c88e3e219",
+    "license": "CC0-1.0",
+    "authored_repeat_m": [
+      2.0,
+      2.0
+    ],
+    "derivative": "512px matched derivative, original scan RGB channels preserved."
+  },
+  {
+    "filename": "plaster-arm.jpg",
+    "asset": "painted_plaster_wall",
+    "kind": "arm",
+    "source": "https://polyhaven.com/a/painted_plaster_wall",
+    "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg",
+    "original_sha256": "2f13ed444e3e8f13087bca0890969d30795ed074bcfb11737d1ad6f5f0b53992",
+    "derived_sha256": "9ee4fdc2eb054c53aa0a137fff684c2d5821a57728c3d5913de9326091b59566",
+    "license": "CC0-1.0",
+    "authored_repeat_m": [
+      2.0,
+      2.0
+    ],
+    "derivative": "512px matched derivative, original scan RGB channels preserved."
+  },
+  {
+    "filename": "roof-normal.jpg",
+    "asset": "clay_roof_tiles",
+    "kind": "nor_gl",
+    "source": "https://polyhaven.com/a/clay_roof_tiles",
+    "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles/clay_roof_tiles_nor_gl_1k.jpg",
+    "original_sha256": "e6b364661f6c3045bf5268f684047968fc6550e5fa9b22b4b1266df47b495faa",
+    "derived_sha256": "73da0ff823339f065b4c6c3ad791fdbc2846b11004b85ee60293a14b13e9c75f",
+    "license": "CC0-1.0",
+    "authored_repeat_m": [
+      1.7,
+      1.7
+    ],
+    "derivative": "512px matched derivative, original scan RGB channels preserved."
+  },
+  {
+    "filename": "roof-arm.jpg",
+    "asset": "clay_roof_tiles",
+    "kind": "arm",
+    "source": "https://polyhaven.com/a/clay_roof_tiles",
+    "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles/clay_roof_tiles_arm_1k.jpg",
+    "original_sha256": "dc86408a71ded3d94b1ff1a7bf2253647118b07b83b611fea37a528dc41791cb",
+    "derived_sha256": "e73db620c3e66b6738df653bd23f2e609685563c7ebc71e96f9bb7f2d7d8de07",
+    "license": "CC0-1.0",
+    "authored_repeat_m": [
+      1.7,
+      1.7
+    ],
+    "derivative": "512px matched derivative, original scan RGB channels preserved."
+  },
+  {
+    "filename": "pavers-normal.jpg",
+    "asset": "cobblestone_pavement",
+    "kind": "nor_gl",
+    "source": "https://polyhaven.com/a/cobblestone_pavement",
+    "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_pavement/cobblestone_pavement_nor_gl_1k.jpg",
+    "original_sha256": "46695fa2e50044144d866c4305bf9e391dce7ecfa6fb4e24f7770fe849b60276",
+    "derived_sha256": "9a80d34a6d5958443d34f46b1528df21b33efbd78eda5a75623806dc2772a21f",
+    "license": "CC0-1.0",
+    "authored_repeat_m": [
+      1.65,
+      1.65
+    ],
+    "derivative": "512px matched derivative, original scan RGB channels preserved."
+  },
+  {
+    "filename": "pavers-arm.jpg",
+    "asset": "cobblestone_pavement",
+    "kind": "arm",
+    "source": "https://polyhaven.com/a/cobblestone_pavement",
+    "original_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_pavement/cobblestone_pavement_arm_1k.jpg",
+    "original_sha256": "1b2945aa93cb7dc0186cf529a4086da225090a13b6910c7dcdc630fdd15047ad",
+    "derived_sha256": "5223589f8ac98b66699b9e3374a444b448b4b6f899b21672cd12323e097968ad",
+    "license": "CC0-1.0",
+    "authored_repeat_m": [
+      1.65,
+      1.65
+    ],
+    "derivative": "512px matched derivative, original scan RGB channels preserved."
+  }
+]

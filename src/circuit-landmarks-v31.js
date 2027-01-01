@@ -65,6 +65,11 @@ function makeBatches(group,tex){
   if(key==='foliage')m.userData.weatherSurface='canopy';
   else if(['stone','roof','paver','brick','brickAlt','wood','metal','plaster'].includes(key))m.userData.weatherSurface='trackside';
   if(map){
+   // Measured visual repeat size in metres for matching albedo/normal/ARM.
+   // Brick courses and timber planks keep consistent scale at all distances.
+   const size=({wood:[2.8,1.8],brick:[1.9,1.5],brickAlt:[1.6,1.6],metal:[1.65,2.35],plaster:[2,2],paver:[1.65,1.65],roof:[1.7,1.7],stone:[2.4,2.4],foliage:[1.6,1.6]})[key]||[2,2];
+   const uvScale='vec2('+size.map(v=>v.toFixed(3)).join(',')+')';
+   m.userData.pbrRepeatMetres=size;
    // Preserve saturated miniature pigments while using scanned luminance and
    // world-scale mapping. Texture repeats never stretch over a tall wall.
    m.onBeforeCompile=s=>{if(macroPack)s.uniforms.dmLandBakedPack={value:macroPack};s.vertexShader='varying vec3 dmLandWorld;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -75,8 +80,8 @@ function makeBatches(group,tex){
    dmLandWorld=(modelMatrix*dmLandP).xyz;`);
    s.fragmentShader='varying vec3 dmLandWorld;\n'+(macroPack?'uniform sampler2D dmLandBakedPack;\n'+RELIEF_HELPERS_GLSL:'')+s.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP
    vec3 dmLN=normalize(cross(dFdx(dmLandWorld),dFdy(dmLandWorld)));vec3 dmLW=pow(abs(dmLN),vec3(4.));dmLW/=max(.001,dmLW.x+dmLW.y+dmLW.z);
-   vec3 dmScan=texture2D(map,dmLandWorld.zy*.55).rgb*dmLW.x+texture2D(map,dmLandWorld.xz*.55).rgb*dmLW.y+texture2D(map,dmLandWorld.xy*.55).rgb*dmLW.z;
-   vec2 dmTextureUv=(dmLW.x>dmLW.y&&dmLW.x>dmLW.z?dmLandWorld.zy:dmLW.y>dmLW.z?dmLandWorld.xz:dmLandWorld.xy)*.55;
+   vec2 dmTextureUv=(dmLW.x>dmLW.y&&dmLW.x>dmLW.z?dmLandWorld.zy:dmLW.y>dmLW.z?dmLandWorld.xz:dmLandWorld.xy)/${uvScale};
+   vec3 dmScan=texture2D(map,dmTextureUv).rgb;
    float dmTextureRelief=dot(dmScan,vec3(.21,.72,.07));
    diffuseColor.rgb*=clamp(.53+dmTextureRelief*1.25,.48,1.35);
    ${macroPack?`vec3 dmLandAxis=dmReliefAxis(dmLW);

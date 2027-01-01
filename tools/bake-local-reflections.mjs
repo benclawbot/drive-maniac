@@ -92,7 +92,7 @@ function capture(track,objects,terrain){
  }
  return {count,data:Buffer.from(a).toString('base64')};
 }
-const fields={};
+const fields=process.argv[2]?{...(await import('../src/local-reflection-fields.js')).LOCAL_REFLECTION_FIELDS}:{};
 for(const spec of CIRCUITS){
  if(process.argv[2]&&spec.id!==process.argv[2])continue;
  let track,g,ground,objects;

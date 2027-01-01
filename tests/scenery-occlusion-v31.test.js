@@ -36,8 +36,8 @@ test('all nine live circuit worlds protect only scenery, all aspects and camera 
 test('actual Neon tower body, roof, trim, windows and lights fade as one family; full restoration on clear side',()=>{
  const spec=CIRCUITS.find(s=>s.biome==='neon'),track=makeCircuitRoute(spec),scene=new T.Scene();
  createCircuitWorld(scene,track,spec,{foliage:texture,scan,landTextures});
- const vis=createSceneryOcclusion(scene,track);assert.ok(vis.families.length>15);
- for(const name of ['Circuit details box|tower','Circuit details box|towerTrim','Circuit details box|officeWindow','Circuit details box|neonLight']){
+ const vis=createSceneryOcclusion(scene,track);assert.ok(vis.families.length>15);assert.ok(vis.families.some(f=>f.sections.length>1));
+ for(const name of ['Circuit details urbanBlock|tower','Circuit details urbanBlock|towerBrick','Circuit details box|towerTrim','Circuit details urbanPane|officeWindow','Circuit details box|urbanParapet','Circuit details box|urbanRoof','Circuit details box|neonLight']){
   const o=scene.getObjectByName(name);assert.ok(o?.material.userData.dmSceneryInstalled,name);
  }
  let obstructed=0,cameraInside=0,clear=0,first=null;

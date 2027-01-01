@@ -2,9 +2,12 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V62**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V63**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
+
+### V63: meter-scale PBR and new urban architecture
+Four architectural kits with beveled volumes, realistically spaced stories, masonry storefront podiums, recessed 3D glass, stepped terraces, balconies, parapets and rooftop service details. CC0 scan albedo, normal and AO/roughness/metalness maps use consistent meter-scale coordinates across architecture, wood/metal props, roofs, paving and landmark materials. Kerbs, bridge infrastructure, rail sleepers and barriers receive packed PBR microfinish. The existing scanned terrain/roads and vehicle materials remain; Neon lighting and local reflections are rebaked. [Native matched city geometry and technical verification](docs/qa-v63/README.md).
 
 ### V62: detailed architectural materials
 Neon Midnight's tower walls now combine real meter-scale plaster and masonry scans, irregular panel joints, runoff staining, roughness and relief; roofs and trim use weathered metal and pavers. Both lit and dark office windows have frames, mullions, interior shade and glass reflections instead of flat luminous blocks. The same finish extends to generated houses and warehouses; original layout and colors remain. [Matched material diagnostic and validation](docs/qa-v62/README.md).

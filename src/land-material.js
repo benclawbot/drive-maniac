@@ -27,6 +27,11 @@ export async function loadLandMaterials(renderer,biome=null){
  const loader=new T.TextureLoader(),files=['cliff-stone-original.jpg','meadow-original.jpg','shore-sand-original.jpg'];
  const biomeFiles=BIOME_SCANS[biome];
  const propReady=biomeFiles?loadPropScans(renderer,loader):Promise.resolve({});
+ const architecturePbr=biomeFiles?Promise.all(['plaster','roof','pavers'].flatMap(key=>[['Normal','normal'],['Arm','arm']].map(async ([suffix,kind])=>{
+  const t=await loader.loadAsync('./assets/pbr/ground-v31/'+key+'-'+kind+'.jpg').catch(()=>null);
+  if(t){t.colorSpace=T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
+  return [key+suffix,t];
+ }))).then(Object.fromEntries):Promise.resolve({});
  const extra=biomeFiles?[...biomeFiles,"plaster","roof","pavers"]:[];
  // The packed relief files are regenerated offline and start loading with the
  // diffuse scans. Duplicate materials share one texture, including its mipmaps.
@@ -42,7 +47,7 @@ export async function loadLandMaterials(renderer,biome=null){
  for(const t of new Set([rock,grass,sand,...scans].filter(Boolean))){t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
  if(detail){detail.colorSpace=T.NoColorSpace;detail.wrapS=detail.wrapT=T.RepeatWrapping;detail.generateMipmaps=true;detail.minFilter=T.LinearMipmapLinearFilter;detail.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
  if(erosion){erosion.colorSpace=T.NoColorSpace;erosion.flipY=false;erosion.wrapS=erosion.wrapT=T.ClampToEdgeWrapping;erosion.generateMipmaps=true;erosion.minFilter=T.LinearMipmapLinearFilter;erosion.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
- return {rock,grass,sand,detail,erosion,biomeBase:scans[0],biomeAccent:scans[1],plaster:scans[2],roof:scans[3],pavers:scans[4],...await propReady,...await reliefReady};
+ return {rock,grass,sand,detail,erosion,biomeBase:scans[0],biomeAccent:scans[1],plaster:scans[2],roof:scans[3],pavers:scans[4],...await propReady,...await reliefReady,...await architecturePbr};
 }
 export function naturalMaterial(m,textures,terrain){
  m.roughness=terrain?.91:.86;m.metalness=0;

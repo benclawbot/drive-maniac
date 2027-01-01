@@ -28,6 +28,7 @@ function encode(a){
  }return Buffer.from(out).toString('base64');
 }
 for(const s of CIRCUITS.slice(1)){
+ if(process.argv[2]&&s.id!==process.argv[2])continue;
  const scannedProps=await loadScannedPropKit(load,s.biome),track=makeCircuitRoute(s);
  for(const mobile of [true,false]){
   const start=performance.now(),scene=new T.Scene(),world=createCircuitWorld(scene,track,s,{mobile,landTextures,foliage:texture,treesHigh,treesFar,treesDistant,crags,scannedProps,skipLightingBake:true});
@@ -39,4 +40,6 @@ for(const s of CIRCUITS.slice(1)){
 }
 fs.mkdirSync(new URL('assets/pbr/circuit-light-v37/',root),{recursive:true});
 for(const [key,field] of Object.entries(result)){const [id,profile]=key.split(':');fs.writeFileSync(new URL('assets/pbr/circuit-light-v37/'+id+'-'+profile+'.json',root),JSON.stringify({key,field})+'\n');}
-fs.writeFileSync(new URL('assets/pbr/circuit-light-fields-v37-report.json',root),JSON.stringify(stats,null,2)+'\n');
+const report=new URL('assets/pbr/circuit-light-fields-v37-report.json',root);
+const previous=process.argv[2]&&fs.existsSync(report)?JSON.parse(fs.readFileSync(report,'utf8')):[];
+fs.writeFileSync(report,JSON.stringify([...previous.filter(row=>!row.key.startsWith(process.argv[2]+':')),...stats],null,2)+'\n');

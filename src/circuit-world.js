@@ -5,7 +5,8 @@ import {installCircuitBakedLighting} from './circuit-baked-light.js';
 // are original; the shared existing scan textures retain their recorded licenses.
 // Road meshes and terrain shoulder elevations come from the exact racing samples.
 import * as T from 'three';
-import {installArchitectureFinish} from './architecture-material-v62.js';
+import {architecturePBR} from './architecture-material-v63.js';
+import {urbanBlockGeometry,urbanPaneGeometry,emitUrbanBuilding} from './urban-building-v63.js';
 import {bindRelief,reliefAvailable,installSceneryRelief} from './scenery-relief-v37.js';
 import {installVertexWind,bakeWindWeights} from './nature-motion.js';
 import { tuneRoadSurface,surfaceWeather } from './road-surface.js';
@@ -59,14 +60,14 @@ function sandstoneGeometry(){
 }
 function batcher(group,crags=null,tex=null){
  const batches=new Map(),geo={
-  box:new T.BoxGeometry(1,1,1), cylinder:new T.CylinderGeometry(.48,.55,1,10),
+  box:new T.BoxGeometry(1,1,1),urbanBlock:urbanBlockGeometry(),urbanPane:urbanPaneGeometry(), cylinder:new T.CylinderGeometry(.48,.55,1,10),
   cone:new T.ConeGeometry(.58,1,12), ball:new T.SphereGeometry(.5,12,8),
   rock:new T.IcosahedronGeometry(.65,1), ring:new T.TorusGeometry(.45,.08,6,20),
   beam:new T.CylinderGeometry(.5,.5,1,8), roof:new T.CylinderGeometry(.707,.707,1,4,1,false,Math.PI/4),
  };
  // A real closed gable roof prism, with eaves and thickness.
  const roofP=[-.5,0,-.5,.5,0,-.5,0,.42,-.5,-.5,0,.5,.5,0,.5,0,.42,.5],roofI=[0,2,1,3,4,5,0,3,5,0,5,2,1,2,5,1,5,4,0,1,4,0,4,3];
- const rg=new T.BufferGeometry();rg.setAttribute('position',new T.Float32BufferAttribute(roofP,3));rg.setIndex(roofI);rg.computeVertexNormals();geo.roof=rg;
+ const rg=new T.BufferGeometry();rg.setAttribute('position',new T.Float32BufferAttribute(roofP,3));rg.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,.5,1,0,0,1,0,.5,1],2));rg.setIndex(roofI);rg.computeVertexNormals();geo.roof=rg;
  // Keep sculpted jointed rock strata instead of visible icosahedral blobs.
  if(crags){let i=0;crags.traverse(o=>{if(o.isMesh&&o.geometry){const g=o.geometry.clone();g.computeBoundingBox();const bs=g.boundingBox,sz=bs.getSize(V()),c=bs.getCenter(V());g.translate(-c.x,-c.y,-c.z);g.scale(1.12/Math.max(.001,sz.x),1.22/Math.max(.001,sz.y),1.12/Math.max(.001,sz.z));g.computeVertexNormals();geo['crag'+i++]=g;}});}
  const mats=new Map(),urbanNight={value:0}; const dummy=new T.Object3D();
@@ -75,7 +76,7 @@ function batcher(group,crags=null,tex=null){
  if(/^(stone|mountain|mesaLayer|smallStone|gardenStone|shoreBoulder|retainingStone|slate|pagodaRoof)$/.test(key))m.userData.weatherSurface='rock';
  else if(key==='bark')m.userData.weatherSurface='bark';
  else if(key==='cactus')m.userData.weatherSurface='meadow';
- const architectural=installArchitectureFinish(m,key,tex,urbanNight);
+ const architectural=architecturePBR(m,key,tex,urbanNight);
  if(!architectural&&opts.map&&/stone|mountain|mesa|smallStone|bark|plaster|slate/i.test(key)){
    // Preserve each theme's stone pigment while exposing scan relief and
    // irregular strata in world space; never stretch the same UV on a cliff.
@@ -134,7 +135,7 @@ function batcher(group,crags=null,tex=null){
     if(Math.max(xmax-xmin,zmax-zmin)>65){const cx=(xmin+xmax)*.5,cz=(zmin+zmax)*.5;subsets=[[],[],[],[]];for(const p of b.items)subsets[(p[0].elements[12]>cx?1:0)+(p[0].elements[14]>cz?2:0)].push(p);}
    }
    for(const subset of subsets){if(!subset.length)continue;
-    const inst=new T.InstancedMesh(b.geometry,b.material,subset.length);inst.name='Circuit details '+id;inst.receiveShadow=true;inst.castShadow=!/window|leaf|small|lamp|flower|light|crop/.test(id);subset.forEach(([m,c],i)=>{inst.setMatrixAt(i,m);inst.setColorAt(i,c);});inst.computeBoundingSphere();group.add(inst);count++;
+    const inst=new T.InstancedMesh(b.geometry,b.material,subset.length);inst.name='Circuit details '+id;inst.receiveShadow=true;inst.castShadow=!/window|lobbyglass|leaf|small|lamp|flower|light|crop/i.test(id);subset.forEach(([m,c],i)=>{inst.setMatrixAt(i,m);inst.setColorAt(i,c);});inst.computeBoundingSphere();group.add(inst);count++;
    }
   }return count;
  }
@@ -611,7 +612,7 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
  const rng=random(spec.seed||123),b=spec.biome,palette=colors[b]||colors.island,B=batcher(group,options.crags,tex),{beam}=B;
  const reservations=[],treePoses=[],authored=!!(options.treesHigh&&options.treesFar&&options.treesDistant&&leafTex);
  function put(kind,key,pos,scale,col,rot=0,opts={}){
-  if(/^(plaster|tower|container|pagodaPlaster|silo|mesaLayer|mountain|warehouse|villageAnnex|shelter|gardenPavilion)$/.test(key))reservations.push({x:pos[0],z:pos[2],r:Math.max(scale[0],scale[2])*.54});
+  if(/^(plaster|tower|towerBrick|towerConcrete|towerMetal|container|pagodaPlaster|silo|mesaLayer|mountain|warehouse|villageAnnex|shelter|gardenPavilion)$/.test(key))reservations.push({x:pos[0],z:pos[2],r:Math.max(scale[0],scale[2])*.54});
   B.put(kind,key,pos,scale,col,rot,opts);
  }
  const {cx,cz,rx,rz}=bb,clear=(x,z,r=2)=>(groundFn.within?.(x,z,r)??true)&&near(x,z).d>track.width*.5+2.0+r;
@@ -737,31 +738,9 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
    if(!clear(x,z,5)||reservations.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+5)||rng()<.22)continue;const y=ground(x,z),w=4.8+rng()*3,d=5+rng()*2.5,h=Math.min(7+rng()*24,4.3+Math.max(0,near(x,z).d-track.width*.5-8)*.75),H=pick([0x6389d5,0x429cab,0xc76b9a,0xdeac55,0x9982ce,0x5dbfa8,0xe08b70]);
    const basement=foundationSite(ground,x,z,w,d);
    if(basement.low<y-.055)put('box','towerTrim',[x,(y+basement.low)/2,z],[w+.20,y-basement.low+.12,d+.20],0x485265,0,{roughness:.63});
-   put('box','tower',[x,y+h*.5,z],[w,h,d],H,0,{roughness:.65,metalness:.08,map:tex?.plaster||tex?.rock||null,emissive:0x1a2134,emissiveIntensity:.25});
-   put('box','towerTrim',[x,y+h+.2,z],[w*1.05,.4,d*1.05],0x9aaac0,0,{roughness:.4,metalness:.36});
-   put('box','tower',[x,y+h+.8,z],[w*.55,1.6,d*.5],H,0,paint);
-   // Distinct crowns, horizontal floors, corner pilasters and rooftop
-   // mechanical enclosures; dimensions follow the actual shell.
-   const style=Math.floor(rng()*4),accent=pick([0xa0b9d0,0x69818e,0xd2bd91,0x688f93]);
-   if(style===0||style===2){put('box','towerTrim',[x,y+h+.83,z],[w*.84,.52,d*.82],accent,0,{roughness:.45,metalness:.2});put('box','tower',[x-w*.19,y+h+1.35,z+d*.16],[w*.34,1.1,d*.35],H,0,{roughness:.72,map:tex?.plaster||null});}
-   for(const xx of [-1,1])for(const zz of [-1,1])put('box','towerTrim',[x+xx*w*.48,y+h*.50,z+zz*d*.48],[.12,h,.12],accent,0,{roughness:.45,metalness:.22});
-   for(let floor=3.0;floor<h-1;floor+=style===1?3.3:5.0)put('box','towerTrim',[x,y+floor,z],[w*1.018,.12,d*1.018],accent,0,{roughness:.48,metalness:.22});
-   const lc=pick(lights);
-   for(let j=3.14;j<h-.38;j+=1.65){for(let k=-1;k<=1;k++){const lit=rng()>.27,windowKey=lit?'officeWindow':'officeWindowDark',color=lit?(rng()>.64?0xffdfad:lc):pick([0x233a55,0x365069,0x405b79]),glass={emissive:lit?0xffffff:0x000000,emissiveIntensity:lit?.43:0,roughness:.28,metalness:.14};for(let sign of [-1,1]){put('box',windowKey,[x+k*w*.27,y+j,z+sign*(d*.5+.035)],[w*.19,.68,.075],color,0,glass);put('box',windowKey,[x+sign*(w*.5+.035),y+j,z+k*d*.27],[.075,.68,d*.18],color,0,glass);}}}
-   for(const sign of [-1,1])put('box','neonLight',[x+sign*w*.46,y+h*.5,z+d*.51],[.075,h*.90,.08],lc,0,{emissive:0xffffff,emissiveIntensity:.85,roughness:.25});
-   // Street-level lobby glazing, continuous transoms and a lit canopy.
-   for(const sign of [-1,1]){
-    const front=z+sign*(d*.5+.065);
-    put('box','lobbyGlass',[x,y+1.18,front],[w*.87,2.22,.14],0x608aa6,0,{emissive:0xffffff,emissiveIntensity:.32,roughness:.25,metalness:.18});
-    put('box','lobbyGlass',[x+sign*(w*.5+.06),y+1.22,z],[.14,2.26,d*.82],0x738ca6);
-    for(let k=-2;k<=2;k++)put('box','towerTrim',[x+sign*(w*.5+.15),y+1.20,z+k*d*.20],[.10,2.42,.085],accent);
-    put('box','towerTrim',[x+sign*(w*.5+.13),y+2.38,z],[.41,.19,d*.95],accent);
-    for(let j=-3;j<=3;j++)put('box','towerTrim',[x+j*w*.14,y+1.16,front+sign*.09],[.065,2.34,.08],accent);
-    put('box','towerTrim',[x,y+2.36,front+sign*.32],[w*.93,.16,.92],0x455872);
-    put('box','neonLight',[x,y+2.34,front+sign*.794],[w*.9,.079,.044],lc);
-    put('box','neonLight',[x+sign*w*.503,y+h-.55,z],[.09,.098,d*.93],lc);
-    for(let j=-2;j<=2;j++)put('box','towerTrim',[x+j*w*.091,y+h+1.615,z+sign*d*.12],[w*.06,.073,d*.20],0x303d49);
-   }
+   const style=Math.floor(rng()*4),accent=pick([0xa0b9d0,0x69818e,0xd2bd91,0x688f93]),lc=pick(lights);
+   emitUrbanBuilding({put,x,y,z,w,d,h,H,style,accent,lc,rng,pick,detail:near(x,z).d-track.width*.5<(options.mobile?26:34)});
+
   }
   for(let i=0;i<track.n;i+=34){const p=track.samples[i],s=i%68===0?1:-1;lamp(p.x+p.nx*s*(track.width*.5+2.7),p.z+p.nz*s*(track.width*.5+2.7),4.8,0x9be0ff);}
  }
@@ -1001,7 +980,7 @@ function decorateScenicLandscape({group,track,spec,near,ground,bb,rng,put,beam,p
    const y=base.high+.08,tint=b==='docks'?pick([0xa0acaf,0xcdc7af,0x769296]):pick([0x526982,0x735e79,0x486d74]);
    put('box','warehouse',[x,(base.low+y)/2,z],[W+.24,y-base.low,D+.24],0x565961,0,{roughness:.71});
    put('box','warehouse',[x,y+H*.5,z],[W,H,D],tint,0,{roughness:.65});
-   put('roof','slate',[x,y+H,z],[W*1.08,2.4,D*1.1],b==='neon'?0x3c506b:0x5d7b83,0,{metalness:.25,roughness:.63});
+   put('roof','warehouseRoof',[x,y+H,z],[W*1.08,2.4,D*1.1],b==='neon'?0x3c506b:0x5d7b83,0,{metalness:.25,roughness:.63});
    const edge=0x38444d,stripe=b==='neon'?0x61d2f5:0xe3a232;
    const trim=(u,v,w,a,c,d,col)=>put('box','warehouseDoorTrim',[x+u,y+v,z+w],[a,c,d],col,0,paint);
    trim(0,H+1.02,0,.23,.14,D*1.13,edge);
