@@ -5,6 +5,7 @@ import {installCircuitBakedLighting} from './circuit-baked-light.js';
 // are original; the shared existing scan textures retain their recorded licenses.
 // Road meshes and terrain shoulder elevations come from the exact racing samples.
 import * as T from 'three';
+import {installArchitectureFinish} from './architecture-material-v62.js';
 import {bindRelief,reliefAvailable,installSceneryRelief} from './scenery-relief-v37.js';
 import {installVertexWind,bakeWindWeights} from './nature-motion.js';
 import { tuneRoadSurface,surfaceWeather } from './road-surface.js';
@@ -68,13 +69,14 @@ function batcher(group,crags=null,tex=null){
  const rg=new T.BufferGeometry();rg.setAttribute('position',new T.Float32BufferAttribute(roofP,3));rg.setIndex(roofI);rg.computeVertexNormals();geo.roof=rg;
  // Keep sculpted jointed rock strata instead of visible icosahedral blobs.
  if(crags){let i=0;crags.traverse(o=>{if(o.isMesh&&o.geometry){const g=o.geometry.clone();g.computeBoundingBox();const bs=g.boundingBox,sz=bs.getSize(V()),c=bs.getCenter(V());g.translate(-c.x,-c.y,-c.z);g.scale(1.12/Math.max(.001,sz.x),1.22/Math.max(.001,sz.y),1.12/Math.max(.001,sz.z));g.computeVertexNormals();geo['crag'+i++]=g;}});}
- const mats=new Map(); const dummy=new T.Object3D();
+ const mats=new Map(),urbanNight={value:0}; const dummy=new T.Object3D();
  const obtain=(kind,key,opts={})=>{const id=kind+'|'+key;if(!batches.has(id)){if(!mats.has(key)){const m=material(0xffffff,opts);
  // Semantic material identity survives procedural batching and LOD changes.
  if(/^(stone|mountain|mesaLayer|smallStone|gardenStone|shoreBoulder|retainingStone|slate|pagodaRoof)$/.test(key))m.userData.weatherSurface='rock';
  else if(key==='bark')m.userData.weatherSurface='bark';
  else if(key==='cactus')m.userData.weatherSurface='meadow';
- if(opts.map&&/stone|mountain|mesa|smallStone|bark|plaster|slate/i.test(key)){
+ const architectural=installArchitectureFinish(m,key,tex,urbanNight);
+ if(!architectural&&opts.map&&/stone|mountain|mesa|smallStone|bark|plaster|slate/i.test(key)){
    // Preserve each theme's stone pigment while exposing scan relief and
    // irregular strata in world space; never stretch the same UV on a cliff.
    m.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 dmPropWorld;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -90,7 +92,7 @@ function batcher(group,crags=null,tex=null){
    diffuseColor.rgb*=clamp(.47+propLuma*1.49,.52,1.28)*(.86+.14*bedding*(1.-dmPropW.y));
    #endif`);};m.customProgramCacheKey=()=> 'dm30-textured-material-'+key;
  }
- if(key==='officeWindow'||key==='lobbyGlass'||key==='neonLight'){
+ if(key==='neonLight'){
   const old=m.onBeforeCompile,prior=m.customProgramCacheKey();
   m.onBeforeCompile=function(sh,r){
    old.call(this,sh,r);
@@ -115,7 +117,7 @@ function batcher(group,crags=null,tex=null){
   };
   m.customProgramCacheKey=()=>prior+'-pane-'+key;
  }
- installSceneryRelief(m,tex,{scale:/wood|bark/.test(key)?.66:.47,strength:/stone|rock|mesa|mountain/i.test(key)?.72:.49});
+ if(!architectural)installSceneryRelief(m,tex,{scale:/wood|bark/.test(key)?.66:.47,strength:/stone|rock|mesa|mountain/i.test(key)?.72:.49});
  mats.set(key,m);}batches.set(id,{geometry:geo[kind],material:mats.get(key),items:[]});}return batches.get(id);};
  function put(kind,key,pos,scale,col,rot=0,opts={}){if(kind==='rock'&&geo.crag0)kind='crag'+(Math.abs(Math.floor(pos[0]*13.7+pos[2]*29.1+scale[0]*.74))%Object.keys(geo).filter(k=>k.startsWith('crag')).length);const b=obtain(kind,key,opts);dummy.position.set(...pos);dummy.scale.set(...scale);if(rot?.isQuaternion)dummy.quaternion.copy(rot);else if(Array.isArray(rot))dummy.rotation.set(...rot);else dummy.rotation.set(0,rot,0);dummy.updateMatrix();b.items.push([dummy.matrix.clone(),new T.Color(col)]);}
  function beam(key,a,b,width,col,opts={}){const delta=V(...b).sub(V(...a)),q=new T.Quaternion().setFromUnitVectors(V(0,1,0),delta.clone().normalize());put('beam',key,a.map((x,i)=>(x+b[i])*.5),[width,delta.length(),width],col,q,opts);}
@@ -136,7 +138,7 @@ function batcher(group,crags=null,tex=null){
    }
   }return count;
  }
- return {put,beam,finish,geo};
+ return {put,beam,finish,geo,setWeather(w){urbanNight.value=w==='night'?1:0;}};
 }
 export function inElevatedSpan(track,i){
  const n=track.n,p=((i%n)+n)%n;
@@ -887,7 +889,7 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
  // Conifers: many individual boughs, frosted slope palette, not a single cone.
  const pine=bakeWindWeights(new T.ConeGeometry(.64,1,8,2),(x,y,z)=>Math.min(1,Math.hypot(x,z)*1.56));addCrowns('Layered alpine boughs',pine,pineItems,installVertexWind(material(0xffffff,{map:tex?.grass||null,roughness:.96}),{gain:.025,base:1,weighted:true}));
  if(b==='alpine')addCrowns('Snow on conifer boughs',pine,pineItems.filter((_,i)=>i%3===0).map(([p,s,a])=>[[p[0],p[1]+s[1]*.22,p[2]],[s[0]*.76,s[1]*.86,s[2]*.76],a,0xe4f0fa]),installVertexWind(material(0xffffff,{roughness:.89,map:tex?.rock||null}),{gain:.025,base:1,weighted:true}));
- return {update(t,camera){sway.value=t;botanical?.update(t,camera);corridor.update(t,camera);activity.update(t,camera);landmarks.update(t,camera);},setWeather(w){activity.setWeather(w);},batchCount,treeCount:treePoses.length,groundCoverCount,botanical,corridor,landmarks,activity,scannedProps,vegetationPlan};
+ return {update(t,camera){sway.value=t;botanical?.update(t,camera);corridor.update(t,camera);activity.update(t,camera);landmarks.update(t,camera);},setWeather(w){B.setWeather(w);activity.setWeather(w);},batchCount,treeCount:treePoses.length,groundCoverCount,botanical,corridor,landmarks,activity,scannedProps,vegetationPlan};
 }
 function createTreeContactShadows(group,track,near,ground,poses){
  if(!poses.length)return;const p=[],c=[],idx=[];

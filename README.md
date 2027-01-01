@@ -2,9 +2,12 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V61**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V62**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
+
+### V62: detailed architectural materials
+Neon Midnight's tower walls now combine real meter-scale plaster and masonry scans, irregular panel joints, runoff staining, roughness and relief; roofs and trim use weathered metal and pavers. Both lit and dark office windows have frames, mullions, interior shade and glass reflections instead of flat luminous blocks. The same finish extends to generated houses and warehouses; original layout and colors remain. [Matched material diagnostic and validation](docs/qa-v62/README.md).
 
 ### V61: reliable race launch
 

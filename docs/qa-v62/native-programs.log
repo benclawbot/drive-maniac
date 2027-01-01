@@ -1,0 +1,31 @@
+renderer b'OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1' b'llvmpipe (LLVM 19.1.7, 256 bits)'
+Native sampler hardware limits (vertex, fragment, combined): [32, 32, 192]
+Linked: alpine_desktop_day_shadow_Circuit_details_box_plaster_0
+Linked: alpine_desktop_day_shadow_Circuit_details_box_window_1
+Linked: alpine_desktop_rain_composer_Circuit_details_box_plaster_2
+Linked: alpine_desktop_rain_composer_Circuit_details_box_window_3
+Linked: alpine_desktop_snow_no_shadow_Circuit_details_box_plaster_4
+Linked: alpine_desktop_snow_no_shadow_Circuit_details_box_window_5
+Linked: alpine_desktop_night_10_light_Circuit_details_box_plaster_6
+Linked: alpine_desktop_night_10_light_Circuit_details_box_window_7
+Linked: alpine_desktop_night_12_light_composer_Circuit_details_box_plaster_8
+Linked: alpine_desktop_night_12_light_composer_Circuit_details_box_window_9
+Linked: alpine_desktop_night_economy_Circuit_details_box_plaster_10
+Linked: alpine_desktop_night_economy_Circuit_details_box_window_11
+Linked: rainforest_desktop_day_shadow_Circuit_details_box_plaster_12
+Linked: rainforest_desktop_day_shadow_Circuit_details_box_window_13
+Linked: rainforest_desktop_rain_composer_Circuit_details_box_plaster_14
+Linked: rainforest_desktop_rain_composer_Circuit_details_box_window_15
+Linked: rainforest_desktop_snow_no_shadow_Circuit_details_box_plaster_16
+Linked: rainforest_desktop_snow_no_shadow_Circuit_details_box_window_17
+Linked: rainforest_desktop_night_10_light_Circuit_details_box_plaster_18
+Linked: rainforest_desktop_night_10_light_Circuit_details_box_window_19
+Linked: rainforest_desktop_night_12_light_composer_Circuit_details_box_plaster_20
+Linked: rainforest_desktop_night_12_light_composer_Circuit_details_box_window_21
+Linked: rainforest_desktop_night_economy_Circuit_details_box_plaster_22
+Linked: rainforest_desktop_night_economy_Circuit_details_box_window_23
+Native GLES programs linked: 24
+Peak active samplers (vertex): {"name": "alpine_desktop_day_shadow_Circuit_details_box_plaster_0", "vertex": 0, "fragment": 6, "combined": 6, "unique": 6, "samplers": [["dmCircuitBake", 1, false, true], ["dmArchExtra", 1, false, true], ["map", 1, false, true], ["envMap", 1, false, true], ["dfgLUT", 1, false, true], ["directionalShadowMap[0]", 1, false, true]]}
+Peak active samplers (fragment): {"name": "alpine_desktop_day_shadow_Circuit_details_box_plaster_0", "vertex": 0, "fragment": 6, "combined": 6, "unique": 6, "samplers": [["dmCircuitBake", 1, false, true], ["dmArchExtra", 1, false, true], ["map", 1, false, true], ["envMap", 1, false, true], ["dfgLUT", 1, false, true], ["directionalShadowMap[0]", 1, false, true]]}
+Peak active samplers (combined): {"name": "alpine_desktop_day_shadow_Circuit_details_box_plaster_0", "vertex": 0, "fragment": 6, "combined": 6, "unique": 6, "samplers": [["dmCircuitBake", 1, false, true], ["dmArchExtra", 1, false, true], ["map", 1, false, true], ["envMap", 1, false, true], ["dfgLUT", 1, false, true], ["directionalShadowMap[0]", 1, false, true]]}
+Peak active samplers (unique): {"name": "alpine_desktop_day_shadow_Circuit_details_box_plaster_0", "vertex": 0, "fragment": 6, "combined": 6, "unique": 6, "samplers": [["dmCircuitBake", 1, false, true], ["dmArchExtra", 1, false, true], ["map", 1, false, true], ["envMap", 1, false, true], ["dfgLUT", 1, false, true], ["directionalShadowMap[0]", 1, false, true]]}
