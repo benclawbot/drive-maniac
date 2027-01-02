@@ -1,0 +1,12 @@
+{"id":"alpine","exactGeometry":true,"roadEqual":true,"colorsChanged":true,"triangles":544818,"draws":71,"hash":"f41da341ca098e27dfa1ffc85fc7fffb03c71cbc357ba5724d121e59666c4d13","propTypes":["crate","bench"]}
+{"id":"neon","exactGeometry":true,"roadEqual":true,"colorsChanged":false,"triangles":580872,"draws":96,"hash":"20f0107032209aa2cac806df19364d9d43c66c17de1c99d26d28653dc2abc30d","propTypes":["bench"]}
+{"id":"vineyard","exactGeometry":true,"roadEqual":true,"colorsChanged":true,"triangles":590832,"draws":87,"hash":"9fe7bb18a6cd6f9d19a49af5b3a6769c46940ef656db89c588b5ec75b236ec2e","propTypes":["barrel","crate","bench"]}
+{"id":"rainforest","exactGeometry":true,"roadEqual":true,"colorsChanged":true,"triangles":428078,"draws":95,"hash":"51935a78f536fce7e60604c292aff1b0789f7caba5244f64c0ef43001db31cb1","propTypes":["crate","bench"]}
+{"id":"canyon","exactGeometry":true,"roadEqual":true,"colorsChanged":false,"triangles":258336,"draws":67,"hash":"5df345cfe6b77cf360af56a6524a2ffe274d92e5c306867656fdcf89daa60555","propTypes":["crate","barrel"]}
+{"id":"docks","exactGeometry":true,"roadEqual":true,"colorsChanged":false,"triangles":304804,"draws":77,"hash":"274b2e1d4714df17ce7040bb0a89ebdb1a1fb593f18668ef06d75cac74279771","propTypes":["crate","barrel","bench"]}
+{"id":"zen","exactGeometry":true,"roadEqual":true,"colorsChanged":false,"triangles":468648,"draws":84,"hash":"e96f0987c8a248ba102e789765fc88a3eeaff08a080a49d76eaec0b21c784905","propTypes":["bench"]}
+{"id":"autumn","exactGeometry":true,"roadEqual":true,"colorsChanged":true,"triangles":457310,"draws":101,"hash":"eab7907759b04588353fcd84ee8704316403bc3ee92a5d968345fb916f669646","propTypes":["barrel","crate","bench"]}
+{"id":"island","exactGeometry":true,"roadEqual":true,"colorsChanged":true,"triangles":352610,"draws":89,"hash":"f684dd3127980fae7e1e935331d0ccbb8b3cea7cc799eba4a2df58c9067ca1ea","propTypes":["crate","bench"]}
+{"id":"custom-alpine","exactGeometry":true,"roadEqual":true,"colorsChanged":true,"triangles":286954,"draws":68,"hash":"1b2e8b26ec954bec6029353c9085c3aadb95dfc49c812d3a8ab1e7ba69f2c6e3","propTypes":["crate","bench"]}
+{"id":"custom-vineyard","exactGeometry":true,"roadEqual":true,"colorsChanged":true,"triangles":326926,"draws":85,"hash":"2d1bd7a41e800e9443b7efad1cfbefbd1fc3b5af672d62d9a878e2f92a267895","propTypes":["barrel","crate","bench"]}
+{"id":"custom-island","exactGeometry":true,"roadEqual":true,"colorsChanged":true,"triangles":242756,"draws":79,"hash":"f605af96abcdf7a3a0dafa7e8b1124d62ca96c534403bde8b453009b76566167","propTypes":["crate","bench"]}

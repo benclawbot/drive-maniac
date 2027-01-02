@@ -1,0 +1,38 @@
+{
+  "close-impact": {
+    "changed": 4219,
+    "over5": 985,
+    "over15": 399,
+    "max": 61
+  },
+  "close-heavy": {
+    "changed": 12524,
+    "over5": 5597,
+    "over15": 2302,
+    "max": 80
+  },
+  "gameplay-impact": {
+    "changed": 205,
+    "over5": 46,
+    "over15": 2,
+    "max": 20
+  },
+  "gameplay-heavy": {
+    "changed": 642,
+    "over5": 213,
+    "over15": 65,
+    "max": 74
+  },
+  "opposite-impact": {
+    "changed": 13,
+    "over5": 0,
+    "over15": 0,
+    "max": 2
+  },
+  "opposite-heavy": {
+    "changed": 19,
+    "over5": 0,
+    "over15": 0,
+    "max": 2
+  }
+}

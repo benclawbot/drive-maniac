@@ -1,0 +1,36 @@
+{
+  "format": "drive-maniac-track",
+  "version": 1,
+  "track": {
+    "name": "Test local circuit",
+    "theme": "island",
+    "weather": "sun",
+    "width": 10,
+    "surface": "asphalt",
+    "stuntCount": 2,
+    "stuntLevel": 2,
+    "seed": 325,
+    "points": [
+      [
+        -70,
+        -50,
+        0.8
+      ],
+      [
+        70,
+        -50,
+        0.8
+      ],
+      [
+        70,
+        50,
+        0.8
+      ],
+      [
+        -70,
+        50,
+        0.8
+      ]
+    ]
+  }
+}

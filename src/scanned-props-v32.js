@@ -4,7 +4,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 export const PROP_FILES=Object.freeze({barrel:'ph-wine_barrel_01.glb',crate:'ph-wooden_crate_01.glb',bench:'ph-painted_wooden_bench.glb'});
-const themes={vineyard:['barrel','crate','bench'],alpine:['crate','bench'],neon:['bench'],rainforest:['crate','bench'],canyon:['crate','barrel'],docks:['crate','barrel','bench'],zen:['bench'],autumn:['barrel','crate','bench'],island:['crate','bench']};
+import {BIOME_PROP_TYPES as themes} from './biome-def.js';
 export function scannedPropFiles(biome){return (themes[biome]??[]).map(key=>PROP_FILES[key]);}
 export function prepareScannedProp(root,key){
  root.updateMatrixWorld(true);const geometries=[],materials=[];

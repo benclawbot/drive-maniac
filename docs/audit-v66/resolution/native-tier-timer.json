@@ -1,0 +1,71 @@
+{
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "version": "OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1",
+  "allocations": [
+    {
+      "width": 1920,
+      "height": 1080,
+      "samples": 4,
+      "status": "0x8cd5",
+      "error": "0x0",
+      "complete": true
+    },
+    {
+      "width": 2560,
+      "height": 1440,
+      "samples": 2,
+      "status": "0x8cd5",
+      "error": "0x0",
+      "complete": true
+    },
+    {
+      "width": 3840,
+      "height": 2160,
+      "samples": 2,
+      "status": "0x8cd5",
+      "error": "0x0",
+      "complete": true
+    },
+    {
+      "width": 480,
+      "height": 270,
+      "samples": 4,
+      "status": "0x8cd5",
+      "error": "0x0",
+      "complete": true
+    }
+  ],
+  "nativeDisjointTimer": true,
+  "nativeTimerRecords": [
+    {
+      "polls": 15,
+      "elapsedMs": 4385531.821006,
+      "disjoint": false
+    },
+    {
+      "polls": 22,
+      "elapsedMs": 3.036013,
+      "disjoint": false
+    },
+    {
+      "polls": 18,
+      "elapsedMs": 29.430144,
+      "disjoint": false
+    },
+    {
+      "polls": 23,
+      "elapsedMs": 10.310193,
+      "disjoint": false
+    },
+    {
+      "polls": 13,
+      "elapsedMs": 0.117644,
+      "disjoint": false
+    },
+    {
+      "polls": 11,
+      "elapsedMs": 0.080139,
+      "disjoint": false
+    }
+  ]
+}

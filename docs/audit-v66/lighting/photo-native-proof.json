@@ -1,0 +1,20 @@
+{
+  "sun": {
+    "evFinal": 0.327880859375,
+    "evFirst": 0.005954742431640625,
+    "largestFrameStep": 0.005863189697265625,
+    "meanAbsRGB": 9.175018004115227,
+    "photoMean": 96.357795781893,
+    "miniatureMean": 97.12437242798354,
+    "flashOneFrameEVChange": 0.0009765625
+  },
+  "night": {
+    "evFinal": 0.0986328125,
+    "evFirst": 0.0017862319946289062,
+    "largestFrameStep": 0.0017595291137695312,
+    "meanAbsRGB": 4.847790637860082,
+    "photoMean": 17.41310442386831,
+    "miniatureMean": 15.051522633744856,
+    "flashOneFrameEVChange": 0.00030517578125
+  }
+}

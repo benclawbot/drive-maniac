@@ -1,0 +1,150 @@
+{
+  "name": "shadow",
+  "url": "http://127.0.0.1:43089/game.html?qa=follow&track=vineyard&weather=sun&frames=6&sample=470&zoom=.85&elev=.79&display=1&racers=5&shadow66=1",
+  "info": {
+    "mode": "3d",
+    "effects": {
+      "post": {
+        "bloom": true,
+        "speed": 0,
+        "bakedGrade": true,
+        "sceneWidth": 720,
+        "sceneHeight": 405,
+        "vehicleFocus": 1,
+        "msaaSamples": 4,
+        "spatialFallback": false,
+        "contactAO": {
+          "active": false,
+          "requested": false,
+          "failed": false,
+          "draws": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      "action": {
+        "sparks": 0,
+        "dust": 0,
+        "flames": 0,
+        "confetti": 0
+      },
+      "lamps": "idle"
+    },
+    "metrics": {
+      "triangles": 403477,
+      "calls": 140,
+      "ms": 225.4275597384045,
+      "fps": 4.436014838471576,
+      "visibleCars": 1,
+      "visibleTrees": 0,
+      "samples": [
+        {
+          "dt": 15.39999999981228,
+          "triangles": 532807,
+          "calls": 196
+        },
+        {
+          "dt": 233.3000000000029,
+          "triangles": 403477,
+          "calls": 140
+        },
+        {
+          "dt": 33.39999999999782,
+          "triangles": 403477,
+          "calls": 140
+        },
+        {
+          "dt": 33.29999999999927,
+          "triangles": 403477,
+          "calls": 140
+        },
+        {
+          "dt": 33.400000000001455,
+          "triangles": 403477,
+          "calls": 140
+        },
+        {
+          "dt": 3283.0999999999985,
+          "triangles": 403477,
+          "calls": 140
+        }
+      ],
+      "shadowBands": {
+        "enabled": true,
+        "allowed": true,
+        "mapSizes": [
+          2048,
+          1024,
+          1024
+        ],
+        "staticRadius": [
+          24,
+          72
+        ],
+        "updates": {
+          "mid": 2,
+          "far": 2,
+          "dynamic": 7
+        },
+        "proxyTriangles": 210
+      }
+    },
+    "camera": [
+      20.98895850019177,
+      18.071484643615854,
+      52.423138362974655
+    ],
+    "target": [
+      9.04557602892322,
+      4.7878784494065885,
+      46.89218712271225
+    ],
+    "player": [
+      9.04557602892322,
+      4.027878449406589,
+      46.89218712271225
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "glError": 0,
+    "shaderPrograms": 107,
+    "render": {
+      "frame": 125,
+      "calls": 140,
+      "triangles": 403477,
+      "points": 75,
+      "lines": 0
+    },
+    "sun": [
+      {
+        "name": "Sun",
+        "intensity": 3.25,
+        "shadow": 2048,
+        "layers": 1
+      },
+      {
+        "name": "Far static sun shadow band",
+        "intensity": 0,
+        "shadow": 1024,
+        "layers": 1
+      },
+      {
+        "name": "Live vehicle shadow band",
+        "intensity": 0,
+        "shadow": 1024,
+        "layers": 128
+      }
+    ]
+  },
+  "errors": [],
+  "logs": [
+    "error: A bad HTTP response code (404) was received when fetching the script.",
+    "warning: RGBELoader has been deprecated. Please use HDRLoader instead."
+  ],
+  "failed": [
+    "http://127.0.0.1:43089/assets/runtime/gt3-medium.glb?dmasset=75f57a06adb318dc4d794f5746f9d23865d2df1619da2248cf77fb994ac45db9:net::ERR_ABORTED",
+    "http://127.0.0.1:43089/assets/runtime/ph-wooden_crate_01.glb?dmasset=44cdf927b9bca3ead253357a76cbcaa84b8bb9a8ae00c02e7532f297a859fe0a:net::ERR_ABORTED",
+    "http://127.0.0.1:43089/assets/runtime/ph-wine_barrel_01.glb?dmasset=004b12c62df2d3dd29a1e58166ce273f6067831dcf2aacbc6895d46aea0a098d:net::ERR_ABORTED"
+  ],
+  "timeSeconds": 34.93815469741821,
+  "testOnlyWarmTimeout60s": "actual GPU fence still required"
+}

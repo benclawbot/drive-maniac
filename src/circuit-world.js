@@ -23,17 +23,7 @@ const smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const tau=Math.PI*2;
 const random=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
-const colors={
- alpine:{grass:0xdeeefa,rock:0x72879b,sand:0xc5d8e7,roadside:0xc5d8e7,trees:[0x527d76,0x41635c,0x78968d]},
- neon:{grass:0x41535d,rock:0x555d66,sand:0x637480,roadside:0x596b77,trees:[0x476969,0x3b6460]},
- vineyard:{grass:0x6cae34,rock:0x9c885a,sand:0xb18b50,roadside:0x917744,trees:[0x79a43d,0x527d2b,0xa4b94e]},
- rainforest:{grass:0x269c50,rock:0x587375,sand:0x8e8e63,roadside:0x5c8350,trees:[0x419e53,0x2c8051,0x69ba45]},
- canyon:{grass:0xe1ab65,rock:0xaf6941,sand:0xe3ab65,roadside:0xc78c49,trees:[0x78884e,0x849959]},
- docks:{grass:0xa0a6a7,rock:0x747f82,sand:0xa2a29a,roadside:0x909da0,trees:[0x426b60]},
- zen:{grass:0x79c45f,rock:0x7c9890,sand:0xc5b598,roadside:0xa5a283,trees:[0xef87b0,0xffb7ce,0xde568e]},
- autumn:{grass:0xcfa249,rock:0x776b57,sand:0xb79a63,roadside:0xa29258,trees:[0xf3a037,0xc64b28,0xe9c355,0x963b29,0xe26c2a]},
- island:{grass:0x76c43e,rock:0xaaa08c,sand:0xe5cd98,roadside:0xe3cf9e,trees:[0x54954b,0x6eae4b,0x309050]}
-};
+import {BIOME_COLORS as colors,getBiomeDef,facadeFinish} from './biome-def.js';
 const waterBiomes=new Set(['island','docks','rainforest','zen','autumn']);
 const material=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.79,...extra});
 // One connected, weathered sandstone buttress. Recessed beds follow the
@@ -659,7 +649,7 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
  }
  function chalet(x,z,s,roofColor=0x593f39,snow=false){
   if(!clear(x,z,s*2.9)||ground(x,z)<.2||reservations.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+s*2.6))return;
-  const W=(3.8+rng()*.65)*s,D=(3.0+rng()*.65)*s,H=(2.4+rng()*.43)*s,facade=pick([0xeeb45e,0xde7250,0xf3e2a8,0x77bdab,0xe9c8b8,0x8ca9d4]);
+  const W=(3.8+rng()*.65)*s,D=(3.0+rng()*.65)*s,H=(2.4+rng()*.43)*s,finish=facadeFinish(b,Math.floor(rng()*6),x,z,spec.seed||123),facade=finish.wall;
   const site=foundationSite(ground,x,z,W,D);
   if(site.low<-.05||site.high-site.low>1.55*s)return;
   const y=site.high,base=site.low-.16;
@@ -667,7 +657,7 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
   // Half-timber frames and shutters read as architectural detail, not a
   // single untextured rectangle under a roof.
   for(const side of [-1,1])for(let k of [-1,1]){
-   put('box','wood',[x+k*W*.46,y+H*.49+.45*s,z+side*(D*.52)],[.12*s,H,.13*s],0x795539,0,wood);
+   put('box','wood',[x+k*W*.46,y+H*.49+.45*s,z+side*(D*.52)],[.12*s,H,.13*s],finish.trim,0,wood);
    put('box','wood',[x,y+.60*s,z+side*(D*.52)],[W,.11*s,.13*s],0x795539,0,wood);
   }
   put('box','plaster',[x,y+H*.5+.5*s,z],[W,H,D],facade,0,paint);
@@ -679,7 +669,7 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
    put('box','window',[xx,y+H*.59+s*.45,zz+side*.071],[.74*s,.72*s,.08*s],0x8cb3c1,0,{roughness:.22,metalness:.08});
    put('box','wood',[xx,y+H*.59+s*.45,zz+side*.13],[.065*s,.74*s,.05*s],0xe5d9c3,0,wood);
    put('box','wood',[xx,y+H*.59+s*.45,zz+side*.14],[.74*s,.055*s,.05*s],0xe5d9c3,0,wood);
-   for(const shutter of [-1,1]){put('box','shutter',[xx+shutter*.56*s,y+H*.59+s*.45,zz+side*.12],[.27*s,.92*s,.09*s],snow?0x497991:0x6e8850,0,wood);for(let q=-2;q<=2;q++)put('box','wood',[xx+shutter*.56*s,y+H*.59+s*.45+q*.145*s,zz+side*.18],[.26*s,.036*s,.04*s],0xa5b398,0,wood);}
+   for(const shutter of [-1,1]){put('box','shutter',[xx+shutter*.56*s,y+H*.59+s*.45,zz+side*.12],[.27*s,.92*s,.09*s],finish.shutter,0,wood);for(let q=-2;q<=2;q++)put('box','wood',[xx+shutter*.56*s,y+H*.59+s*.45+q*.145*s,zz+side*.18],[.26*s,.036*s,.04*s],0xa5b398,0,wood);}
    put('box','smallFlowerPlanter',[xx,y+H*.59+s*.02,zz+side*.28],[.85*s,.16*s,.32*s],0x915b48,0,wood);
   }
   put('box','wood',[x,y+.86*s,z+D*.51],[.82*s,1.65*s,.12*s],0x735139,0,wood);
@@ -825,7 +815,7 @@ function buildScenery(group,track,spec,near,groundFn,bb,tex,leafTex,options={}){
  // a tree. Broad clusters contain mature specimens, saplings and clearings.
  const vegetationPlan=planVegetationCorridor(track,spec,near,groundFn,{mobile:options.mobile,blocked:(x,z,r)=>reservations.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+r)});
  for(const q of vegetationPlan.trees)tree(q.x,q.z,q.s,q.kind);
- const treeCount=b==='rainforest'?290:b==='autumn'?315:b==='alpine'?205:b==='zen'?185:b==='island'?168:b==='vineyard'?98:b==='canyon'?42:38;
+ const treeCount=getBiomeDef(b).treeTarget;
  const cap=treePoses.length+Math.round(treeCount*(options.mobile?.32:.42));
  const patches=Array.from({length:16},(_,i)=>{const a=i*2.39996,r=.35+rng()*.76;return [cx+Math.cos(a)*(rx+18)*r,cz+Math.sin(a)*(rz+18)*r];});
  for(let i=0;i<cap*8&&treePoses.length<cap;i++){

@@ -1,0 +1,41 @@
+✔ explicit map Load carries one-shot launch settings; clearing restores regular menu link (2.571787ms)
+✔ regular links, invalid route fallback and QA do not unexpectedly start (3.54233ms)
+✔ championship uses locked settings and preserves round/session; editor Load autobegins too (0.598183ms)
+✔ Time Trial survives circuit navigation, is exclusive of Battle, and is excluded from championship intent (1.514186ms)
+✔ bounded GPU queue skips a congested frame without waiting; frees completed fences (1.766368ms)
+✔ uncompleted GPU work detects a true stall and context loss, reset makes recovery bounded (0.357197ms)
+✔ unsupported GPU sync APIs fail open rather than freeze (0.172665ms)
+✔ 60 and 30 FPS fixed-step simulation still advances every expected tick (13.800717ms)
+✔ long hitches and expensive tick bursts cannot create runaway catch-up work (0.445418ms)
+✔ frame clock measures presented-frame intervals, not faster skipped RAF ticks (0.341414ms)
+✔ background cache verification is strictly bounded and saturated responses are not cloned (66.542872ms)
+✔ live entry uses guarded graphics submission, context-loss pause and same-race compatibility path (2.341357ms)
+✔ High density portrait phone renders substantially more actual pixels, within budget (1.639912ms)
+✔ Refresh locked 60Hz is healthy; a 45fps-class frame demands relief but hysteresis is neutral between (0.234617ms)
+✔ Same-area rotation does not move the pixel budget; benchmark remains exactly 75% CSS (1.034938ms)
+✔ Low profile explicitly bounds mobile workload; only a visible player avoids the cheapest LOD (0.211342ms)
+✔ V37 reserves ultra-detailed opponent mesh for genuinely close screen footprints, without altering player thresholds (1.005745ms)
+✔ native presentation remains sharp while adaptive scene budget changes (4.892524ms)
+✔ GPU readiness polls without blocking, flushes submitted draw and always deletes fence (2.400024ms)
+✔ GPU timeout, unsupported fence, wait failure and context loss finish safely (0.525877ms)
+✔ prepare exact chase, compile same HDR target, restore target, draw chase then overview then GPU fence, with paint before exposing (5.156073ms)
+✔ a failed or missing parallel compiler still uses actual draw; context loss fails explicitly (9.377486ms)
+✔ warm key changes with resolution, weather, quality, active tilt and racer count but not cosmetic tilt slider (0.442344ms)
+✔ production integration keeps selected quality before graphics warmup and the countdown after readiness (5.807675ms)
+✔ uncleared real GPU work retries under cover and then enters compatibility if still incomplete (0.637512ms)
+✔ desktop tier exact native caps and conservative fallback (18.582158ms)
+✔ masked/known integrated/known discrete and GL dimensions are conservative (5.204334ms)
+✔ timer queries poll only available results, reject nesting and bound pending (1.131951ms)
+✔ disjoint/loss/stale results/timeout never enter governor stats (0.591183ms)
+✔ Auto DRS sustained GPU pressure only, trial and rollback, genuine CPU bound holds (1.488077ms)
+✔ No-timer fallback trials verify savings; not active does not degrade (4.49038ms)
+✔ Headroom restores quality, floor relief does not sacrifice bloom before samples (0.539887ms)
+✔ failed downscale is not retried endlessly under identical CPU/wall load (0.687865ms)
+ℹ tests 33
+ℹ suites 0
+ℹ pass 33
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 498.847284

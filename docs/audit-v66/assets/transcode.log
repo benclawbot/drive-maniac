@@ -1,0 +1,104 @@
+[
+  {
+    name: 'stone-etc1s',
+    type: 'BC7',
+    format: 7,
+    width: 1024,
+    height: 1024,
+    levels: 11,
+    ms: 104.62184500000001,
+    bytes: 1398128
+  },
+  {
+    name: 'stone-etc1s',
+    type: 'BC1',
+    format: 2,
+    width: 1024,
+    height: 1024,
+    levels: 11,
+    ms: 63.005017000000066,
+    bytes: 699064
+  },
+  {
+    name: 'stone-etc1s',
+    type: 'ASTC',
+    format: 10,
+    width: 1024,
+    height: 1024,
+    levels: 11,
+    ms: 99.47723000000008,
+    bytes: 1398128
+  },
+  {
+    name: 'stone-etc1s',
+    type: 'ETC2',
+    format: 0,
+    width: 1024,
+    height: 1024,
+    levels: 11,
+    ms: 35.38761999999997,
+    bytes: 699064
+  },
+  {
+    name: 'stone-etc1s',
+    type: 'RGBA8',
+    format: 13,
+    width: 1024,
+    height: 1024,
+    levels: 11,
+    ms: 188.18005100000005,
+    bytes: 5592404
+  },
+  {
+    name: 'stone-uastc',
+    type: 'BC7',
+    format: 7,
+    width: 1024,
+    height: 1024,
+    levels: 11,
+    ms: 117.50023100000021,
+    bytes: 1398128
+  },
+  {
+    name: 'stone-uastc',
+    type: 'BC1',
+    format: 2,
+    width: 1024,
+    height: 1024,
+    levels: 11,
+    ms: 96.20216400000004,
+    bytes: 699064
+  },
+  {
+    name: 'stone-uastc',
+    type: 'ASTC',
+    format: 10,
+    width: 1024,
+    height: 1024,
+    levels: 11,
+    ms: 90.67361199999982,
+    bytes: 1398128
+  },
+  {
+    name: 'stone-uastc',
+    type: 'ETC2',
+    format: 0,
+    width: 1024,
+    height: 1024,
+    levels: 11,
+    ms: 118.29599600000006,
+    bytes: 699064
+  },
+  {
+    name: 'stone-uastc',
+    type: 'RGBA8',
+    format: 13,
+    width: 1024,
+    height: 1024,
+    levels: 11,
+    ms: 87.784224,
+    bytes: 5592404
+  }
+]
+(node:7) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)

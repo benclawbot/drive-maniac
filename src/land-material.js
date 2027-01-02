@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {loadPilotStone} from './gpu-assets-v65.js';
 import {bindRelief,reliefAvailable} from './scenery-relief-v37.js';
 export const EROSION_COLOR_GLSL=`
 vec3 dmErosionTone(vec3 base,vec3 eroded,float beach,float exposed){
@@ -15,18 +16,18 @@ export const BIOME_SCANS=Object.freeze({
  zen:['grass','pavers'],autumn:['leaf-litter','forest-moss'],island:['grass','coastal-sand']
 });
 export const PROP_SCAN_KEYS=Object.freeze({wood:'wood',metal:'metal',brick:'brick',brickAlt:'brick-alt',stone:'stone'});
-export async function loadPropScans(renderer,loader){
+export async function loadPropScans(renderer,loader,{mobile=false}={}){
  const entries=Object.entries(PROP_SCAN_KEYS),loaded=await Promise.all(entries.map(async ([key,file])=>{
-  const [diff,normal,arm]=await Promise.all(['diff','normal','arm'].map(kind=>loader.loadAsync('./assets/pbr/detail-v32/'+file+'-'+kind+'.jpg').catch(()=>null)));
-  for(const [t,color] of [[diff,true],[normal,false],[arm,false]])if(t){t.colorSpace=color?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
+  const [diff,normal,arm]=await Promise.all(['diff','normal','arm'].map(kind=>{const p='./assets/pbr/detail-v32/'+file+'-'+kind+'.jpg';return loadPilotStone(p,()=>loader.loadAsync(p),{renderer,mobile}).catch(()=>null)}));
+  for(const [t,color] of [[diff,true],[normal,false],[arm,false]])if(t){t.colorSpace=color?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=!t.isCompressedTexture;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}
   return [[key,diff],[key+'Normal',normal],[key+'Arm',arm]];
  }));
  return Object.fromEntries(loaded.flat());
 }
-export async function loadLandMaterials(renderer,biome=null){
+export async function loadLandMaterials(renderer,biome=null,codecOptions={}){
  const loader=new T.TextureLoader(),files=['cliff-stone-original.jpg','meadow-original.jpg','shore-sand-original.jpg'];
  const biomeFiles=BIOME_SCANS[biome];
- const propReady=biomeFiles?loadPropScans(renderer,loader):Promise.resolve({});
+ const propReady=biomeFiles?loadPropScans(renderer,loader,codecOptions):Promise.resolve({});
  const architecturePbr=biomeFiles?Promise.all(['plaster','roof','pavers'].flatMap(key=>[['Normal','normal'],['Arm','arm']].map(async ([suffix,kind])=>{
   const t=await loader.loadAsync('./assets/pbr/ground-v31/'+key+'-'+kind+'.jpg').catch(()=>null);
   if(t){t.colorSpace=T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());}

@@ -73,6 +73,31 @@ export function deleteCustomCircuit(id,storage=globalThis.localStorage){
  try{const records=listCustomCircuits(storage);storage.setItem(KEY,JSON.stringify(records.filter(r=>r.id!==id)));return true;}catch{return false;}
 }
 const newId=()=> 'custom-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+export const TRACK_SHARE_LIMIT=64*1024;
+export function serializeCustomTrack(raw){
+ const spec=sanitize(raw);if(!spec)return null;
+ const {name,theme,weather,width,surface,stuntCount,stuntLevel,seed,points}=spec;
+ return JSON.stringify({format:'drive-maniac-track',version:1,track:{name,theme,weather,width,surface,stuntCount,stuntLevel,seed,points}},null,2)+'\n';
+}
+export function importCustomTrack(text,storage=globalThis.localStorage){
+ if(typeof text!=='string'||text.length>TRACK_SHARE_LIMIT)return {ok:false,error:'Track file is too large.'};
+ let data;try{data=JSON.parse(text);}catch{return {ok:false,error:'Invalid track JSON.'};}
+ if(!data||data.format!=='drive-maniac-track'||data.version!==1||!data.track||typeof data.track!=='object')return {ok:false,error:'This is not a supported Drive Maniac track file.'};
+ const t=data.track;
+ if(typeof t.name!=='string'||!CIRCUITS.some(c=>c.id===t.theme)||!Object.hasOwn(WEATHER,t.weather)||!['asphalt','gravel','mixed'].includes(t.surface)||!Array.isArray(t.points)||!t.points.every(p=>Array.isArray(p)&&p.length>=2&&p.length<=3&&p.every(Number.isFinite)))return {ok:false,error:'Track file has invalid values.'};
+ const spec=sanitize({id:newId(),name:t.name,theme:t.theme,weather:t.weather,width:t.width,surface:t.surface,stuntCount:t.stuntCount,stuntLevel:t.stuntLevel,seed:t.seed,points:t.points});
+ if(!spec)return {ok:false,error:'Invalid track layout.'};
+ // Always allocate a fresh id; imports cannot overwrite an existing track.
+ return saveCustomCircuit(spec,storage);
+}
+function saveTrackFile(doc,spec){
+ const data=serializeCustomTrack(spec);if(!data)return false;
+ const name=spec.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'circuit';
+ const url=URL.createObjectURL(new Blob([data],{type:'application/json'})),link=doc.createElement('a');
+ link.href=url;link.download=name+'.dmtrack.json';doc.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ return true;
+}
+
 export function starterCircuit(theme='island',layout='theme'){
  const t=themeFor(theme),base=t.editorPoints||t.points?t:themeFor('island');
  const oval=[[-88,-25,.8],[-63,-60,.8],[15,-65,.8],[74,-49,.8],[89,1,.8],[61,54,.8],[-8,63,.8],[-69,46,.8]];
@@ -252,7 +277,13 @@ export function mountCustomTrackLibrary({container,onEdit,onPlay,onClose=()=>{},
  function refresh(focusId=null){
   const records=listCustomCircuits(storage);container.replaceChildren();
   const head=node('header',null,'ctl-head'),title=node('div');title.append(node('div','DRIVE MANIAC · TRACK WORKSHOP','ctl-kicker'),node('h2','Custom tracks'),node('p',records.length+' saved · '+records.filter(s=>validateCustomCircuit(s).ok).length+' race-ready'));
-  const buttons=node('div',null,'ctl-actions');const back=button('Main Menu',close);back.dataset.libraryBack='true';buttons.append(button('New track',()=>{hide();onEdit?.(null);},'ctl-primary'),back);head.append(title,buttons);container.append(head);
+  const buttons=node('div',null,'ctl-actions');const back=button('Main Menu',close);back.dataset.libraryBack='true';
+  const importInput=node('input');importInput.type='file';importInput.accept='.json,application/json';importInput.hidden=true;
+  const notice=node('p',null,'ctl-note');notice.setAttribute('role','status');notice.hidden=true;
+  importInput.addEventListener('change',async()=>{const file=importInput.files?.[0];importInput.value='';if(!file)return;let result;
+   try{result=file.size>TRACK_SHARE_LIMIT?{ok:false,error:'Track file is too large.'}:importCustomTrack(await file.text(),storage);}catch{result={ok:false,error:'Unable to read track file.'};}
+   if(result.ok){onChange(result.spec.id);refresh();return;}notice.textContent=result.error;notice.hidden=false;});
+  buttons.append(button('New track',()=>{hide();onEdit?.(null);},'ctl-primary'),button('Import track',()=>importInput.click()),back,importInput);head.append(title,buttons);container.append(head,notice);
   const list=node('div',null,'ctl-grid');container.append(list);
   if(!records.length){const empty=node('section',null,'ctl-empty');empty.append(node('h3','Your tracks will appear here'),node('p','Create a circuit, save it at any stage, then edit or race it.'));empty.append(button('Create a track',()=>{hide();onEdit?.(null);},'ctl-primary'));list.append(empty);}
   for(const spec of records){
@@ -262,7 +293,7 @@ export function mountCustomTrackLibrary({container,onEdit,onPlay,onClose=()=>{},
    const actions=node('div',null,'ctl-card-actions'),play=button('Race',()=>{hide();onPlay?.(spec.id);},'ctl-primary');play.disabled=!v.ok;
    const edit=button('Edit',()=>{hide();onEdit?.(spec.id);});edit.dataset.editId=spec.id;
    const remove=button(armed===spec.id?'Confirm delete':'Delete',()=>{if(armed!==spec.id){armed=spec.id;refresh(spec.id);return;}armed=null;if(deleteCustomCircuit(spec.id,storage)){onChange(spec.id);refresh();}else{remove.textContent='Storage error';}},armed===spec.id?'ctl-danger':'');
-   remove.dataset.deleteId=spec.id;actions.append(play,edit,remove);info.append(actions);card.append(info);list.append(card);
+   remove.dataset.deleteId=spec.id;actions.append(play,edit,button('Export',()=>saveTrackFile(doc,spec)),remove);info.append(actions);card.append(info);list.append(card);
   }
   if(focusId){Array.from(container.querySelectorAll('[data-delete-id]')).find(b=>b.dataset.deleteId===focusId)?.focus({preventScroll:true});}
  }

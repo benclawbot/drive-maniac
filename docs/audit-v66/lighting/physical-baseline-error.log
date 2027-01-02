@@ -1,0 +1,35 @@
+renderer b'OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1' b'llvmpipe (LLVM 19.1.7, 256 bits)'
+Native sampler hardware limits (vertex, fragment, combined): [32, 32, 192]
+Traceback (most recent call last):
+  File "/workspace/scratch/0a9e65b42787/drive-light-v66/work/tools/validate_circuit_gl.py", line 81, in <module>
+    p=program(q['vertex'],q['fragment']);counts=sampler_counts(p);G.glDeleteProgram(p);sampler_records.append({'name':q['name'],**counts})
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/0a9e65b42787/drive-light-v66/work/tools/validate_circuit_gl.py", line 40, in program
+    h=shader(kind,s);G.glAttachShader(p,h);G.glDeleteShader(h)
+      ^^^^^^^^^^^^^^
+  File "/workspace/scratch/0a9e65b42787/drive-light-v66/work/tools/validate_circuit_gl.py", line 35, in shader
+    log=C.create_string_buffer(24000);G.glGetShaderInfoLog(h,len(log),None,log);raise RuntimeError(log.value.decode())
+                                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: 0:3422(44): error: `dmReliefSample' undeclared
+0:3422(44): error: type mismatch
+0:3422(62): error: `dmReliefAxisP' undeclared
+0:3422(30): error: no matching function for call to `dmReliefWorld(error, error)'; candidates are:
+0:3422(30): error:    vec3 dmReliefWorld(vec2, vec3)
+0:3422(9): error: no matching function for call to `dmReliefApply(vec3, error, float)'; candidates are:
+0:3422(9): error:    vec3 dmReliefApply(vec3, vec3, float)
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/0a9e65b42787/drive-light-v66/work/tools/validate_circuit_gl.py", line 83, in <module>
+    except RuntimeError as ex:raise RuntimeError(q['name']+': '+str(ex)) from ex
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: neon_desktop_day_shadow_Circuit_details_box_towerTrim_37: 0:3422(44): error: `dmReliefSample' undeclared
+0:3422(44): error: type mismatch
+0:3422(62): error: `dmReliefAxisP' undeclared
+0:3422(30): error: no matching function for call to `dmReliefWorld(error, error)'; candidates are:
+0:3422(30): error:    vec3 dmReliefWorld(vec2, vec3)
+0:3422(9): error: no matching function for call to `dmReliefApply(vec3, error, float)'; candidates are:
+0:3422(9): error:    vec3 dmReliefApply(vec3, vec3, float)
+

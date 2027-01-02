@@ -1,0 +1,22 @@
+# V66 desktop graphics and scene craft
+
+This release builds on V65's original detailed cars, courses, original soundtrack, vivid miniature look, mobile controls, tilt-shift, and obstruction-safe camera.
+
+- Desktop graphics: High native 1080-class, discrete-aware Ultra native QHD/UHD bounded to capability; integrated/unknown and mobile use safe caps; actual asynchronous GPU measurement and adaptive resolution trial/rollback. No user-device FPS claim.
+- Road/biomes: coherent seeded architecture pigment, tyre-polished asphalt, world-space derivative-antialiased paint wear. Nine generated tracks and three custom tracks exact geometry, two actual software WebGL matched scene captures with identical draws/tris. 
+- Cascade tree optimization: 93.8% lower upload bytes in 360-position exact instance data fixture, not an observed frame-time uplift. Desktop road anisotropy cap 16x, mobile cap 8x.
+- Optional experimental asset compression: lossless GT3 meshopt and desktop BC7 CC0 stone, original fallback/default intact. Meshopt decoded all source buffers bit-perfect; storage and decode-time tradeoff documented.
+- Contact FX: bounded velocity-aligned HDR contact spark quads; exact source landing dust and spray retained, zero idle draws. Paint wears locally on confirmed race impacts; four directional nibbles, exact discrete replay state, no changes to car geometry or collision dynamics.
+- Optional photographic look uses a bounded log-luminance meter and Neutral output; original vivid look default. Actual matched source Vineyard gameplay 138→139 draws, 402,427→402,428 triangles, native WebGL software extended warmup, no page/GL errors; one meter pass. Fixed preexisting Neon relief shader compile failure and linked 116 affected variants / 893 wider programs on native GLES.
+- Optional detailed sun shadows and contact shading: two cached static bands and local per-car dynamic shadow-only hull (no permanent new scene shadow complexity), then one half-resolution 8-tap depth contact pass. Both off by default; no automatic Ultra. Matched actual three-way source game screenshot at same camera, zero JS/GL errors; +2 proxy-shadow draws, +1 contact AO draw. Software testing needed a test-only longer startup fence wait; production timeout unchanged.
+- Photo mode in paused race: uses existing orbit/zoom, HUD hidden, real rendered canvas copied synchronously and PNG pre-encoded for user save/share. Crop 16:9, 1:1, 9:16. Real WebGL capture buffer fixture passed. Actual matched local 3D game entry with longer test-only warm fence and manual frame scheduling passed the complete workflow: paused race timer exactly 0.2s, HUD hidden, square 540×540 PNG, correct camera restored, no page errors. Custom track library portable local placement-only import/export tested in actual browser (roundtrip, two independent copies), strict bounded parsing, supports drafts. No cloud storage, no externally fetched user URLs.
+
+## Verification
+
+Original public V65: all 660 tests passed. Combined runtime regression results and isolated/native evidence in this folder. Legacy asphalt string contract restored with the identical sequential dry roughness assignment and original wet blend; existing and new 30/30 road tests and all 18 native road shader programs passed. Contact pool legacy point-count test updated to assert correct draw range, actual instanced count and zero idle draws with the new geometry, 8/8.
+ 
+Performance budget is conservative for integrated GPU; physical 1080p frame-time and final device-dependent temporal quality remain unverified. Rejected sharpening or incomplete velocity TAAU experiments not advertised or enabled. No SSR/SSGI, real-time ray tracing, expensive full-scene volumetrics, unlicensed models or generated fake assets added.
+
+Final combined regression: **680/680** passed, zero failures (176,993ms software/cloud test suite, not FPS). Runtime bundle `game-7c8097bf9a2ef815.js`, SHA256 `7c8097bf9a2ef8152a4ba2526f0bc85cc7db8f33ece6a36fbb125f5b25706599`.
+
+Experimental atmospheric sky/cloud LUT: all 893 native shader variants linked and same actual Vineyard view changed slightly (2.65 RGB mean absolute deviation), but rain-horizon repeat bands were visible in the native sky fixture, so the optional pilot was rejected. Current existing sky/IBL is unchanged. The photographic look, in contrast, showed a visible 11.53 RGB MAE with correct highlights at the exact same actual view.

@@ -1,0 +1,13 @@
+actual contact {"confirmed":1,"saw":{"time":0.016666666666666666,"wear":[96,6]},"after":[96,6]}
+✔ only corresponding face is stamped, repeated actual impact saturates without wrapping or bleeding across other faces (2.870569ms)
+✔ real fixed-step contact stamps two corresponding sides, no changes to physical fields, route or scores (231.469993ms)
+✔ recording stores packed visual state exactly, backward seek restores pristine or earlier regions; no partial interpolation (15.952204ms)
+✔ paint atlas guard and zero state, no texture or geometry change (1.363093ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 774.774674

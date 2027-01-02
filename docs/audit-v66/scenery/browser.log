@@ -1,0 +1,4 @@
+cascade before ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) {'frame': 137, 'calls': 159, 'triangles': 646632, 'points': 760, 'lines': 0} errors []
+cascade after ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) {'frame': 137, 'calls': 159, 'triangles': 646632, 'points': 760, 'lines': 0} errors []
+vineyard before ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) {'frame': 125, 'calls': 138, 'triangles': 402427, 'points': 80, 'lines': 0} errors []
+vineyard after ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) {'frame': 125, 'calls': 138, 'triangles': 402427, 'points': 75, 'lines': 0} errors []

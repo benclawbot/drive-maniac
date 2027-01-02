@@ -1,0 +1,1 @@
+{"size": [160, 160], "preserve": false, "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)", "glError": 0, "pixels": [[242, 26, 38], [13, 204, 64]], "qualifier": "Actual WebGL2 source-capture fixture only; not a full gameplay UI test or FPS."}

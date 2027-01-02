@@ -1,0 +1,38 @@
+{
+  "src/render-resolution.js": {
+    "baseSha256": "7d3e3258a62b765d5e0b88a445585765e1dfb42a19b9a651b79141c3383e7b98",
+    "candidateSha256": "1333465e2e3ac663bc0b3a158c554ebb22d87d755a2c5bd2338a15220df76deb"
+  },
+  "src/main.js": {
+    "baseSha256": "bafcecd0b9d11643bffc172b4a8e489f4c3763df6ce3e14e1be10e332c357f9e",
+    "candidateSha256": "bf2842117a4a03b2c7e872e6bc2c95db893d31315e34f742000d9cb2de90e3f9"
+  },
+  "src/post-fx.js": {
+    "baseSha256": "e9b92ba519346d0fa7a47075628f8094210c4fbf27085a3197706c1417bb9325",
+    "candidateSha256": "6a4cb1fdfb43cfdff16155659f22e5344183d47a91cf55edb6e5962015457e49"
+  },
+  "src/circuit-launch.js": {
+    "baseSha256": "0c73f04ea9aeb9360cb7c47d5ac9bd3fd714743eb638fd6f614bd89ff3905c1d",
+    "candidateSha256": "9937b918941312dee1f658dd9fd4fcb4154f5fd8b9fad14cbebc2957dbe07afd"
+  },
+  "src/gpu-timer-v66.js": {
+    "baseSha256": null,
+    "candidateSha256": "3f18164e50ac25b4c34c3229680b34dadee4804bac07dd83a2d77ae53f1924a9"
+  },
+  "src/adaptive-resolution-v66.js": {
+    "baseSha256": null,
+    "candidateSha256": "2a984ac2e4b3a969b5cb125bbe7f87189f6dc27bb10a52dde519678604645e3f"
+  },
+  "dist/game.html": {
+    "baseSha256": "4d121212341f97bf3493eba97aac9edff9c21ada9d2658435bd32c4ff878afbf",
+    "candidateSha256": "8ff4aba037d7a35a3f9643e97342c4897d3fedea2788a417fb9701902b1aa419"
+  },
+  "build.mjs": {
+    "baseSha256": "a083d5cf0d8d948d8e7a54e3717d23ee6d664ced2cf4ef78567739da2e1b825f",
+    "candidateSha256": "c7299360aa341bcbc6814f256efc9be9c6ffc84c7ff809094363e2aead2013da"
+  },
+  "tests/tier-timer-drs-v66.test.js": {
+    "baseSha256": null,
+    "candidateSha256": "52bc4d7a06b0c515cacf9863fc2d0c84f1951da61f71b15ca34cf8daecde7810"
+  }
+}

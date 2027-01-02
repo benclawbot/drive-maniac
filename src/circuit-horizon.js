@@ -5,6 +5,7 @@ import * as T from 'three';
 import {installVertexWind} from './nature-motion.js';
 import {AIR_LOOKS} from './atmosphere.js';
 import {proceduralSkyTint} from './cinematic-lighting.js';
+import {BIOME_HORIZON_COLORS as COLORS,BIOME_HORIZON_PROFILES as PROFILES,BIOME_TREE_PALETTE as TREE_PALETTE} from './biome-def.js';
 const TAU=Math.PI*2,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
 const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -12,20 +13,8 @@ const random=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/42949672
 function hash(x,z,seed){let h=Math.imul(x|0,374761393)^Math.imul(z|0,668265263)^Math.imul(seed|0,1442695041);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967295;}
 function noise(x,z,seed){const i=Math.floor(x),j=Math.floor(z),u=sm(0,1,x-i),v=sm(0,1,z-j);return mix(mix(hash(i,j,seed),hash(i+1,j,seed),u),mix(hash(i,j+1,seed),hash(i+1,j+1,seed),u),v);}
 function fbm(x,z,seed){return noise(x,z,seed)*.55+noise(x*2.07+13,z*1.97-7,seed+5)*.28+noise(x*4.13-12,z*4.31+9,seed+17)*.12+noise(x*8.6,z*8.3,seed+33)*.05;}
-const COLORS=Object.freeze({
- alpine:[0xcad8de,0xe5edf2,0x76869a,0x99abb4],neon:[0x405354,0x536061,0x485866,0x687983],
- vineyard:[0x6b923d,0xc0b451,0x90956a,0x9fa958],rainforest:[0x315d37,0x527c44,0x527a65,0x77917a],
- canyon:[0xb87946,0xc9985d,0x985838,0xc98e56],docks:[0x637a6f,0x9da58c,0x8b9185,0xb5bdab],
- zen:[0x6d9657,0x9bb16b,0x708a69,0xc3a9a0],autumn:[0x72813e,0xc58a3d,0x766f51,0x91a15a],
- island:[0x638b50,0x9fb66b,0x597c6d,0xc4c6a2]
-});
-const PROFILES=Object.freeze({
- vineyard:{base:8,relief:18,peaks:10,peakLow:12,peakHigh:44},alpine:{base:25,relief:52,peaks:19,peakLow:74,peakHigh:215},
- canyon:{base:10,relief:28,peaks:12,peakLow:36,peakHigh:112},rainforest:{base:8,relief:25,peaks:14,peakLow:29,peakHigh:96},
- autumn:{base:9,relief:24,peaks:12,peakLow:28,peakHigh:69},zen:{base:5,relief:13,peaks:9,peakLow:16,peakHigh:52},
- neon:{base:1,relief:4,peaks:7,peakLow:3,peakHigh:11},docks:{base:-5,relief:3,peaks:6,peakLow:13,peakHigh:42},
- island:{base:-6,relief:2,peaks:8,peakLow:15,peakHigh:62}
-});
+
+
 const COAST=new Set(['docks','island']);
 const RINGS=Object.freeze([0,3,8,16,31,55,90,135,200,290,415,590,820,1120,1520]);
 
@@ -171,11 +160,7 @@ function farTree(pine){
  }
  return combine(parts);
 }
-const TREE_PALETTE=Object.freeze({
- vineyard:[0x618640,0x81a04a,0x496d38,0x9db264],alpine:[0x7c9c92,0x4f766c,0x8aabad,0x5d837b],
- rainforest:[0x315d3b,0x487f40,0x659c54,0x285e4b],autumn:[0x977132,0xc69636,0xb95023,0x6a823b,0xd6ad51],
- zen:[0x5c8f49,0x7ba65c,0xe6b6ce,0xc577a7],island:[0x6a9851,0x4d8555,0x82ad64]
-});
+
 function scatterRange(bd,rand,dmin,dmax){
  const side=Math.floor(rand()*4),u=rand()*2-1,d=dmin+Math.pow(rand(),1.45)*(dmax-dmin);
  const x=side%2?bd.cx+(side===1?1:-1)*(bd.rx+d):bd.cx+u*(bd.rx+d);

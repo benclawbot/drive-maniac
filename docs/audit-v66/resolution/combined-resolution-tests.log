@@ -1,0 +1,30 @@
+✔ bounded GPU queue skips a congested frame without waiting; frees completed fences (2.076447ms)
+✔ uncompleted GPU work detects a true stall and context loss, reset makes recovery bounded (0.479038ms)
+✔ unsupported GPU sync APIs fail open rather than freeze (0.273173ms)
+✔ 60 and 30 FPS fixed-step simulation still advances every expected tick (6.31825ms)
+✔ long hitches and expensive tick bursts cannot create runaway catch-up work (0.538025ms)
+✔ frame clock measures presented-frame intervals, not faster skipped RAF ticks (0.610211ms)
+✔ background cache verification is strictly bounded and saturated responses are not cloned (66.647722ms)
+✔ live entry uses guarded graphics submission, context-loss pause and same-race compatibility path (4.048048ms)
+✔ High density portrait phone renders substantially more actual pixels, within budget (2.880664ms)
+✔ Refresh locked 60Hz is healthy; a 45fps-class frame demands relief but hysteresis is neutral between (0.31153ms)
+✔ Same-area rotation does not move the pixel budget; benchmark remains exactly 75% CSS (1.707431ms)
+✔ Low profile explicitly bounds mobile workload; only a visible player avoids the cheapest LOD (0.432939ms)
+✔ V37 reserves ultra-detailed opponent mesh for genuinely close screen footprints, without altering player thresholds (1.979042ms)
+✔ native presentation remains sharp while adaptive scene budget changes (1.379697ms)
+✔ desktop tier exact native caps and conservative fallback (3.928061ms)
+✔ masked/known integrated/known discrete and GL dimensions are conservative (1.523891ms)
+✔ timer queries poll only available results, reject nesting and bound pending (1.433847ms)
+✔ disjoint/loss/stale results/timeout never enter governor stats (0.748936ms)
+✔ Auto DRS sustained GPU pressure only, trial and rollback, genuine CPU bound holds (2.175032ms)
+✔ No-timer fallback trials verify savings; not active does not degrade (0.723108ms)
+✔ Headroom restores quality, floor relief does not sacrifice bloom before samples (3.895673ms)
+✔ failed downscale is not retried endlessly under identical CPU/wall load (1.337605ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 281.002818

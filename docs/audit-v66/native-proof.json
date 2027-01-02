@@ -1,0 +1,54 @@
+{
+  "before": {
+    "impact": [
+      {
+        "name": "Impact sparks",
+        "count": 24,
+        "triangles": 0,
+        "samplers": 0
+      }
+    ],
+    "landing": [
+      {
+        "name": "Landing contact plume",
+        "count": 36,
+        "triangles": 0,
+        "samplers": 0
+      }
+    ],
+    "wet": [
+      {
+        "name": "Landing contact plume",
+        "count": 17,
+        "triangles": 0,
+        "samplers": 0
+      }
+    ]
+  },
+  "after": {
+    "impact": [
+      {
+        "name": "Impact sparks",
+        "count": 24,
+        "triangles": 48,
+        "samplers": 0
+      }
+    ],
+    "landing": [
+      {
+        "name": "Landing contact plume",
+        "count": 36,
+        "triangles": 0,
+        "samplers": 0
+      }
+    ],
+    "wet": [
+      {
+        "name": "Landing contact plume",
+        "count": 17,
+        "triangles": 0,
+        "samplers": 0
+      }
+    ]
+  }
+}

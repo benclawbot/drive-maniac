@@ -1,9 +1,11 @@
 // Cinematic finish: multisampled HDR scene, soft bloom, filmic tone map and a
 // per-weather grade. Also used as the final pass of the tilt-shift composer.
 import * as T from 'three';
+import {createContactAO,CONTACT_AO_COMPOSITE_GLSL} from './contact-ao-v66.js';
 import {Pass,FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 
 import {assetURL} from './asset-revisions.js';
+import {createPhotoMeter,buildPhotographicMaterial,syncPhotoDefines,normalizeVisualStyle} from './photographic-v66.js';
 import {GRADES,GRADE_SIZE,GRADE_MAX,GRADE_SHAPER,GRADE_ASSETS} from './color-grade-v37.js';
 export {GRADES} from './color-grade-v37.js';
 
@@ -165,8 +167,10 @@ export function supportedSceneSamples(renderer,requested){
 }
 
 export function createPostFX(renderer,{mobile=false,gradeLuts=null}={}){
+ let gpuProfiler=null;const profileScope=(label,work)=>gpuProfiler?gpuProfiler(label,work):work();
  const levels=mobile?4:5,quad=new FullScreenQuad(),size=new T.Vector2(),mips=[];
  const sceneTarget=target(2,2,{depthBuffer:true,samples:supportedSceneSamples(renderer,4)});
+ const contactAO=createContactAO(renderer,sceneTarget,{mobile});
  for(let i=0;i<levels;i++)mips.push(target(2,2));
  const down=shader(`varying vec2 vUv;uniform sampler2D map;uniform vec2 texel;uniform float threshold;
   void main(){vec3 c=texture2D(map,vUv).rgb*.5;for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,mod(float(i),2.)<.5?-1.:1.);c+=texture2D(map,vUv+o*texel).rgb*.125;}
@@ -177,7 +181,7 @@ export function createPostFX(renderer,{mobile=false,gradeLuts=null}={}){
   c+=(texture2D(map,vUv+vec2(texel.x,0.)).rgb+texture2D(map,vUv-vec2(texel.x,0.)).rgb+texture2D(map,vUv+vec2(0.,texel.y)).rgb+texture2D(map,vUv-vec2(0.,texel.y)).rgb)*2.;
   c+=texture2D(map,vUv+texel).rgb+texture2D(map,vUv-texel).rgb+texture2D(map,vUv+vec2(texel.x,-texel.y)).rgb+texture2D(map,vUv+vec2(-texel.x,texel.y)).rgb;
   gl_FragColor=vec4(c/16.,1.);}`,{map:{value:null},texel:{value:new T.Vector2()}},{blending:T.AdditiveBlending,transparent:true});
- const uniforms={map:{value:null},glow:{value:null},gradeLut:{value:gradeLuts?.sun||null},exposure:{value:1},saturation:{value:1},contrast:{value:1},bloom:{value:0},vignette:{value:0},speed:{value:0},shadows:{value:new T.Vector3()},highlights:{value:new T.Vector3()},aspect:{value:1},vehicleFocus:{value:Array.from({length:VEHICLE_FOCUS_LIMIT},()=>new T.Vector4())},vehicleFocusCount:{value:0},sceneTexel:{value:new T.Vector2(1,1)},upscaleStrength:{value:0},spatialFallback:{value:0}};
+ const uniforms={map:{value:null},glow:{value:null},gradeLut:{value:gradeLuts?.sun||null},exposure:{value:1},saturation:{value:1},contrast:{value:1},bloom:{value:0},vignette:{value:0},speed:{value:0},shadows:{value:new T.Vector3()},highlights:{value:new T.Vector3()},aspect:{value:1},vehicleFocus:{value:Array.from({length:VEHICLE_FOCUS_LIMIT},()=>new T.Vector4())},vehicleFocusCount:{value:0},sceneTexel:{value:new T.Vector2(1,1)},upscaleStrength:{value:0},spatialFallback:{value:0},...contactAO.uniforms};
  const finish=shader(`varying vec2 vUv;uniform sampler2D map,glow;uniform float exposure,saturation,contrast,bloom,vignette,speed,aspect;uniform vec3 shadows,highlights;
   #ifdef DM_GRADE_LUT
    precision highp sampler3D;
@@ -189,6 +193,9 @@ export function createPostFX(renderer,{mobile=false,gradeLuts=null}={}){
   #endif
   ${VIVID_GRADE_GLSL}
   ${VEHICLE_CLARITY_GLSL}
+  #ifdef DM_CONTACT_AO
+  ${CONTACT_AO_COMPOSITE_GLSL}
+  #endif
   void main(){
    vec2 d=vUv-.5;float r=length(d*vec2(aspect,1.))/length(vec2(aspect,1.)*.5);
    vec3 raw=texture2D(map,vUv).rgb;float aaEdge=0.;
@@ -200,6 +207,9 @@ export function createPostFX(renderer,{mobile=false,gradeLuts=null}={}){
    }
    float s=speed*smoothstep(.50,1.,r)*(1.-clarity);
    if(s>.001){vec3 sum=c;for(int i=1;i<=2;i++){sum+=texture2D(map,vUv-d*s*.004*float(i)).rgb;}c=sum/3.;}
+   #ifdef DM_CONTACT_AO
+   c=dmApplyContactAO(c,vUv);
+   #endif
    c+=texture2D(glow,vUv).rgb*bloom;
    #ifdef DM_GRADE_LUT
     c=bakedGrade(c);
@@ -211,6 +221,8 @@ export function createPostFX(renderer,{mobile=false,gradeLuts=null}={}){
    gl_FragColor=vec4(c,1.);
   }`,uniforms,gradeLuts?{defines:{DM_GRADE_LUT:1,GRADE_SIZE,GRADE_MAX,GRADE_SHAPER}}:{});
  let grade=GRADES.sun,bloomOn=true,speed=0,width=0,height=0,sceneRatio=null;
+ function setAOShader(on){const d=finish.defines??(finish.defines={});if(!!d.DM_CONTACT_AO===!!on)return;if(on)d.DM_CONTACT_AO=1;else delete d.DM_CONTACT_AO;finish.needsUpdate=true;}
+ let style='miniature',photoFinish=null,photoMeter=null,photoFailed=false,photoWeather='sun';
  const outputSize=new T.Vector2();
  function resize(w,h){
   if(w===width&&h===height)return;width=w;height=h;let a=w,b=h;
@@ -219,11 +231,11 @@ export function createPostFX(renderer,{mobile=false,gradeLuts=null}={}){
  function draw(material,output,clear=true){quad.material=material;renderer.setRenderTarget(output);const auto=renderer.autoClear;renderer.autoClear=clear;quad.render(renderer);renderer.autoClear=auto;}
  function composite(input,output){
   resize(input.width,input.height);
-  if(bloomOn){
+  if(bloomOn)profileScope("bloom",()=>{
    let source=input;
    mips.forEach((m,i)=>{down.uniforms.map.value=source.texture;down.uniforms.texel.value.set(1/source.width,1/source.height);down.uniforms.threshold.value=i===0?grade.threshold:0;draw(down,m);source=m;});
    for(let i=levels-1;i>0;i--){up.uniforms.map.value=mips[i].texture;up.uniforms.texel.value.set(1/mips[i].width,1/mips[i].height);draw(up,mips[i-1],false);}
-  }
+  });
   const u=uniforms;u.map.value=input.texture;u.glow.value=mips[0].texture;u.bloom.value=bloomOn?grade.bloom/levels*1.6:0;
   for(const key of ['exposure','saturation','contrast','vignette'])u[key].value=grade[key];
   u.shadows.value.fromArray(grade.shadows);u.highlights.value.fromArray(grade.highlights);u.speed.value=speed;u.aspect.value=input.width/input.height;
@@ -232,27 +244,41 @@ export function createPostFX(renderer,{mobile=false,gradeLuts=null}={}){
   const density=Math.min(input.width/outputSize.x,input.height/outputSize.y);
   u.spatialFallback.value=(input.samples??sceneTarget.samples)<2?1:0;
   u.upscaleStrength.value=output?0:Math.min(.48,Math.max(0,(1-density)*1.2));
-  draw(finish,output);
+  profileScope("finish",()=>{
+  if(style==='photo'){
+   photoFinish??=buildPhotographicMaterial(finish,uniforms);syncPhotoDefines(photoFinish,finish,uniforms);
+   if(!photoFailed){
+    try{photoMeter??=createPhotoMeter();photoMeter.setWeather(photoWeather);
+     photoFinish.uniforms.dmPhotoExposure.value=photoMeter.capture(input,draw);
+     photoFinish.uniforms.dmPhotoMeter.value=1;
+    }catch(err){photoFailed=true;photoMeter?.dispose();photoMeter=null;photoFinish.uniforms.dmPhotoMeter.value=0;console.warn('Photographic auto-exposure unavailable',err);}
+   }
+   draw(photoFinish,output);
+  }else draw(finish,output);
+  });
  }
  class FinishPass extends Pass{
-  render(r,writeBuffer,readBuffer){composite(readBuffer,this.renderToScreen?null:writeBuffer);}
+  render(r,writeBuffer,readBuffer){contactAO.bypass();setAOShader(false);composite(readBuffer,this.renderToScreen?null:writeBuffer);}
  }
  const prepareSceneTarget=()=>{if(sceneRatio===null)renderer.getDrawingBufferSize(size);else{renderer.getSize(size);size.set(Math.max(1,Math.floor(size.x*sceneRatio)),Math.max(1,Math.floor(size.y*sceneRatio)));}if(sceneTarget.width!==size.x||sceneTarget.height!==size.y)sceneTarget.setSize(size.x,size.y);return sceneTarget;};
  return{
   prepareSceneTarget,
   releaseSceneTarget(){sceneTarget.dispose();},
-  dispose(){sceneTarget.dispose();for(const target of mips)target.dispose();down.dispose();up.dispose();finish.dispose();quad.dispose();},
+  dispose(){contactAO.dispose();sceneTarget.dispose();for(const target of mips)target.dispose();down.dispose();up.dispose();finish.dispose();photoFinish?.dispose();photoMeter?.dispose();quad.dispose();},
   render(scene,camera){
    prepareSceneTarget();
-   renderer.setRenderTarget(sceneTarget);renderer.render(scene,camera);composite(sceneTarget,null);
+   setAOShader(contactAO.prepare());renderer.setRenderTarget(sceneTarget);profileScope("scene",()=>renderer.render(scene,camera));if(contactAO.state.active)profileScope("contactAO",()=>contactAO.render(camera));else contactAO.bypass();setAOShader(contactAO.state.active);composite(sceneTarget,null);
   },
   createPass(){return new FinishPass();},
   setSamples(samples){samples=supportedSceneSamples(renderer,samples);if(sceneTarget.samples===samples)return false;sceneTarget.dispose();sceneTarget.samples=samples;return true;},
-  setWeather(w){grade=GRADES[w]||GRADES.sun;uniforms.gradeLut.value=gradeLuts?.[w]||gradeLuts?.sun||null;},
+  setStyle(value){const next=normalizeVisualStyle(value);if(next!==style){style=next;photoMeter?.reset();}return style;},
+  setContactAO(on){setAOShader(contactAO.setEnabled(on));},
+  setWeather(w){contactAO.setWeather(w);photoWeather=w;grade=GRADES[w]||GRADES.sun;uniforms.gradeLut.value=gradeLuts?.[w]||gradeLuts?.sun||null;},
   setSceneRatio(ratio){sceneRatio=Number.isFinite(ratio)&&ratio>0?ratio:null;},
   setVehicles(rects){uniforms.vehicleFocusCount.value=Math.min(VEHICLE_FOCUS_LIMIT,rects.length);for(let i=0;i<uniforms.vehicleFocusCount.value;i++)uniforms.vehicleFocus.value[i].copy(rects[i]);},
+  setGpuProfiler(fn){gpuProfiler=typeof fn==='function'?fn:null;},
   setBloom(on){bloomOn=on;},
   setSpeed(v){speed=speedEffect(v);},
-  get state(){return {bloom:bloomOn,speed,bakedGrade:!!gradeLuts,sceneWidth:sceneTarget.width,sceneHeight:sceneTarget.height,vehicleFocus:uniforms.vehicleFocusCount.value,msaaSamples:sceneTarget.samples,spatialFallback:sceneTarget.samples<2};}
+  get state(){return {style,autoExposure:style==='photo'&&!photoFailed,metreTargets:photoMeter?2:0,bloom:bloomOn,speed,bakedGrade:!!gradeLuts,sceneWidth:sceneTarget.width,sceneHeight:sceneTarget.height,vehicleFocus:uniforms.vehicleFocusCount.value,msaaSamples:sceneTarget.samples,spatialFallback:sceneTarget.samples<2,contactAO:contactAO.state};}
  };
 }

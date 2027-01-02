@@ -1,0 +1,24 @@
+{
+  "meshActualGLTFLoader": true,
+  "ktx2ActualThreeWorker": true,
+  "all11NativeBC7MipBytesExact": true,
+  "authenticatedFetches": [
+    "assets/runtime/gpu-v65/gt3-high.meshopt-ad8436e94084.glb",
+    "assets/runtime/gpu-v65/stone-uastc-4195a586b6b2.ktx2",
+    "assets/runtime/gpu-v65/basis/basis_transcoder.js",
+    "assets/runtime/gpu-v65/basis/basis_transcoder.wasm",
+    "assets/runtime/gpu-v65/stone-uastc-4195a586b6b2.ktx2",
+    "assets/runtime/gpu-v65/basis/basis_transcoder.js",
+    "assets/runtime/gpu-v65/basis/basis_transcoder.wasm"
+  ],
+  "gpuKeys": 9,
+  "fallbackCount": 8,
+  "roadAnisoProfileTests": 5,
+  "corruptAndTimeoutFallback": true,
+  "settingsPersistenceAndUnsupportedGuards": true,
+  "final": {
+    "mesh": "fallback: meshopt unsupported",
+    "stone": "fallback: preexisting WebGL error"
+  },
+  "note": "Node worker bridge and GL upload stub; native GLES independently validated exact same mip bytes"
+}

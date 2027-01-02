@@ -1,0 +1,17 @@
+{
+  "sun": {
+    "meanAbsRGB": 15.781815843621398,
+    "timeAdvanceMeanAbsRGB": 6.72875,
+    "disabledPixelsExact": true
+  },
+  "rain": {
+    "meanAbsRGB": 19.355529835390946,
+    "timeAdvanceMeanAbsRGB": 16.393991769547323,
+    "disabledPixelsExact": true
+  },
+  "snow": {
+    "meanAbsRGB": 8.147235082304526,
+    "timeAdvanceMeanAbsRGB": 5.478341049382716,
+    "disabledPixelsExact": true
+  }
+}

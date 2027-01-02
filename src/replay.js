@@ -9,9 +9,9 @@ export const REPLAY_SPEEDS=Object.freeze([.25,.5,1,2]);
 export const REPLAY_MODES=Object.freeze({cinematic:'Cinematic trackside',chase:'Chase camera',tilt:'Overhead / tilt-shift'});
 const CHUNK=224,TAU=Math.PI*2;
 const WEATHER=['sun','rain','snow','night'];
-const KEYS=['x','y','z','vx','vz','yaw','roadYaw','grade','surfaceGrade','bank','pitch','roll','heave','steer','progress','lateral','slip','curbContact','air','finished','lap','rank','respawns','respawnFlickerUntil','spin','distance','boostTime','slowTime'];
+const KEYS=['x','y','z','vx','vz','yaw','roadYaw','grade','surfaceGrade','bank','pitch','roll','heave','steer','progress','lateral','slip','curbContact','air','finished','lap','rank','respawns','respawnFlickerUntil','spin','distance','boostTime','slowTime','paintWear'];
 const INDEX=Object.freeze(Object.fromEntries(KEYS.map((k,i)=>[k,i])));
-const DISCRETE=new Set(['curbContact','air','finished','lap','rank','respawns','respawnFlickerUntil']);
+const DISCRETE=new Set(['curbContact','air','finished','lap','rank','respawns','respawnFlickerUntil','paintWear']);
 const ANGLES=new Set(['yaw','roadYaw','spin']);
 const BOOL=new Set(['curbContact','air','finished']);
 const EVENT_TYPES=new Set(['jump','landing','jump-miss','impact','recovery','start','lap','finish','boost','hit','pickup','shot','fire']);
@@ -95,7 +95,7 @@ export class ReplayRecorder{
   }
   // Every actual jump/landing/recovery/finish is written at its real step,
   // regardless of the normal rate, so discontinuities never fly through walls.
-  const event=race.events?.some(e=>['jump','landing','jump-miss','recovery','finish','hit','pickup','fire','boost'].includes(e.kind));
+  const event=race.events?.some(e=>['jump','landing','jump-miss','recovery','finish','hit','pickup','fire','boost'].includes(e.kind)||(e.kind==='impact'&&e.paintScuff));
   if(!force&&!event&&this.#count&&time-this.#lastSample<1/this.sampleRate-1e-7)return false;
   const same=this.#count&&Math.abs(time-this.#lastSample)<1e-8;
   if(!same&&this.#count===this.capacity){this.#first=(this.#first+1)%this.capacity;this.#count--;}

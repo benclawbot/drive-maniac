@@ -1,6 +1,6 @@
 // A one-shot intent carried through the document navigation required to load
 // immutable circuit assets. A regular link or refresh must still open the menu.
-const VALID_WEATHER=['sun','rain','snow','night'],VALID_GRAPHICS=['auto','low','high','benchmark'];
+const VALID_WEATHER=['sun','rain','snow','night'],VALID_GRAPHICS=['auto','low','high','ultra','benchmark'];
 const PARAMS=['dmstart','dmweather','dmgraphics','dmcorners','dmgas','dmbattle','dmtrial'];
 export function circuitLaunchURL(input,trackId,{weather=null,graphics=null,cornerAssist=false,autoThrottle=false,championship=false,battle=false,timeTrial=false}={}){
  const u=new URL(input);

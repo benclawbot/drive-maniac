@@ -24,10 +24,14 @@ export function addRoadWear(root,data,scan=null){
  }
  return {layers,batches};
 }
-export async function roadScan(path='./assets/pbr/'){
+export function roadAnisotropy(renderer,mobile=false){
+ const cap=renderer?.capabilities?.getMaxAnisotropy?.();
+ return renderer?Math.max(1,Math.min(mobile?8:16,Number.isFinite(cap)?cap:1)):8;
+}
+export async function roadScan(path='./assets/pbr/',renderer=null,mobile=false){
  const loader=new T.TextureLoader();const files=['asphalt_track_diff_2k.jpg','asphalt_track_nor_gl_2k.jpg','asphalt_track_rough_2k.jpg'];
  const [map,normalMap,roughnessMap]=await Promise.all(files.map(f=>loader.loadAsync(path+f)));
- for(const t of [map,normalMap,roughnessMap]){t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;}
+ for(const t of [map,normalMap,roughnessMap]){t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=roadAnisotropy(renderer,mobile);t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;}
  map.colorSpace=T.SRGBColorSpace;return {map,normalMap,roughnessMap,normalScale:new T.Vector2(.68,.68)};
 }
 // Reorder index ranges into exactly two material batches rather than hundreds of tiny groups.

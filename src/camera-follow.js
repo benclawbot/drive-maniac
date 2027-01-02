@@ -16,7 +16,7 @@ export function interpolatePose(car,previous,alpha,out={}){
  alpha=clamp(alpha,0,1);
  for(const k of poseKeys){const value=Number.isFinite(car[k])?car[k]:0;out[k]=alpha===1?value:lerp(previous[k],value,alpha);}
  out.yaw=alpha===1?car.yaw:previous.yaw+wrap(car.yaw-previous.yaw)*alpha;
- const ry=Number.isFinite(car.roadYaw)?car.roadYaw:car.yaw,sg=Number.isFinite(car.surfaceGrade)?car.surfaceGrade:car.grade||0;out.roadYaw=alpha===1?ry:previous.roadYaw+wrap(ry-previous.roadYaw)*alpha;out.surfaceGrade=alpha===1?sg:lerp(previous.surfaceGrade,sg,alpha);out.air=Boolean(car.air);out.id=car.id;out.progress=car.progress;out.lateral=car.lateral;out.respawns=car.respawns;
+ const ry=Number.isFinite(car.roadYaw)?car.roadYaw:car.yaw,sg=Number.isFinite(car.surfaceGrade)?car.surfaceGrade:car.grade||0;out.roadYaw=alpha===1?ry:previous.roadYaw+wrap(ry-previous.roadYaw)*alpha;out.surfaceGrade=alpha===1?sg:lerp(previous.surfaceGrade,sg,alpha);out.air=Boolean(car.air);out.id=car.id;out.progress=car.progress;out.lateral=car.lateral;out.respawns=car.respawns;out.paintWear=car.paintWear||0;
  return out;
 }
 export class PresentationPoses{

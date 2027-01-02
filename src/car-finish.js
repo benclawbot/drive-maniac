@@ -61,16 +61,61 @@ export function createVehicleWeatherPool(capacity=10){
 // Two 10 vec4 arrays are a bounded vertex-uniform cost; no new textures,
 // per-pixel state reads or draw calls. Each material receives same objects.
 export function createCarWeatherBinding(capacity=1){
- const a=new Float32Array(capacity*4),b=new Float32Array(capacity*4);
- const uniforms={dmWeatherA:{value:a},dmWeatherB:{value:b}};
+ const a=new Float32Array(capacity*4),b=new Float32Array(capacity*4),scuff=new Float32Array(capacity*4);
+ const uniforms={dmWeatherA:{value:a},dmWeatherB:{value:b},dmScuffFaces:{value:scuff}};
  return {capacity,uniforms,setCars(cars,pool){
-  a.fill(0);b.fill(0);
+  a.fill(0);b.fill(0);scuff.fill(0);
   for(let k=0;k<Math.min(capacity,cars.length);k++)this.setCar(k,cars[k],pool);
  },setCar(k,car,pool){
   const i=(car?.id??-1)*8,v=pool?.values,j=k*4;
-  for(let n=0;n<4;n++){a[j+n]=v?.[i+n]||0;b[j+n]=v?.[i+n+4]||0;}
+  const packed=(car?.paintWear||0)&65535;
+  for(let n=0;n<4;n++){a[j+n]=v?.[i+n]||0;b[j+n]=v?.[i+n+4]||0;scuff[j+n]=((packed>>>(4*n))&15)/15;}
  }};
 }
+// Analytic, antialiased local-metre paint transfer and shallow primer scratches.
+// No texture tap, displaced geometry or new render pass; clean cars skip it.
+export const CAR_SCUFF_GLSL=`
+vec2 dmPaintAbrasion(vec3 p,vec3 n,vec4 marks,float footprint){
+ float worn=max(max(marks.x,marks.y),max(marks.z,marks.w));
+ if(worn<.001)return vec2(0.);
+ vec4 face=smoothstep(vec4(.62),vec4(.93),vec4(1.-p.x,p.x,p.z,1.-p.z));
+ face*=smoothstep(vec4(.04),vec4(.61),vec4(-n.x,n.x,n.z,-n.z));
+ vec4 weight=face*marks;
+ float side=max(weight.x,weight.y),end=max(weight.z,weight.w);
+ float strength=max(side,end);if(strength<.001)return vec2(0.);
+ float along=mix(p.x,p.z,smoothstep(-.08,.08,side-end));
+ float salt=weight.x>weight.y?.7:2.1;salt+=end>side?2.7:0.;
+ // A broad irregular matte contact patch on a lower panel, with staggered
+ // torn paint segments rather than a repetitive sine-wave pattern.
+ float center=.39+.09*sin(salt*4.7);
+ float width=.13+.24*strength;
+ float window=(1.-smoothstep(width*.42,width,abs(along-center)))*
+   smoothstep(.11,.23,p.y)*(1.-smoothstep(.50,.62,p.y));
+ if(window<.001)return vec2(0.);
+ float axis=p.y-.36+.012*sin(along*74.+salt);
+ float smear=exp(-pow(axis/(.055+.055*strength),2.));
+ float roughGrain=.68+.32*sin(along*47.+2.2*sin(p.y*76.+salt));
+ float rubbed=clamp(window*smear*roughGrain*sqrt(strength)*1.26,0.,1.);
+ float scratches=0.;
+ float fine=1.-smoothstep(.025,.09,footprint);
+ // Six bounded irregular paint-transfer cuts. Each tap has an independent
+ // location, direction, length and taper; the broad rub survives distant LOD.
+ for(int i=0;i<6;i++){
+  float j=float(i)+salt*7.;
+  float r1=fract((j+.37)*.754877666),r2=fract((j+.21)*.569840296),r3=fract((j+.91)*.438579019);
+  float cx=center+(r1-.5)*width*.86,cy=.29+r2*.16;
+  float dx=along-cx,halfLen=(.036+.074*r3)*(.72+strength*.70);
+  float slope=(r3-.5)*.44;
+  float lineDist=abs(p.y-cy-dx*slope-.004*sin(dx*43.+j));
+  float taper=1.-smoothstep(.53,1.,abs(dx)/halfLen);
+  float aa=max(.0015,footprint*.60);
+  float cut=1.-smoothstep((.002+.004*strength)*taper,.004+.004*strength+aa,lineDist);
+  float visible=smoothstep(float(i)*.11-.06,float(i)*.11+.16,strength);
+  scratches=max(scratches,cut*taper*visible);
+ }
+ return vec2(rubbed,clamp(scratches*window*fine*sqrt(strength)*1.12,0.,1.));
+}
+`;
 export function tuneCarFinish(material,{paint=false,preserveOriginal=false,weatherOnly=false,maskedWeather=false,weatherBinding=null,localToCar=null,bounds=null}={}){
  const name=material.name.toLowerCase(),isPaint=paint||name.includes('clearcoated race livery');
  if(isPaint||weatherOnly){
@@ -87,8 +132,8 @@ export function tuneCarFinish(material,{paint=false,preserveOriginal=false,weath
   material.onBeforeCompile=s=>{
    Object.assign(s.uniforms,binding.uniforms,{dmWeatherLocalToCar:{value:matrix},dmWeatherNormalToCar:{value:new T.Matrix3().getNormalMatrix(matrix)},dmWeatherMin:{value:min},dmWeatherExtent:{value:extent}});
    if(isPaint)s.uniforms.bloodLacquer=lacquer();
-   const common='varying vec3 dmCarLocal,dmWeatherPoint,dmCarNormal; flat varying vec4 dmWeatherPrimary,dmWeatherFlow;\n';
-   s.vertexShader=common+`uniform mat4 dmWeatherLocalToCar; uniform mat3 dmWeatherNormalToCar; uniform vec3 dmWeatherMin,dmWeatherExtent; uniform vec4 dmWeatherA[${binding.capacity}],dmWeatherB[${binding.capacity}];\n`+s.vertexShader;
+   const common='varying vec3 dmCarLocal,dmWeatherPoint,dmCarNormal; flat varying vec4 dmWeatherPrimary,dmWeatherFlow,dmPaintMarks;\n';
+   s.vertexShader=common+`uniform mat4 dmWeatherLocalToCar; uniform mat3 dmWeatherNormalToCar; uniform vec3 dmWeatherMin,dmWeatherExtent; uniform vec4 dmWeatherA[${binding.capacity}],dmWeatherB[${binding.capacity}],dmScuffFaces[${binding.capacity}];\n`+s.vertexShader;
    s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     dmCarLocal=(dmWeatherLocalToCar*vec4(position,1.)).xyz;
     dmWeatherPoint=(dmCarLocal-dmWeatherMin)/dmWeatherExtent;
@@ -97,8 +142,8 @@ export function tuneCarFinish(material,{paint=false,preserveOriginal=false,weath
     #ifdef USE_INSTANCING
     dmWeatherIndex=gl_InstanceID;
     #endif
-    dmWeatherPrimary=dmWeatherA[dmWeatherIndex];dmWeatherFlow=dmWeatherB[dmWeatherIndex];`);
-   s.fragmentShader=common+(isPaint?'uniform sampler2D bloodLacquer;\n':'')+s.fragmentShader;
+    dmWeatherPrimary=dmWeatherA[dmWeatherIndex];dmWeatherFlow=dmWeatherB[dmWeatherIndex];dmPaintMarks=dmScuffFaces[dmWeatherIndex];`);
+   s.fragmentShader=common+CAR_SCUFF_GLSL+(isPaint?'uniform sampler2D bloodLacquer;\n':'')+s.fragmentShader;
    s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       // Evaluate protected atlas pixels against the ORIGINAL tint, before
       // gallery livery customization can recolor blue source paint.
@@ -138,12 +183,18 @@ export function tuneCarFinish(material,{paint=false,preserveOriginal=false,weath
       wetFilm=wet*dmSurfaceAllowed*(.55+.45*runs*fine)*(1.-snowCover);
       }
       vec3 dmLacquer=${isPaint?'texture2D(bloodLacquer,(dmCarLocal.xz+dmCarLocal.y*vec2(.37,.73))*4.).rgb':'vec3(.5)'};
+      vec2 dmScuff=dmPaintAbrasion(p,n,dmPaintMarks,footprint)*dmSurfaceAllowed*(1.-snowCover*.96);
+      // Paint transfer is muted, narrow scratches reveal a dull primer;
+      // put both beneath retained dirt, water and snow.
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.44+vec3(.045,.044,.040),dmScuff.x*.65);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.33,.30),dmScuff.y*.72);
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.115,.073,.036),vec3(.075,.062,.048),wet),dmDirt);
       diffuseColor.rgb*=1.-wetFilm*.12;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.85,.88)*(.85+.15*clump),snowCover*.94);
     `);
    s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
      roughnessFactor=mix(roughnessFactor,clamp(roughnessFactor+(dmLacquer.r-.5)*.12,.10,.8),dmSurfaceAllowed*${isPaint?'1.0':'0.0'});
+     roughnessFactor=mix(roughnessFactor,.72,clamp(dmScuff.x*.82+dmScuff.y*.23,0.,1.));
      roughnessFactor=mix(roughnessFactor,.72,dmDirt);
      roughnessFactor=mix(roughnessFactor,.16,wetFilm*.85);
      roughnessFactor=mix(roughnessFactor,.86,snowCover);`);
@@ -151,10 +202,11 @@ export function tuneCarFinish(material,{paint=false,preserveOriginal=false,weath
     #ifdef USE_CLEARCOAT
     material.clearcoatRoughness=mix(material.clearcoatRoughness,clamp(material.clearcoatRoughness+(dmLacquer.b-.5)*.08,.04,1.),dmSurfaceAllowed*${isPaint?'1.0':'0.0'});
     material.clearcoatRoughness=mix(material.clearcoatRoughness,.048,wetFilm);
+    material.clearcoat*=1.-clamp(dmScuff.x*.84+dmScuff.y*.20,0.,.88);
     material.clearcoat*=1.-snowCover*.96;
     #endif`);
   };
-  material.customProgramCacheKey=()=> 'dm-diecast-livery-bloodshot-v1-retained-weather-v60-'+Number(isPaint)+'-'+Number(preserveOriginal)+'-'+Number(maskedWeather)+'-'+binding.capacity;
+  material.customProgramCacheKey=()=> 'dm-diecast-livery-bloodshot-v1-retained-weather-scuff-v67-'+Number(isPaint)+'-'+Number(preserveOriginal)+'-'+Number(maskedWeather)+'-'+binding.capacity;
  }else if(name.includes('dark window glass')){
   material.roughness=.12;material.clearcoat=.48;material.clearcoatRoughness=.07;material.envMapIntensity=1.25;
  }else if(name.includes('restored clear light lens')||name.includes('headlamp reflective silver')||name.includes('restored red taillight lens')){

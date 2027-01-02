@@ -74,7 +74,11 @@ test('visual contact pools remain idle when merely near edge; landing never emit
  fx.event({kind:'landing',id:0,speed:5.2},race,'sun');fx.update(1/60);assert.ok(fx.alive.dust>10);assert.equal(fx.alive.sparks,0);
  fx.event({kind:'impact',a:0,b:1,speed:3.0},race,'sun');fx.update(1/60);assert.equal(fx.alive.sparks,0);
  fx.event({kind:'impact',a:0,b:1,speed:9.0},race,'sun');fx.update(1/60);assert.ok(fx.alive.sparks>0);
- assert.equal(scene.getObjectByName('Impact sparks').geometry.drawRange.count,fx.alive.sparks);
+ const sparkGeom=scene.getObjectByName('Impact sparks').geometry;
+ assert.ok(sparkGeom.isInstancedBufferGeometry);
+ assert.equal(sparkGeom.instanceCount,fx.alive.sparks);
+ assert.equal(sparkGeom.drawRange.count,6); // exactly two triangles per active spark
+
  for(let i=0;i<70;i++)fx.update(1/60);
  assert.ok(scene.children.every(p=>!p.visible&&p.geometry.drawRange.count===0));
  player.curbContact=true;fx.update(1/60,{player,racing:true,halfWidth:5});assert.ok(fx.alive.sparks>0);

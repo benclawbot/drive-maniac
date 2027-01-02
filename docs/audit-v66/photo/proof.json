@@ -1,0 +1,20 @@
+{
+  "localGameBrowser": true,
+  "qaEntry": true,
+  "testOnlyWarmTimeout60sAndManualFrame": true,
+  "software": "SwiftShader",
+  "capturedSize": [
+    540,
+    540
+  ],
+  "photoStddev": [
+    60.436817845722814,
+    48.41846992535133,
+    47.32658451703408
+  ],
+  "raceTimeFrozen": 0.19999999999999998,
+  "cameraRestored": true,
+  "trackExportRoundtrip": true,
+  "twoIndependentImports": true,
+  "errors": []
+}

@@ -1,0 +1,5 @@
+renderer b'OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1' b'llvmpipe (LLVM 19.1.7, 256 bits)'
+Moved native car-shadow centroid by 75.98 pixels; old shadow overlap 0.0
+{"shadowPixelsDarkenedOver8": 2059, "shadowMaxDarkening": 34, "aoPixelsDarkenedOver3": 1106, "aoMaxDarkening": 8, "halfMaskMax": 86, "halfMaskNonzero": 2739, "shadowTrianglesActualModel": 210, "GL": 0}
+Flat negative AO 0 0
+Native 4x RGBA16F + DEPTH_COMPONENT24 resolve depth sample: 0.4196078431372549

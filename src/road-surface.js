@@ -115,6 +115,27 @@ export const ASPHALT_WEAR_GLSL=`
    rdWear.a=clamp(.5+(rdBlood.r-.516)*1.85+(rdAggregate-.5)*.23,.08,.92);
    rdAsphalt*=mix(.72,1.29,rdWear.a);
    `;
+// V66: smooth tyre-polished bitumen and naturally chipped road paint.
+// Reuse the existing compressed wear/aggregate data; no extra texture sample,
+// sampler, pass, mesh or per-frame state. Position-driven pattern stays
+// continuous over lap seams and grade-separated decks.
+export const ROAD_FINISH_V66_GLSL=`
+   float rdAsphaltFoundation=1.;
+   float rdPolishCentre=(rdPatch-.54)*1.48;
+   float rdPolishDistance=abs(abs(rdLat-rdPolishCentre)-.75);
+   float rdPolishAA=max(fwidth(rdLat)*.55,.012);
+   float rdPolish=(1.-smoothstep(.17,.52+rdPolishAA,rdPolishDistance))
+      *(.40+.60*smoothstep(.07,.49,rdRubber+.20*rdWear.r))
+      *(1.-.82*rdVerge)*(1.-rdSnow)*rdAsphaltFoundation;
+   rdAsphalt*=1.-rdPolish*.105;
+   // Small chips aligned with the static world-space material, not screen-space
+   // hash noise. Dilute the fine break-up under minification.
+   float rdChipFeature=rdBlood.g*.56+rdWear.r*.22+rdWear.a*.22;
+   float rdChipAA=max(fwidth(rdChipFeature),.009);
+   float rdChip=1.-smoothstep(.31-rdChipAA,.44+rdChipAA,rdChipFeature);
+   float rdChipFar=smoothstep(.07,.24,rdChipAA);
+   rdChip=mix(rdChip,.24,rdChipFar);
+`;
 function fieldSettings(t){
  t.colorSpace=T.NoColorSpace;t.wrapS=T.RepeatWrapping;t.wrapT=T.ClampToEdgeWrapping;
  t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=4;return t;
@@ -207,6 +228,7 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    rdAsphalt+=vec3(.029,.031,.031)*rdGravel*(1.-rdRubber*.61);
    rdAsphalt+=vec3(.022,.017,.012)*rdVerge*(.22+rdAggregate*.78);
    ${wear?`${ASPHALT_WEAR_GLSL}`:'vec4 rdWear=vec4(.5,.502,0.,.5);'}
+      ${ROAD_FINISH_V66_GLSL}
    ${span?.stunt?'rdAsphalt*=.69;':''}
    float rdAA=max(fwidth(rdLat)*.72,.006);
    float rdStripe=1.-smoothstep(.071-rdAA,.099+rdAA,abs(abs(rdLat)-${edge}));
@@ -220,7 +242,7 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    rdAsphalt*=1.-.27*rdFilm-.31*rdPuddle;
    rdAsphalt*=mix(vec3(1.),vec3(.81,.93,1.02),rdRain);
    vec3 rdOchre=vec3(.86,.350,.039)*(.87+.16*rdAggregate);
-   vec3 rdDryPaint=mix(rdAsphalt,rdOchre,rdPaint*(1.-.23*rdPuddle));
+   vec3 rdDryPaint=mix(rdAsphalt,rdOchre,rdPaint*(1.-.23*rdPuddle)*(1.-rdChip*.38*rdAsphaltFoundation));
    // Packed areas retain detail; outside the driven line snow remains clean.
    // Tread is not two uniform black ruts and the painted line is partly buried.
    float rdCompaction=smoothstep(.085,.67,rdRubber);
@@ -232,6 +254,7 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    diffuseColor.rgb=mix(rdDryPaint,rdSnowColour,rdSnow)*(1.-.075*rdEdgeOcc);`);
   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    float rdDryRough=clamp(roughnessFactor+.13+(rdBlood.b-.759)*.20+(rdPatch-.5)*.19-rdRubber*.12+(rdWear.r-.5)*.12+(rdWear.a-.5)*.09-(rdWear.g-.502)*.14,.58,.96);
+   rdDryRough=mix(rdDryRough,min(rdDryRough,.59),rdPolish*.94);
    roughnessFactor=mix(rdDryRough,.255,rdFilm);
    roughnessFactor=mix(roughnessFactor,.095+.035*(1.-rdBasin),rdPuddle);
    roughnessFactor=mix(roughnessFactor,mix(.89,.53,rdCompaction),rdSnow);`);
@@ -243,6 +266,7 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    vec3 rbGrad=sign(rbDet)*(dFdx(rdBlood.g)*rbR1+dFdy(rdBlood.g)*rbR2);
    normal=normalize(max(abs(rbDet),1e-8)*normal-rbGrad*.0012);`:''}
    normal=normalize(mix(normal,rdGeometricNormal,clamp(rdPuddle*.94+rdFilm*.07+rdSnow*.32,0.,.98)));
+   if(rdPolish>.001)normal=normalize(mix(normal,rdGeometricNormal,rdPolish*.19*(1.-rdFilm)*(1.-rdPuddle)));
    vec2 rdWaterSlope=dmWaterSlope(roadWorld,rdPuddle,rdFilm,rdSnow);
    if(dot(rdWaterSlope,rdWaterSlope)>1e-9)normal=normalize(normal+mat3(viewMatrix)*vec3(rdWaterSlope.x,0.,rdWaterSlope.y));`);
   shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',`#include <aomap_fragment>
@@ -264,5 +288,5 @@ export function tuneRoadSurface(mesh,track,probe=null,span=null){
    #endif
    #include <opaque_fragment>`);
  };
- m.customProgramCacheKey=()=> 'cascade-route-wear-bloodshot-v1-'+Boolean(detail)+'-'+hasProbe+'-'+Boolean(span)+'-'+Boolean(span?.stunt)+'-light-v24-'+Boolean(lightField)+'-weathering-v34-'+Boolean(wear)+'-retained-water-v60';m.needsUpdate=true;
+ m.customProgramCacheKey=()=> 'cascade-route-wear-bloodshot-v1-'+Boolean(detail)+'-'+hasProbe+'-'+Boolean(span)+'-'+Boolean(span?.stunt)+'-light-v24-'+Boolean(lightField)+'-weathering-v34-'+Boolean(wear)+'-retained-water-v60-polished-road-v66';m.needsUpdate=true;
 }

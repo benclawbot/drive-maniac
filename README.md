@@ -418,3 +418,6 @@ The supplied 60-second 16:9 video fills the startup viewport, preserving its com
 
 ### V57 — sound on and fullscreen by default
 The startup trailer requests audible playback at normal volume. When a browser requires a user gesture, one launch button enables sound and native fullscreen together; unsupported browsers still show the full-viewport layout. Desktop and supported mobile browsers auto-enter fullscreen from the first eligible gesture, preserving natural screen rotation and manual fullscreen exits. The original trailer audio does not overlap menu music; game audio unlocks at the reveal. Skip is still available only after game readiness.
+
+## V66 — Desktop graphics and scene craft
+Desktop resolution tiers and real nonblocking GPU timings, unchanged vivid miniature default with optional photographic look, source-preserving tree updates and texture/mesh compression pilots, detailed sun/vehicle shadows and contact shading (opt-in), tyre-polished surfaces, directional paint scuffs and contact sparks, portable custom track import/export and photo capture. Read the [release notes](docs/audit-v66/RELEASE.md) and [ranked visual roadmap](docs/audit-v66/master-roadmap-ledger.md) for evidence and limitations.

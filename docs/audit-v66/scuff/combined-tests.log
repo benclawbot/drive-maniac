@@ -1,0 +1,51 @@
+✔ boost actually accelerates and drains for two seconds, once per full lap in both modes (96.761673ms)
+✔ all ten maps and a custom circuit get three grounded, separate shared boxes per lap (351.94638ms)
+✔ swept contact awards only the first arrival, even in reverse array order and on separate laps (5.553909ms)
+✔ a heat seeker follows a moving target, cancels boost and produces exactly three seconds of slow and a short camera kick (21.901864ms)
+✔ an oil spill stays behind the car, never hits its owner, and causes physical yaw and loss of speed (1.530852ms)
+✔ minigun tracks nearby cars, filters flyovers and hits a target once per twelve-round burst (8.182205ms)
+✔ battle persists through the one-shot circuit launch, never leaking to a cup or regular reload (0.953739ms)
+✔ a new hit restarts recovery, and the minigun does not reapply it per bullet (7.308463ms)
+✔ five-lap AI battle uses every type, with one charge per driver per lap and shared boxes (1255.357738ms)
+✔ recorded boosts, seekers and explosions render at their own time after a seek (9.355138ms)
+✔ finish camera, parade and fireworks have their own timeline and preserve classification (668.882272ms)
+✔ instanced crates, flames, oil, tracers and finish fireworks share a fixed draw budget (39.574497ms)
+Forward pavement NDC coverage (fixed and driver-aligned orbits): [{"aspect":0.45115257958287597,"old":17528,"after":21299,"total":26487,"rampOld":3284,"rampAfter":3484,"rampTotal":3549,"fixedOld":8060,"fixedAfter":12098},{"aspect":2.164102564102564,"old":25675,"after":26487,"total":26487,"rampOld":3167,"rampAfter":3549,"rampTotal":3549,"fixedOld":16924,"fixedAfter":20138},{"aspect":1.7777777777777777,"old":25327,"after":26482,"total":26487,"rampOld":3167,"rampAfter":3549,"rampTotal":3549,"fixedOld":15443,"fixedAfter":19083}]
+✔ orbit remains centered at every speed, elevation, rotation and aspect (57.288792ms)
+✔ sixty-hertz fixed steps interpolate continuous poses even at 120 Hz (0.521811ms)
+✔ teleport recovery snaps to the new location instead of interpolating across scenery (0.914081ms)
+✔ orbit damping is elapsed-time based across 30, 60, 90 and 120 FPS (0.6901ms)
+✔ rotation takes the shortest arc and zoom progresses monotonically (0.452058ms)
+✔ position has no speed-dependent lead, lag or distance change (0.407643ms)
+✔ road preview preserves untouched initial pose and honors intentional close manual zoom (3.780508ms)
+✔ asymmetric preview easing is frame-rate independent and bounded; no change to orbit or follow point (1.63052ms)
+✔ actual track across all headings: exact player center, same physical orbit and bridge safety ray (51.365235ms)
+✔ forward pavement frustum coverage improves on the actual course at high speed, including the ramp and its landing (153.775654ms)
+✔ original paint receives a proper clearcoat, weather changes roughness instead of changing livery (17.586295ms)
+✔ lamps retain material while switching to subtle night and rain emissions (0.594198ms)
+✔ snow accumulates on parked cars, sheds rapidly with speed and heat, melts to retained moisture (28.652082ms)
+✔ rain remains after stopping and weather clears; flow follows speed, sideways slip and reverse (2.510702ms)
+✔ dirt arises from contact plus speed only, dries gradually, never affects another car (1.987227ms)
+✔ same physical state survives instanced batch reordering, LOD swaps, separate replay pool and pause (4.891561ms)
+✔ mask computed on authored pixels before applying livery; no additional texture on protected atlas (8.553713ms)
+✔ packed replay weather restores retained state on arbitrary seek including wrapped droplet phase (2.980285ms)
+✔ Packed recording copies real race fields, caps memory and cannot be mutated through rendered poses (12.056386ms)
+✔ Angle, route seam and wheel roll interpolate on the short arc; no phantom flight across a respawn (1.419318ms)
+✔ Jump, landing and genuine sustained drift yield real highlight clips; events are not repeated by seek (5.436916ms)
+✔ Trackside swings, chase and overhead interpolate and stay finite at portrait and landscape ratios (243.624533ms)
+✔ All ten shipped circuits record their actual fixed-step player and opponents without mutating the live race (491.170832ms)
+✔ Default replay recorder allocates only chunks used rather than reserving a 20-minute buffer on start (0.374404ms)
+✔ Complete five-lap Cascade race records successful jumps and drifts as cinematic highlights within 2.5 MiB (1132.841477ms)
+actual contact {"confirmed":1,"saw":{"time":0.016666666666666666,"wear":[96,6]},"after":[96,6]}
+✔ only corresponding face is stamped, repeated actual impact saturates without wrapping or bleeding across other faces (3.181402ms)
+✔ real fixed-step contact stamps two corresponding sides, no changes to physical fields, route or scores (199.034703ms)
+✔ recording stores packed visual state exactly, backward seek restores pristine or earlier regions; no partial interpolation (9.916107ms)
+✔ paint atlas guard and zero state, no texture or geometry change (1.577652ms)
+ℹ tests 41
+ℹ suites 0
+ℹ pass 41
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3244.423687

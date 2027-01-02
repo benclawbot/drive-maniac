@@ -6,6 +6,17 @@ import {resolveCarCollision} from './vehicle-collision.js';
 import {opponentRacecraft} from './opponent-racecraft.js';
 import {hazardGrip} from './circuit-hazards.js';
 import {dirtAt,mixedDirtGrip,planCircuitSurfaces} from './circuit-surfaces.js';
+// Cosmetic paint contact ledger, four packed nibbles (left/right/front/rear).
+// The source is the existing resolved contact normal, not a synthetic hit.
+export function stampPaintScuff(car,nx,nz,impact){
+ if(!Number.isFinite(impact)||impact<=2.6||!Number.isFinite(nx)||!Number.isFinite(nz)||Math.hypot(nx,nz)<.5)return false;
+ const yaw=car.yaw||0,side=nx*Math.cos(yaw)-nz*Math.sin(yaw),forward=nx*Math.sin(yaw)+nz*Math.cos(yaw);
+ const face=Math.abs(side)>Math.abs(forward)?(side<0?0:1):(forward>0?2:3),shift=face*4;
+ const previous=(car.paintWear||0)&65535,level=(previous>>>shift)&15,add=Math.min(6,Math.max(1,Math.round((impact-2.6)*.70)));
+ const updated=Math.min(15,level+add);
+ car.paintWear=(previous&~(15<<shift))|(updated<<shift);
+ return updated!==level;
+}
 const mod=(x,n)=>((x%n)+n)%n;
 const signedDelta=(a,b,n)=>mod(a-b+n/2,n)-n/2;
 const sample=(r,i)=>r.samples[mod(Math.floor(i),r.n)];
@@ -55,7 +66,7 @@ export function createRace(track,{count=5,laps=5,player=0,difficulty='normal',ba
  const cars=[];const spacing=track.n/track.length*4.6;
  for(let i=0;i<count;i++){
   const before=track.n/track.length*3+Math.floor(i/2)*spacing,p=mod(START_LINE-before,track.n),side=i%2?1.65:-1.65,q=routePose(track,p,side);
-  const c=carState(q.x,q.z,q.yaw,p);Object.assign(c,powerState(),{id:i,progress:p,distance:-before,lap:0,y:q.y+rampElevation(p,track),grade:q.grade,surfaceGrade:q.surfaceGrade,roadYaw:q.roadYaw,bank:q.bank,lateral:side,lane:side*(.75+(i%3)*.08),finished:false,finishTime:null,rank:0,collisionCount:0,checkpointMask:0,maxForward:-before,respawns:0,stuckTime:0,verticalV:0,jumps:0,landings:0,missedLandings:0,jumpActive:false,respawnFlickerUntil:0,aiSkill:.92+(i%5)*.025});
+  const c=carState(q.x,q.z,q.yaw,p);Object.assign(c,powerState(),{id:i,progress:p,distance:-before,lap:0,y:q.y+rampElevation(p,track),grade:q.grade,surfaceGrade:q.surfaceGrade,roadYaw:q.roadYaw,bank:q.bank,lateral:side,lane:side*(.75+(i%3)*.08),finished:false,finishTime:null,rank:0,collisionCount:0,paintWear:0,checkpointMask:0,maxForward:-before,respawns:0,stuckTime:0,verticalV:0,jumps:0,landings:0,missedLandings:0,jumpActive:false,respawnFlickerUntil:0,aiSkill:.92+(i%5)*.025});
   cars.push(c);
  }
  return {track,cars,time:0,lapGoal:laps,playerIndex:player,difficulty:AI_DIFFICULTIES[difficulty]?difficulty:'normal',mixedDifficulty:false,done:false,grip:1,events:[],effects:[],
@@ -244,7 +255,7 @@ export function stepRace(race,input={},dt=DT,{autopilot=false}={}){
    const a=race.cars[i],b=race.cars[j];if(a.finished||b.finished)continue;
    const result=resolveCarCollision(a,b);if(!result)continue;
    any=true;touched.add(a);touched.add(b);
-   if(result.impact>2.6){const key=i+':'+j,old=impacts.get(key);if(!old||result.impact>old.impact)impacts.set(key,{a,b,impact:result.impact});}
+   if(result.impact>2.6){const key=i+':'+j,old=impacts.get(key);if(!old||result.impact>old.impact)impacts.set(key,{a,b,impact:result.impact,normal:result.normal});}
   }
   if(!any)break;
   // A side impact may push a car into the road edge. Resolve that boundary
@@ -254,7 +265,7 @@ export function stepRace(race,input={},dt=DT,{autopilot=false}={}){
  // Count one appreciable impact per pair per tick; prevent continuous scraping
  // from repeatedly restarting the collision sound.
  race.contactCooldowns??=new Map();
- for(const [key,v] of impacts){if((race.contactCooldowns.get(key)||-99)>race.time)continue;race.contactCooldowns.set(key,race.time+.25);v.a.collisionCount++;v.b.collisionCount++;const e={kind:'impact',a:v.a.id,b:v.b.id,speed:v.impact,time:race.time};
+ for(const [key,v] of impacts){if((race.contactCooldowns.get(key)||-99)>race.time)continue;race.contactCooldowns.set(key,race.time+.25);v.a.collisionCount++;v.b.collisionCount++;const scuffA=stampPaintScuff(v.a,v.normal.x,v.normal.z,v.impact),scuffB=stampPaintScuff(v.b,-v.normal.x,-v.normal.z,v.impact);const e={kind:'impact',a:v.a.id,b:v.b.id,speed:v.impact,time:race.time,paintScuff:scuffA||scuffB};
   race.events.push(e);if(v.impact>5)race.effects.push(e);}
  if(race.battle){
   endBattleStep(race,dt,geometry);

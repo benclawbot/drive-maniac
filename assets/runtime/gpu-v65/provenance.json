@@ -1,0 +1,44 @@
+{
+  "sourceCommit": "2fbedc81c2485927da67016153b7ca97626d30ff",
+  "meshSource": "assets/runtime/gt3-high.glb",
+  "meshSourceSHA": "72bd5717ff1cec96161291f42b07b3b9a679cd70231e461a97b2aa0a4e99438e",
+  "geometry": "unchanged exact byte meshopt",
+  "stoneSource": "assets/pbr/detail-v32/stone-diff.jpg",
+  "stoneSourceSHA": "c51154b4d35fca9a599b0e995fc1aebb08c5950aa2f6bb70d8536ee8ae14e9af",
+  "stoneLicense": "CC0, Poly Haven Stone Wall, source credits in licenses/polyhaven-detail-scans-v32.md",
+  "codecLibraries": "exact bundled Three.js 0.188, MIT/Apache-2.0 attribution included",
+  "files": {
+    "BASIS-LICENSE.txt": {
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    "MESHOPT-LICENSE.txt": {
+      "bytes": 1079,
+      "sha256": "e4a26033e3551fb2722888949fbb41e77aee628e8e8f04dcffeee301aa7e5634"
+    },
+    "THREE-LICENSE.txt": {
+      "bytes": 1081,
+      "sha256": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601"
+    },
+    "stone-uastc-4195a586b6b2.ktx2": {
+      "bytes": 1350788,
+      "sha256": "4195a586b6b275e237d70925f7866a0520df2e5c89740575c3db574fad828d53"
+    },
+    "meshopt_decoder.module.js": {
+      "bytes": 28989,
+      "sha256": "09052bd8176290a56cc8fadae456c8a42b62d4d686f3d470aa78b368cf986e47"
+    },
+    "gt3-high.meshopt-ad8436e94084.glb": {
+      "bytes": 3795556,
+      "sha256": "ad8436e94084a928b49c96b67988941195953c4b2d9520e206555b04c8541024"
+    },
+    "basis/basis_transcoder.js": {
+      "bytes": 57529,
+      "sha256": "8478b5b6d6b74e7d3082b89f6417321d8d1dc0307f2b30d4484bb11b441696a1"
+    },
+    "basis/basis_transcoder.wasm": {
+      "bytes": 527333,
+      "sha256": "6cf17dc889352c42e9acf8897107978d127005fe3386c36a0e3845e27967630a"
+    }
+  }
+}

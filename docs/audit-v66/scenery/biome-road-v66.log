@@ -1,0 +1,11 @@
+✔ single biome contract covers every generated/canonical theme and licensed scanned prop inventory (2.365604ms)
+✔ facade palettes are deterministic for every real scene seed, mutually distinct yet bounded, independent of route physics (0.604453ms)
+✔ wheel-polish and chip masks use derivative-aware existing road fields without additional texture reads, samplers, meshes, or frame uniforms; preserve snow and full dirt (364.233166ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 714.46904

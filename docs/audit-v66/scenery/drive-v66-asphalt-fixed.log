@@ -1,0 +1,22 @@
+✔ Glacier Pass applies new asphalt weathering without changing non-asphalt surfaces (685.699626ms)
+✔ Neon Midnight applies new asphalt weathering without changing non-asphalt surfaces (1075.600718ms)
+✔ Golden Harvest applies new asphalt weathering without changing non-asphalt surfaces (909.918475ms)
+✔ Rainforest Run applies new asphalt weathering without changing non-asphalt surfaces (642.501796ms)
+✔ Red Rock Rally applies new asphalt weathering without changing non-asphalt surfaces (765.75019ms)
+✔ Harbour Rush applies new asphalt weathering without changing non-asphalt surfaces (394.731559ms)
+✔ Sakura Gardens applies new asphalt weathering without changing non-asphalt surfaces (586.407739ms)
+✔ Maple Ridge applies new asphalt weathering without changing non-asphalt surfaces (544.173501ms)
+✔ Lagoon Sprint applies new asphalt weathering without changing non-asphalt surfaces (813.381257ms)
+✔ fallback leaves the old road color and roughness unchanged without wear atlas (10.367835ms)
+✔ baked texture is a compact packed 1024px RGB map (1.218249ms)
+✔ single biome contract covers every generated/canonical theme and licensed scanned prop inventory (2.357893ms)
+✔ facade palettes are deterministic for every real scene seed, mutually distinct yet bounded, independent of route physics (0.666634ms)
+✔ wheel-polish and chip masks use derivative-aware existing road fields without additional texture reads, samplers, meshes, or frame uniforms; preserve snow and full dirt (284.269052ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6709.475786

@@ -1,0 +1,30 @@
+✔ finds controller at a nonzero browser index and prefers standard mapping (2.175102ms)
+✔ left stick and D-pad move spatially, held stick repeats but A activates only once (3.334775ms)
+✔ row overlap takes precedence over a diagonally closer narrow control (0.355355ms)
+✔ dropdown presents usable options; B cancels and A confirms one change (3.528961ms)
+✔ slider adjusts with repeat, B restores, A keeps, and moving again works (1.770655ms)
+✔ new overlay requires release, back closes one layer, playing input has no menu action (0.545776ms)
+✔ production registers controller on every live overlay and retains native keyboard events (3.315446ms)
+✔ Road wear uses four actual GPU instancing batches and six static mesh layers (599.576269ms)
+✔ Kerb groups are merged to two draw calls without losing triangles (3.372069ms)
+✔ Exported high detail GT3 has five functional original shape groups, far model only for distance (692.164658ms)
+✔ All seven authored runtime GLBs decode and carry required terrain, foliage, ocean and waterfall geometry (114.556515ms)
+✔ Distance-only GT3 meshes preserve separate wheel groups and outer dimensions (10.247482ms)
+✔ Distant botanical prototypes retain seven species and less than 7% of original triangles (8.195322ms)
+✔ Ambient-occlusion bake keeps all terrain vertices and only darkens vertex colors (57.904648ms)
+✔ Ocean bathymetry keeps the authored water mesh and includes shallow and deep samples (4.545622ms)
+✔ Seven distinct rock variants are compact, angular geometry (1.055078ms)
+✔ Grounding changes only the Y translations of floating rock nodes, not their geometry (18.39229ms)
+✔ Leaf clusters are reproducible and retain finite spherical normals (58.913847ms)
+✔ Medium GT3 LOD preserves all five original part slots for full-pack racing (10.230878ms)
+✔ independent downloads begin concurrently; completion waits for the final textures (5.882166ms)
+✔ asset cache admits only same-scope, exact revisioned public assets (0.527279ms)
+✔ every manifest hash is identical to authored source; cache rejects changed, partial or failed payloads (944.703445ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1284.358022

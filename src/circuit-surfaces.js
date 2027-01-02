@@ -117,6 +117,7 @@ export function installDirtSurfaceShader(material,mesh,track,landTextures={},sca
   shader.vertexShader='attribute float dirtSector; varying float dmDirtSector;\n'+shader.vertexShader;
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n dmDirtSector=dirtSector;');
   shader.fragmentShader='varying float dmDirtSector; uniform sampler2D dmDirtScan; uniform vec3 dmDirtTint;\n'+shader.fragmentShader;
+  shader.fragmentShader=shader.fragmentShader.replace('float rdAsphaltFoundation=1.;','float rdAsphaltFoundation=1.-clamp(dmDirtSector,0.,1.);');
   shader.fragmentShader=shader.fragmentShader.replace('diffuseColor.rgb=mix(rdDryPaint,rdSnowColour,rdSnow)*(1.-.075*rdEdgeOcc);',`
    diffuseColor.rgb=mix(rdDryPaint,rdSnowColour,rdSnow)*(1.-.075*rdEdgeOcc);
    float dmDirtBlend=clamp(dmDirtSector,0.,1.);

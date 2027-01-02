@@ -1,0 +1,38 @@
+✔ Glacier Pass applies new asphalt weathering without changing non-asphalt surfaces (723.082304ms)
+✔ Neon Midnight applies new asphalt weathering without changing non-asphalt surfaces (571.630813ms)
+✔ Golden Harvest applies new asphalt weathering without changing non-asphalt surfaces (710.386566ms)
+✔ Rainforest Run applies new asphalt weathering without changing non-asphalt surfaces (488.512135ms)
+✔ Red Rock Rally applies new asphalt weathering without changing non-asphalt surfaces (433.398234ms)
+✔ Harbour Rush applies new asphalt weathering without changing non-asphalt surfaces (402.694321ms)
+✔ Sakura Gardens applies new asphalt weathering without changing non-asphalt surfaces (329.38192ms)
+✔ Maple Ridge applies new asphalt weathering without changing non-asphalt surfaces (438.725602ms)
+✔ Lagoon Sprint applies new asphalt weathering without changing non-asphalt surfaces (515.741732ms)
+✔ fallback leaves the old road color and roughness unchanged without wear atlas (10.343045ms)
+✔ baked texture is a compact packed 1024px RGB map (1.63854ms)
+✔ single biome contract covers every generated/canonical theme and licensed scanned prop inventory (2.872813ms)
+✔ facade palettes are deterministic for every real scene seed, mutually distinct yet bounded, independent of route physics (0.851758ms)
+✔ wheel-polish and chip masks use derivative-aware existing road fields without additional texture reads, samplers, meshes, or frame uniforms; preserve snow and full dirt (369.214912ms)
+✔ Four distinct mixed routes contain two long full-width dirt sections; Red Rock remains full gravel (268.293671ms)
+✔ Custom layout can opt in to mixed surface without overriding explicit all-asphalt or gravel choices (154.476669ms)
+✔ Slope-aware mixed grip follows each wheel and changes continuously through the matched road station (7.143971ms)
+✔ Real tyre braking, surface state and layered sound distinguish asphalt, dirt, mud and no contact in air (8.780777ms)
+✔ PBR road hook uses exact full-width per-vertex sectors, shared stone scan, roughness and weather-dependent reflection suppression (38.31347ms)
+✔ Two independently sampled rear tyres leave rolling dust only in true dirt sectors and mud in wet sectors, never while airborne (36.889187ms)
+✔ rain starts wet, dry post-rain retains shrinking water reservoir, and renewed rain fills it (1.969019ms)
+✔ wheel history is bounded, grounded and moving only with proper height and actual rear contacts (1.596839ms)
+✔ replay state stays isolated; wetness survives live weather switch and resets on new track (0.584673ms)
+✔ shader has bounded wake loop, bridge height guard, derivative filtering and no new texture samples (0.384959ms)
+✔ actual 5,000-vertex asphalt preserves independently authored upper and lower route branches, physical widths and cyclic station (64.184772ms)
+✔ fallback projection resolves individual points at either height without distance-along-route guesses (17.44995ms)
+✔ asphalt shader keeps bridge hook anchors, PBR roughness and snow, uses one static field, and no synthetic sine puddles or screen-space reflections (32.017002ms)
+✔ original topology-locked field has mip-compatible dimensions, full four-channel payload and stays within a one-megabyte delivery budget (12.45868ms)
+✔ two-column raised ramp uses its authored road branch and shares the weather shader, without losing worn hazard shoulders (6.032619ms)
+✔ shipped atlas drains steep grades and puts statistically more standing water on flatter spans and low banks (97.093446ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5154.94058

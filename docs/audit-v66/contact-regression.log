@@ -1,0 +1,16 @@
+✔ weather, gravel and contact zone identify the right material (1.362302ms)
+✔ surface feedback follows actual tyre slip, rolling, braking and air state (0.897185ms)
+✔ deterministic bounded granular buffers have demonstrably distinct textures (130.661269ms)
+✔ rival passes pan with camera right and shift pitch from approach to recession (0.393631ms)
+✔ rival voice affinity prevents sample/gear swapping as running order changes (0.641377ms)
+✔ impact body thud, metallic contact and remote levels scale independently (0.361534ms)
+✔ visual contact pools remain idle when merely near edge; landing never emits fake sparks (9.642316ms)
+✔ dry-route hazard contact emits local wet spray and loose debris only on affected line (6.767973ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 362.028708

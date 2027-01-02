@@ -1,0 +1,20 @@
+{
+  "sourceTrees": 270,
+  "frames": 360,
+  "statFrames": 56,
+  "moveFrames": 304,
+  "visibleSum": 43162,
+  "checks": 14400,
+  "oldWrites": 83615,
+  "newWrites": 24822,
+  "writeReduction": 0.7031393888656341,
+  "oldCpuMs": 22.866197999999372,
+  "newCpuMs": 12.956998000000112,
+  "exactActiveInstanceMatrices": true,
+  "oldDriverUploadBytes": 27803136,
+  "newDriverUploadBytes": 1717952,
+  "driverUploadReduction": 0.9382101357199418,
+  "oldDriverCalls": 11045,
+  "newDriverCalls": 3593,
+  "note": "actual Three-loaded source mesh groups, actual route/poses and screen LOD; synthetic camera path and actual Three WebGLAttributes API upload bytes into checked driver-buffer mock; CPU timings only"
+}
