@@ -2,9 +2,12 @@
 
 ![Drive Maniac — original concept/key art](docs/drive-maniac-hero.webp)
 
-[**Play Drive Maniac V65**](https://drive-maniac.benclawbot.chatgpt.site/) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
+[**Play Drive Maniac V66**](https://drive-maniac.benclawbot.chatgpt.site/?v=66) · [Portfolio](https://project-house.benclawbot.chatgpt.site/#/games/drive-maniac)
 
 ![V10 real-time reference pass](docs/qa-v10/surface-comparison.jpg)
+
+### V66: desktop graphics and photo mode
+High and Ultra graphics tiers, adaptive render resolution, optional photographic lighting and car shadows, improved asphalt and persistent paint scuffs, photo mode and portable custom-track import/export. [Ranked visual roadmap and verification](docs/audit-v66/master-roadmap-ledger.md). Physical integrated-GPU FPS remains unmeasured.
 
 ### V65: obstruction-safe chase camera
 The camera now checks actual terrain/road triangles and solid scenery at every zoom and orbit, temporarily raising or repositioning the orbit only when necessary. The chosen camera preference, racing physics and existing bridge cutaway remain unchanged. Close portrait shots protect the full vehicle framing. [Camera verification](docs/qa-v65/README.md).
